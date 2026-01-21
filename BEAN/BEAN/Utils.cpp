@@ -1,0 +1,1 @@
+float const gameDt = 1.f / 60.f;
