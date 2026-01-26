@@ -1,7 +1,8 @@
 #include "Environment.hpp"
 #include "AEFrameRateController.h"
+#include "Utils.hpp"
 
-int gGameRunning = 1;
+extern int gGameRunning;
 
 // Internal list of all environment objects
 static std::vector<GameObject> g_EnvironmentObjects;
