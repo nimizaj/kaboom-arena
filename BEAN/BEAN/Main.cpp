@@ -5,6 +5,5 @@
 #include "AEInput.h"
 #include "Utils.hpp"
 
-
 // main
 int gameRunning = 1;
