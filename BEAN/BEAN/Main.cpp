@@ -42,6 +42,9 @@ int APIENTRY wWinMain(
         AESysFrameStart();
         AEInputUpdate();
 
+        AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+        AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+
         float dt = 1.0f / AEFrameRateControllerGetFrameRate();
         
         switch (currentState) {
