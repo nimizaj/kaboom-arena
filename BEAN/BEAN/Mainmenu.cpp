@@ -7,6 +7,7 @@
 
 extern GameState currentState;
 extern int gGameRunning;
+s8 gFont = -1;
 
 //mesh, pointers to shapes drawn
 AEGfxVertexList* normalButton = 0;
@@ -20,6 +21,11 @@ float buttonHeight = 75.0f;
 //button colours
 static unsigned int normalCol = 0xFFBD4AA8;
 static unsigned int hoverCol = 0xFFF272DF;
+
+//print text
+void printText(s8 font, const char* text, AEVec2 pos) {
+	AEGfxPrint(font, text, pos.x, pos.y, 1.f, 1.f, 1.f, 1.f, 1.f);
+}
 
 bool isHover(AEVec2 p, AEVec2 c) {
 	return PointInRect(p, c, buttonWidth, buttonHeight);
@@ -38,7 +44,9 @@ void mainmmenu_init() {
 	normalButton = sqrMesh(normalCol);
 	hoverButton = sqrMesh(hoverCol);
 
-	if (!normalButton || !hoverButton) {
+	gFont = AEGfxCreateFont("Assets/buggy-font.ttf", 23);
+
+	if (!normalButton || !hoverButton || gFont < 0) {
 		printf("Failed to create mesh");
 		gGameRunning = 0;
 	}
@@ -78,13 +86,17 @@ void mainmenu_draw() {
 	cursor.y = (float)cY;
 
 	drawButton(startButtonPos, isHover(cursor, startButtonPos));
+	printText(gFont, "Play", {-0.05f, startButtonPos.y/400});
 	drawButton(howToPlayButtonPos, isHover(cursor, howToPlayButtonPos));
+	printText(gFont, "How To Play", {-0.15f, 0.f});
 	drawButton(settingsButtonPos, isHover(cursor, settingsButtonPos));
+	printText(gFont, "Settings", {-0.124f, settingsButtonPos.y/400});
 }
 
 void mainmenu_free() {
 	if (normalButton) AEGfxMeshFree(normalButton);
 	if (hoverButton) AEGfxMeshFree(hoverButton);
+	if (gFont >= 0) AEGfxDestroyFont(gFont);
 }
 
 void gameover_draw() {
