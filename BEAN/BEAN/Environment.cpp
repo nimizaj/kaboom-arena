@@ -5,10 +5,10 @@
 extern int gGameRunning;
 
 // Internal list of all environment objects
-static std::vector<GameObject> environmentObjects; //container for general object
-static std::vector<GameObject> Platforms; //container for platforms only
+std::vector<GameObject> environmentObjects; //container for general object
+std::vector<GameObject> Platforms; //container for platforms only
 
-static AEGfxVertexList* commonMesh = nullptr; //shared square shape for all
+AEGfxVertexList* commonMesh = nullptr; //shared square shape for all
 
 // Allocate memory for the backgrounds
 GameObject BG_Layer1, BG_Layer2, BG_Layer3, BG_Layer4, ground_green;
@@ -91,10 +91,13 @@ void Environment_Init() {
 
         Platforms.push_back(platform); //add to list
     }
+}
+
+void BG_Init() {
 
     // Set up bg Layer 1 
     BG_Layer1.pMesh = commonMesh;
-    BG_Layer1.pTex = AEGfxTextureLoad("Assets/bg_layer1.png"); 
+    BG_Layer1.pTex = AEGfxTextureLoad("Assets/bg_layer1.png");
     BG_Layer1.x = 0; BG_Layer1.y = 0;
     BG_Layer1.scaleX = 1600.0f; BG_Layer1.scaleY = 900.0f;
     BG_Layer1.rotation = 0;
@@ -126,7 +129,6 @@ void Environment_Init() {
     ground_green.x = 0; ground_green.y = -450;
     ground_green.scaleX = 1650.0f; ground_green.scaleY = 110.0f;
     ground_green.rotation = 0;
-
 }
 
 void Environment_Update(float dt) {
