@@ -72,11 +72,11 @@ void Environment_Init() {
 
     // Setup 5 floating platforms at different spots
     float platformPositions[5][2] = {
-        { -400.0f,  100.0f },
-        {  400.0f,  200.0f },
-        {    0.0f,    0.0f },
+        { -400.0f,  -300.0f },
+        {  400.0f,  -300.0f },
+        {    0.0f,    -150.0f },
         { -600.0f, -150.0f },
-        {  600.0f, -100.0f }
+        {  600.0f, -150.0f }
     };
 
     for (int i = 0; i < 5; ++i) { //loop to create platforms
