@@ -5,6 +5,7 @@
 #include "AEInput.h"
 #include "Utils.hpp"
 #include "Mainmenu.hpp"
+#include "Environment.hpp"
 
 // main
 
@@ -16,7 +17,7 @@ enum GameState {
 	GameOver
 };
 
-GameState currentState = Menu;
+GameState currentState = Playing;
 
 int gGameRunning = 1;
 
@@ -35,6 +36,7 @@ int APIENTRY wWinMain(
     AESysSetWindowTitle("Kaboom Arena");
 
     mainmmenu_init();
+    Environment_Init();
 
     //Environment_Init();
     while (gGameRunning)
@@ -44,6 +46,7 @@ int APIENTRY wWinMain(
 
         AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+        AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
         float dt = 1.0f / AEFrameRateControllerGetFrameRate();
         
@@ -52,14 +55,11 @@ int APIENTRY wWinMain(
             //insert code once mainmenu has been created (mainmenu update, mainmenu draw)
             mainmenu_update();
             mainmenu_draw();
-            if (AEInputCheckTriggered(AEVK_RETURN)) {   //when user clicks play
-                //add reset player and reset environment code in here
-                currentState = Menu;
-            }
             break;
         case Playing:
             //insert code once player, environment, and levels has been coded (player update, environment update, levels update)
-
+            Environment_Update(dt);
+            Environment_Render();
             /*if player.IsDead() {
                 currentState = GameOver;
             }*/
@@ -72,6 +72,10 @@ int APIENTRY wWinMain(
                 //add code to reset everything
                 currentState = Playing;
             }
+            break;
+        case HowToPlay:
+            break;
+        case Settings:
             break;
         };
 
