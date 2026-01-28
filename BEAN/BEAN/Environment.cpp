@@ -5,64 +5,70 @@
 extern int gGameRunning;
 
 // Internal list of all environment objects
-static std::vector<GameObject> g_EnvironmentObjects;
-static std::vector<GameObject> g_Platforms;
+static std::vector<GameObject> environmentObjects; //container for general object
+static std::vector<GameObject> Platforms; //container for platforms only
 
-// FIX: Only define this ONCE and use AEGfxVertexList*
-static AEGfxVertexList* g_CommonMesh = nullptr;
+static AEGfxVertexList* commonMesh = nullptr; //shared square shape for all
 
 // Allocate memory for the backgrounds
 GameObject BG_Layer1, BG_Layer2, BG_Layer3, BG_Layer4, ground_green;
 
-void CreateGameObject(GameObject& obj, const char* texturePath, AEGfxVertexList* mesh, float x, float y, float sx, float sy) {
-    obj.pTex = AEGfxTextureLoad(texturePath);
-    obj.pMesh = mesh;
-    obj.x = x;
-    obj.y = y;
-    obj.scaleX = sx;
-    obj.scaleY = sy;
-    obj.rotation = 0.0f;
+// Initialize a game object's properties
+void CreateObject(GameObject& obj, const char* texturePath, AEGfxVertexList* mesh, float x, float y, float sx, float sy) {
+    obj.pTex = AEGfxTextureLoad(texturePath); //load image
+    obj.pMesh = mesh; //assign square
+    obj.x = x; //set horizontal position
+    obj.y = y; //set vertical position
+    obj.scaleX = sx; //set widith size
+    obj.scaleY = sy; //set height size
+    obj.rotation = 0.0f; //initialised rotation to 0
 }
 
-void DrawGameObject(GameObject& obj) {
-    if (!obj.pTex || !obj.pMesh) return;
+// Draw an object to the screen
+void DrawObject(GameObject& obj) {
+    if (!obj.pTex || !obj.pMesh) return; //don't draw if texture or mesh missing
 
-    AEMtx33 scale, rotate, translate, transform;
-    AEMtx33Scale(&scale, obj.scaleX, obj.scaleY);
-    AEMtx33Rot(&rotate, obj.rotation);
-    AEMtx33Trans(&translate, obj.x, obj.y);
+    AEMtx33 scale, rotate, translate, transform; //Matrix variables
+    AEMtx33Scale(&scale, obj.scaleX, obj.scaleY); //scaling matrix
+    AEMtx33Rot(&rotate, obj.rotation); //rotation matrix
+    AEMtx33Trans(&translate, obj.x, obj.y); //translation matrix
 
-    AEMtx33Concat(&transform, &rotate, &scale);
-    AEMtx33Concat(&transform, &translate, &transform);
+    AEMtx33Concat(&transform, &rotate, &scale); //add rotate and scale
+    AEMtx33Concat(&transform, &translate, &transform); //add translate to rotate and scale
 
-    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
-    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
-    AEGfxSetTransparency(1.0f);
+    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE); //use texture
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); //white base colour
+    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f); //no extra colour
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND); //enable blending
+    AEGfxSetTransparency(1.0f); //opaque
 
-    AEGfxTextureSet(obj.pTex, 0, 0);
-    AEGfxSetTransform(transform.m);
+    AEGfxTextureSet(obj.pTex, 0, 0); //bind object's texture
+    AEGfxSetTransform(transform.m); //set calculated position or scale
 
-    AEGfxMeshDraw(obj.pMesh, AE_GFX_MDM_TRIANGLES);
+    AEGfxMeshDraw(obj.pMesh, AE_GFX_MDM_TRIANGLES); //draw shape
 }
 
-void UnloadGameObject(GameObject& obj) {
+// Clean up
+void UnloadObject(GameObject& obj) {
     if (obj.pTex) {
-        AEGfxTextureUnload(obj.pTex);
-        obj.pTex = nullptr;
+        AEGfxTextureUnload(obj.pTex); //remove texture from memory
+        obj.pTex = nullptr; //reset pointer
     }
 }
 
+// Runs once at start
 void Environment_Init() {
     AEGfxMeshStart();
-    AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 1.0f,
+    AEGfxTriAdd( 
+        -0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 1.0f,
         0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
-        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
-    AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
+        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f); //triangle 1 of square
+    AEGfxTriAdd(
+        0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
         0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 0.0f,
-        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
-    g_CommonMesh = AEGfxMeshEnd();
+        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f); //triangle 2 of square
+
+    commonMesh = AEGfxMeshEnd(); //save square so can use again
 
     // Setup 5 floating platforms at different spots
     float platformPositions[5][2] = {
@@ -73,51 +79,50 @@ void Environment_Init() {
         {  600.0f, -100.0f }
     };
 
-    for (int i = 0; i < 5; ++i) {
-        GameObject platform;
-        platform.pMesh = g_CommonMesh;
-        // You can use the same texture for all of them!
-        platform.pTex = AEGfxTextureLoad("Assets/ground_green.png");
-        platform.x = platformPositions[i][0];
-        platform.y = platformPositions[i][1];
-        platform.scaleX = 300.0f; // Smaller than the floor
-        platform.scaleY = 50.0f;
-        platform.rotation = 0;
+    for (int i = 0; i < 5; ++i) { //loop to create platforms
+        GameObject platform; //create temp obj
+        platform.pMesh = commonMesh; //use square mesh
+        platform.pTex = AEGfxTextureLoad("Assets/ground_green.png"); //load platform asset
+        platform.x = platformPositions[i][0]; //set x position 
+        platform.y = platformPositions[i][1]; //set y position
+        platform.scaleX = 300.0f; //set width
+        platform.scaleY = 50.0f; //set height
+        platform.rotation = 0; //no rotation
 
-        g_Platforms.push_back(platform);
+        Platforms.push_back(platform); //add to list
     }
 
-    // Set up Layer 1 Properties
-    BG_Layer1.pMesh = g_CommonMesh;
-    BG_Layer1.pTex = AEGfxTextureLoad("Assets/bg_layer1.png"); // Loading the texture
+    // Set up bg Layer 1 
+    BG_Layer1.pMesh = commonMesh;
+    BG_Layer1.pTex = AEGfxTextureLoad("Assets/bg_layer1.png"); 
     BG_Layer1.x = 0; BG_Layer1.y = 0;
     BG_Layer1.scaleX = 1600.0f; BG_Layer1.scaleY = 900.0f;
     BG_Layer1.rotation = 0;
 
-    // Set up Layer 2 Properties
-    BG_Layer2.pMesh = g_CommonMesh;
-    BG_Layer2.pTex = AEGfxTextureLoad("Assets/bg_layer2.png"); // Loading the texture
+    // Set up Layer 2 
+    BG_Layer2.pMesh = commonMesh;
+    BG_Layer2.pTex = AEGfxTextureLoad("Assets/bg_layer2.png");
     BG_Layer2.x = 0; BG_Layer2.y = 0;
     BG_Layer2.scaleX = 1600.0f; BG_Layer2.scaleY = 900.0f;
     BG_Layer2.rotation = 0;
 
-    // Set up Layer 3 Properties
-    BG_Layer3.pMesh = g_CommonMesh;
-    BG_Layer3.pTex = AEGfxTextureLoad("Assets/bg_layer3.png"); // Loading the texture
+    // Set up Layer 3 
+    BG_Layer3.pMesh = commonMesh;
+    BG_Layer3.pTex = AEGfxTextureLoad("Assets/bg_layer3.png");
     BG_Layer3.x = 0; BG_Layer3.y = 0;
     BG_Layer3.scaleX = 1600.0f; BG_Layer3.scaleY = 900.0f;
     BG_Layer3.rotation = 0;
 
-    // Set up Layer 4 Properties
-    BG_Layer4.pMesh = g_CommonMesh;
-    BG_Layer4.pTex = AEGfxTextureLoad("Assets/bg_layer4.png"); // Loading the texture
+    // Set up Layer 4 
+    BG_Layer4.pMesh = commonMesh;
+    BG_Layer4.pTex = AEGfxTextureLoad("Assets/bg_layer4.png");
     BG_Layer4.x = 0; BG_Layer4.y = 0;
     BG_Layer4.scaleX = 1600.0f; BG_Layer4.scaleY = 900.0f;
     BG_Layer4.rotation = 0;
 
-    // Set up ground green Properties
-    ground_green.pMesh = g_CommonMesh;
-    ground_green.pTex = AEGfxTextureLoad("Assets/ground_green.png"); // Loading the texture
+    // Set up ground green 
+    ground_green.pMesh = commonMesh;
+    ground_green.pTex = AEGfxTextureLoad("Assets/ground_green.png");
     ground_green.x = 0; ground_green.y = -450;
     ground_green.scaleX = 1650.0f; ground_green.scaleY = 110.0f;
     ground_green.rotation = 0;
@@ -126,48 +131,48 @@ void Environment_Init() {
 
 void Environment_Update(float dt) {
 
-    DrawGameObject(BG_Layer1);
-    DrawGameObject(BG_Layer2);
-    DrawGameObject(BG_Layer3);
-    DrawGameObject(BG_Layer4);
-    DrawGameObject(ground_green);
+    DrawObject(BG_Layer1);
+    DrawObject(BG_Layer2);
+    DrawObject(BG_Layer3);
+    DrawObject(BG_Layer4);
+    DrawObject(ground_green);
 
-    for (GameObject& plat : g_Platforms) {
-        DrawGameObject(plat);
+    for (GameObject& plat : Platforms) { //loop thru platform list
+        DrawObject(plat);
     }
 
 }
 
 void Environment_Render() {
-    AEGfxSetBackgroundColor(0.0f, 0.0f, 0.0f);
-    for (GameObject& obj : g_EnvironmentObjects) {
-        DrawGameObject(obj);
+    AEGfxSetBackgroundColor(0.0f, 0.0f, 0.0f); //black bg
+    for (GameObject& obj : environmentObjects) { //loop thru general list
+        DrawObject(obj);
     }
 }
 
 void Environment_Exit() {
-    for (GameObject& obj : g_EnvironmentObjects) {
-        UnloadGameObject(obj);
+    for (GameObject& obj : environmentObjects) {
+        UnloadObject(obj);
     }
-    g_EnvironmentObjects.clear();
+    environmentObjects.clear();
 
-    if (g_CommonMesh) {
-        AEGfxMeshFree(g_CommonMesh);
-        g_CommonMesh = nullptr;
+    if (commonMesh) {
+        AEGfxMeshFree(commonMesh);
+        commonMesh = nullptr;
     }
 
-    // Unload the vector objects
-    for (GameObject& plat : g_Platforms) {
-        UnloadGameObject(plat);
+    // Unload vector objects
+    for (GameObject& plat : Platforms) {
+        UnloadObject(plat);
     }
-    g_Platforms.clear();
+    Platforms.clear();
 
-    // BEFORE EXIT: Free the textures just like your guide
-    UnloadGameObject(BG_Layer1);
-    UnloadGameObject(BG_Layer2);
-    UnloadGameObject(BG_Layer3);
-    UnloadGameObject(BG_Layer4);
-    UnloadGameObject(ground_green);
+    // Free textures
+    UnloadObject(BG_Layer1);
+    UnloadObject(BG_Layer2);
+    UnloadObject(BG_Layer3);
+    UnloadObject(BG_Layer4);
+    UnloadObject(ground_green);
 
 }
 
