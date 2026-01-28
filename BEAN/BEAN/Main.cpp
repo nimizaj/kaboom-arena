@@ -17,7 +17,7 @@ enum GameState {
 	GameOver
 };
 
-GameState currentState = Playing;
+GameState currentState = Menu;
 
 int gGameRunning = 1;
 
@@ -37,6 +37,7 @@ int APIENTRY wWinMain(
 
     mainmmenu_init();
     Environment_Init();
+    BG_Init();
 
     //Environment_Init();
     while (gGameRunning)
@@ -44,8 +45,9 @@ int APIENTRY wWinMain(
         AESysFrameStart();
         AEInputUpdate();
 
-        AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-        AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+        //apparently both render modes should be in the function itself
+        /*AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+        AEGfxSetRenderMode(AE_GFX_RM_COLOR);*/
         AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
         float dt = 1.0f / AEFrameRateControllerGetFrameRate();

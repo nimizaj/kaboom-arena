@@ -15,7 +15,7 @@ AEGfxVertexList* hoverButton = 0;
 
 //size and positionings for buttons
 AEVec2 startButtonPos, howToPlayButtonPos, settingsButtonPos;
-float buttonWidth = 200.0f;
+float buttonWidth = 270.0f;
 float buttonHeight = 75.0f;
 
 //button colours
@@ -57,21 +57,24 @@ void mainmmenu_init() {
 }
 
 void mainmenu_update() {
+
 	//get position of players cursor
 	s32 cX, cY;
 	AEInputGetCursorPosition(&cX, &cY);
 	AEVec2 cursor;
-	cursor.x = (float)cX;
-	cursor.y = (float)cY;
+	cursor.x = (float)(cX - 800.f);
+	cursor.y = (float)(450.f - cY);
 
 	bool startHover = isHover(cursor, startButtonPos);
 	bool howToPlayHover = isHover(cursor, howToPlayButtonPos);
 	bool settingsHover = isHover(cursor, settingsButtonPos);
 
-	if (AEInputCheckTriggered(AEVK_LBUTTON)) {
+	//bool leftClick = AEInputCheckTriggered(AEVK_LBUTTON);
+	bool leftClick = AEInputCheckCurr(AEVK_LBUTTON); //using this for now cause AEInputCheckTriggered isn't working :((
+	if (leftClick) {
 		if (startHover) currentState = Playing;
-		if (howToPlayHover) currentState = HowToPlay;
-		if (settingsHover) currentState = Settings;
+		else if (howToPlayHover) currentState = HowToPlay;
+		else if (settingsHover) currentState = Settings;
 	}
 }
 
@@ -82,15 +85,19 @@ void mainmenu_draw() {
 	s32 cX, cY;
 	AEInputGetCursorPosition(&cX, &cY);
 	AEVec2 cursor;
-	cursor.x = (float)cX;
-	cursor.y = (float)cY;
+	cursor.x = (float)(cX - 800.f);
+	cursor.y = (float)(450.f - cY);
 
+	AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+	//DrawMesh(normalButton, cursor, 10.f, 10.f); --> to see where my cursor is
 	drawButton(startButtonPos, isHover(cursor, startButtonPos));
-	printText(gFont, "Play", {-0.05f, startButtonPos.y/400});
 	drawButton(howToPlayButtonPos, isHover(cursor, howToPlayButtonPos));
-	printText(gFont, "How To Play", {-0.15f, 0.f});
 	drawButton(settingsButtonPos, isHover(cursor, settingsButtonPos));
-	printText(gFont, "Settings", {-0.124f, settingsButtonPos.y/400});
+
+	AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+	printText(gFont, "Play", {-0.05f, startButtonPos.y/400 - 0.05f});
+	printText(gFont, "How To Play", {-0.155f, howToPlayButtonPos.y/400 - 0.025f});
+	printText(gFont, "Settings", {-0.114f, settingsButtonPos.y/400});
 }
 
 void mainmenu_free() {
