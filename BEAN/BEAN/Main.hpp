@@ -1,6 +1,6 @@
 #pragma once
 
-extern enum GameState {
+enum GameState {
 	Menu,
 	Playing,
 	HowToPlay,

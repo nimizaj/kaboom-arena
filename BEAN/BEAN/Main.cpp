@@ -9,13 +9,13 @@
 
 // main
 
-enum GameState {
-	Menu,
-	Playing,
-    HowToPlay,
-    Settings,
-	GameOver
-};
+//enum GameState {
+//	Menu,
+//	Playing,
+//    HowToPlay,
+//    Settings,
+//	GameOver
+//};
 
 GameState currentState = Menu;
 
@@ -78,6 +78,7 @@ int APIENTRY wWinMain(
         case HowToPlay:
             break;
         case Settings:
+
             break;
         };
 

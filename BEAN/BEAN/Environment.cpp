@@ -139,6 +139,8 @@ void Environment_Update(float dt) {
     DrawObject(BG_Layer4);
     DrawObject(ground_green);
 
+    goToSettings(currentState);
+
     for (GameObject& plat : Platforms) { //loop thru platform list
         DrawObject(plat);
     }
