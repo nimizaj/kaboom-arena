@@ -96,7 +96,9 @@ xcopy "$(SolutionDir)Extern\AlphaEngine\lib\fmod.dll" "$(OutDir)" /s /r /y /q</C
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Collision.cpp" />
     <ClCompile Include="Environment.cpp" />
+    <ClCompile Include="Hazards.cpp" />
     <ClCompile Include="HowToPlay.cpp" />
     <ClCompile Include="Levels.cpp" />
     <ClCompile Include="Main.cpp" />
@@ -107,7 +109,9 @@ xcopy "$(SolutionDir)Extern\AlphaEngine\lib\fmod.dll" "$(OutDir)" /s /r /y /q</C
     <ClCompile Include="Utils.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Collision.hpp" />
     <ClInclude Include="Environment.hpp" />
+    <ClInclude Include="Hazards.hpp" />
     <ClInclude Include="HowToPlay.hpp" />
     <ClInclude Include="Levels.hpp" />
     <ClInclude Include="Main.hpp" />

@@ -5,7 +5,10 @@
 #include "AEInput.h"
 #include "Utils.hpp"
 #include "Mainmenu.hpp"
+#include "Player.hpp"
 #include "Environment.hpp"
+#include "Hazards.hpp"
+#include "Levels.hpp"
 
 // main
 
@@ -20,6 +23,17 @@
 GameState currentState = Menu;
 
 int gGameRunning = 1;
+Player g_Player;
+
+// Helper function to start a new game session
+void Game_StartSession() {
+    Player_Init(&g_Player, 0.0f, 200.0f); // Drop player from sky
+    Hazard_Init();                        // Reset meteors
+    Level_Init(1);                        // Start timer
+    // Note: Environment is static, so we init it once in Main
+    currentState = Playing;
+}
+
 
 int APIENTRY wWinMain(
     _In_ HINSTANCE hInstance,
@@ -50,43 +64,90 @@ int APIENTRY wWinMain(
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);*/
         AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-        float dt = 1.0f / AEFrameRateControllerGetFrameRate();
+        /*float dt = 1.0f / AEFrameRateControllerGetFrameRate();*/
+
+        // Calculate Delta Time (dt)
+        // This ensures physics run at the same speed on all computers
+        float dt = (float)AEFrameRateControllerGetFrameTime();
+        if (dt > 0.05f) dt = 0.05f; // Cap dt to prevent physics explosions during lag spikes
         
         switch (currentState) {
-        case Menu:
-            //insert code once mainmenu has been created (mainmenu update, mainmenu draw)
-            mainmenu_update();
-            mainmenu_draw();
-            break;
-        case Playing:
-            //insert code once player, environment, and levels has been coded (player update, environment update, levels update)
-            Environment_Update(dt);
-            Environment_Render();
-            /*if player.IsDead() {
-                currentState = GameOver;
-            }*/
 
-            // add code to dray player, environment, and levels
-                break;
-        case GameOver:
-            //insert code once gameover has been created
-            if (AEInputCheckTriggered(AEVK_R)) { //when player chooses to restart
-                //add code to reset everything
+        // --- MENU STATE ---
+        case Menu:
+            mainmenu_update(); // Updates button hovers
+            mainmenu_draw();   // Draws buttons
+
+            // Check if user clicked a button or pressed Enter
+            // (Assuming mainmenu_update might change state, or we force it here)
+            if (currentState == Playing || AEInputCheckTriggered(AEVK_RETURN)) {
+                Game_StartSession(); // Reset logic before playing
                 currentState = Playing;
             }
             break;
-        case HowToPlay:
-            break;
-        case Settings:
 
+        // --- GAMEPLAY STATE ---
+        case Playing:
+            // 1. UPDATE LOGIC
+            Level_Update(dt);           // Update Timer
+            Player_Update(&g_Player, dt); // Move Player & Check Collision
+            Environment_Update(dt);     // Move Platforms (if any)
+            Hazard_Update(dt);          // Spawn/Move Meteors
+
+            // 2. DRAWING
+            // Reset Render Mode to Color for shapes
+            AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+
+            Environment_Render();
+            Player_Draw(&g_Player);
+            Hazard_Draw();
+            Level_Draw(); // Updates Window Title with Time
+
+            // 3. STATE TRANSITIONS
+            if (IsGameOver()) {
+                currentState = GameOver;
+            }
+            else if (IsLevelWon()) {
+                // Could go to a "Level 2" init here
+                currentState = GameOver; // Using GameOver screen as "End" for now
+            }
+            break;
+
+            // --- GAME OVER STATE ---
+        case GameOver:
+            // Simple Restart Logic
+            Level_Draw(); // Keep showing the "Game Over" title text
+
+            // Draw a red overlay or just wait for input
+            AEGfxSetBackgroundColor(0.2f, 0.0f, 0.0f); // Dark Red Background
+
+            if (AEInputCheckTriggered(AEVK_R)) {
+                Game_StartSession(); // Restart
+                AEGfxSetBackgroundColor(0.0f, 0.0f, 0.0f); // Reset Background
+            }
+            break;
+
+            // --- OTHER STATES ---
+        case HowToPlay:
+        case Settings:
+            // Placeholder: Go back to menu on click
+            if (AEInputCheckTriggered(AEVK_LBUTTON)) currentState = Menu;
             break;
         };
 
-        if (AEInputCheckTriggered(AEVK_ESCAPE) || !AESysDoesWindowExist()) //exit application
+        // C. Global Input (Exit)
+        if (AEInputCheckTriggered(AEVK_ESCAPE) || !AESysDoesWindowExist())
             gGameRunning = 0;
 
+        // D. End Frame
         AESysFrameEnd();
     }
+
+    // 5. Cleanup (Free Memory)
+    Player_Free(&g_Player);
+    Environment_Exit();
+    Hazard_Free();
+
 
     AESysExit();
     return 0;

@@ -14,10 +14,11 @@ struct GameObject {
     float rotation;
 };
 
-extern GameObject ground_green; 
-extern std::vector<GameObject> environmentObjects; //container for general object
-extern std::vector<GameObject> Platforms; //container for platforms only
-extern AEGfxVertexList* commonMesh; //shared square shape for all
+//extern GameObject ground_green; 
+//extern std::vector<GameObject> environmentObjects; //container for general object
+//extern std::vector<GameObject> Platforms; //container for platforms only
+//extern AEGfxVertexList* commonMesh; //shared square shape for all
+
 
 // Lifecycle functions
 void Environment_Init();
@@ -30,5 +31,9 @@ void BG_Init();
 void CreateObject(GameObject& obj, const char* texturePath, AEGfxVertexList* mesh, float x, float y, float sx, float sy);
 void DrawObject(GameObject& obj);
 void UnloadObject(GameObject& obj);
+
+
+// Accessor for collision
+extern std::vector<GameObject>& GetPlatforms();
 
 #endif
