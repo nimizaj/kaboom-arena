@@ -6,10 +6,17 @@
 #include "Environment.hpp"
 
 // Global instances
-Player gPlayer;
+extern Player hamster;
 
 // External reference to the mesh variable (Assuming it is defined in Main.cpp or Utils.cpp)
 // If you get a linker error, change "extern" to "AEGfxVertexList* pMeshSquare = 0;"
+
+extern Platform BG_Layer1;
+extern Platform BG_Layer2;
+
+extern Player hamster;
+
+
 AEGfxVertexList* pMeshSquare = nullptr;
 
 void Level1_Load()
@@ -35,14 +42,14 @@ void Level1_Load()
     pMeshSquare = AEGfxMeshEnd();
 
 
-    Player_Load(&gPlayer);
+    Player_Load(&hamster);
     Environment_Load();
     Hazard_Load();
 }
 
 void Level1_Init()
 {
-    Player_Init(&gPlayer, -200.0f, 0.0f);
+    Player_Init(&hamster, -200.0f, 0.0f);
     Environment_Init();
     Hazard_Init();
 }
@@ -50,7 +57,7 @@ void Level1_Init()
 void Level1_Update()
 {
     // 1. Update Player Physics (Gravity/Input)
-    Player_Update(&gPlayer);
+    Player_Update(&hamster);
 
     // 2. Update Environment (Moving platforms, etc.)
     Environment_Update();
@@ -65,8 +72,8 @@ void Level1_Update()
 
         // Simple Distance Check
         // If distance between Player and Meteor is small -> GAME OVER
-        float dx = gPlayer.position.x - meteors[i].x;
-        float dy = gPlayer.position.y - meteors[i].y;
+        float dx = hamster.position.x - meteors[i].x;
+        float dy = hamster.position.y - meteors[i].y;
         float dist = sqrt(dx * dx + dy * dy);
 
         // 40.0f is a rough hit radius
@@ -78,14 +85,14 @@ void Level1_Update()
     // COLLISION LOGIC
 
     // Reset Grounded State (Assume falling until we hit a floor)
-    gPlayer.isGrounded = 0;
+    hamster.isGrounded = 0;
 
     // Define Player AABB
     AABB playerAABB;
-    playerAABB.min.x = gPlayer.position.x - (gPlayer.scale.x / 2.0f);
-    playerAABB.max.x = gPlayer.position.x + (gPlayer.scale.x / 2.0f);
-    playerAABB.min.y = gPlayer.position.y - (gPlayer.scale.y / 2.0f);
-    playerAABB.max.y = gPlayer.position.y + (gPlayer.scale.y / 2.0f);
+    playerAABB.min.x = hamster.position.x - (hamster.scale.x / 2.0f);
+    playerAABB.max.x = hamster.position.x + (hamster.scale.x / 2.0f);
+    playerAABB.min.y = hamster.position.y - (hamster.scale.y / 2.0f);
+    playerAABB.max.y = hamster.position.y + (hamster.scale.y / 2.0f);
 
     // Check collision against all platforms
     for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i)
@@ -105,26 +112,26 @@ void Level1_Update()
         {
             // Landing Logic:
             // Only land if falling (velocity <= 0) AND player is physically above the platform.
-            if (gPlayer.velocity.y <= 0 && gPlayer.position.y > Platforms[i].position.y)
+            if (hamster.velocity.y <= 0 && hamster.position.y > Platforms[i].position.y)
             {
                 // Calculate the top surface of the platform
                 float platformTop = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
-                float playerHalfHeight = gPlayer.scale.y / 2.0f;
+                float playerHalfHeight = hamster.scale.y / 2.0f;
 
                 // Snap Player to sit exactly on top
-                gPlayer.position.y = platformTop + playerHalfHeight;
+                hamster.position.y = platformTop + playerHalfHeight;
 
                 // Stop falling
-                gPlayer.velocity.y = 0;
+                hamster.velocity.y = 0;
 
                 // Allow Jumping again
-                gPlayer.isGrounded = 1;
+                hamster.isGrounded = 1;
             }
         }
     }
 
     // Lose Condition: Falling off screen
-    if (gPlayer.position.y < -400.0f)
+    if (hamster.position.y < -400.0f)
     {
         nextState = GS_RESTART;
     }
@@ -147,7 +154,7 @@ void Level1_Draw()
 
     Environment_Draw();
     Hazard_Draw();
-    Player_Draw(&gPlayer);
+    Player_Draw(&hamster);
 }
 
 void Level1_Free()
@@ -168,7 +175,7 @@ void Level1_Unload()
 
 bool IsGameOver() {
     // Return true if player position is below screen
-    return (gPlayer.position.y < -450.0f);
+    return (hamster.position.y < -450.0f);
 }
 
 bool IsLevelWon() {

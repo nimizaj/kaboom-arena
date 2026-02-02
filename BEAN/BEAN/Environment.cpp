@@ -3,6 +3,9 @@
 #include "Main.hpp"
 #include "Utils.hpp" // Required for goToSettings
 #include <stdio.h> 
+#include "Player.hpp"
+
+extern Player hamster;
 
 Platform Platforms[GET_PLATFORM_INSTANCE_NUM];
 static AEGfxVertexList* pMeshBG = 0; // Separate mesh for backgrounds (usually bigger)
@@ -46,7 +49,7 @@ void Environment_Init()
         Platforms[i].Current_State = 0;
     }
 
-    // -- Platform Setup (Matches your new code) --
+    // -- Platform Setup --
     // Floor
     Platforms[0].Current_State = 1;
     Platforms[0].position.x = 0.0f; Platforms[0].position.y = -250.0f;
@@ -74,19 +77,21 @@ void Environment_Init()
 
 void Environment_Update()
 {
-    // RESTORED: Settings Shortcut
     goToSettings(currentState);
 }
 
 // Helper function to draw a full-screen background layer
-void DrawLayer(AEGfxTexture* pTex) {
+void DrawLayer(AEGfxTexture* pTex, float x, float y) {
     if (!pTex) return;
 
     AEGfxTextureSet(pTex, 0, 0);
     AEMtx33 scale, trans, m;
-    // Scale to 1600x900 to match your old code's aspect ratio
+
+    // Scale to match screen size
     AEMtx33Scale(&scale, 1600.0f, 900.0f);
-    AEMtx33Trans(&trans, 0.0f, 0.0f);
+
+    AEMtx33Trans(&trans, x, y);
+
     AEMtx33Concat(&m, &trans, &scale);
 
     AEGfxSetTransform(m.m);
@@ -98,40 +103,36 @@ void Environment_Draw()
     if (!pMeshPlatform) return;
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); // Default White
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
     AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-    AEGfxSetBlendMode(AE_GFX_BM_BLEND); //enable blending
-    AEGfxSetTransparency(1.0f); //opaque
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+    AEGfxSetTransparency(1.0f);
 
+    // --- DRAW BACKGROUND LAYERS ---
+    // Because the Camera is locked to the player, drawing the background
+    // at the player's position makes it look static
 
-    // --- 1. RESTORED: DRAW BACKGROUND LAYERS (Back to Front) ---
-    DrawLayer(pTexBG1);
-    DrawLayer(pTexBG2);
-    DrawLayer(pTexBG3);
-    DrawLayer(pTexBG4);
-    // -----------------------------------------------------------
+    // Far back layer (Sky)
+    DrawLayer(pTexBG1, hamster.position.x, hamster.position.y);
 
-    // --- 2. DRAW PLATFORMS ---
+    // Middle layers - Move slightly less than the player for "Parallax" depth
+    // (hamster.x * 0.9 means it scrolls slowly)
+    DrawLayer(pTexBG2, hamster.position.x * 0.95f, hamster.position.y * 0.95f);
+    DrawLayer(pTexBG3, hamster.position.x * 0.90f, hamster.position.y * 0.90f);
+    DrawLayer(pTexBG4, hamster.position.x * 0.85f, hamster.position.y * 0.85f);
+
+    // --- DRAW PLATFORMS ---
     AEGfxTextureSet(pTexPlatform, 0, 0);
 
     for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i)
     {
         if (Platforms[i].Current_State == 0) continue;
 
-        //// Tint Color Logic
-        //float r = ((Platforms[i].color >> 16) & 0xFF) / 255.0f;
-        //float g = ((Platforms[i].color >> 8) & 0xFF) / 255.0f;
-        //float b = ((Platforms[i].color) & 0xFF) / 255.0f;
-        //AEGfxSetColorToMultiply(r, g, b, 1.0f);
-        //AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-
-        // Matrix Math (With Rotation support restored)
         AEMtx33 scale, rot, trans, result;
         AEMtx33Scale(&scale, Platforms[i].scale.x, Platforms[i].scale.y);
-        AEMtx33Rot(&rot, 0.0f); // RESTORED: Rotation (set to 0 for now)
+        AEMtx33Rot(&rot, 0.0f);
         AEMtx33Trans(&trans, Platforms[i].position.x, Platforms[i].position.y);
 
-        // Order: Scale -> Rotate -> Translate
         AEMtx33Concat(&result, &rot, &scale);
         AEMtx33Concat(&result, &trans, &result);
 
