@@ -169,10 +169,12 @@ void Level1_Update()
     }
 
     // Quit manually
-    if (AEInputCheckTriggered(AEVK_ESCAPE))
-    {
-        nextState = GS_QUIT;
-    }
+    //if (AEInputCheckTriggered(AEVK_ESCAPE))
+    //{
+    //    nextState = GS_MENU;
+    //}
+
+    goToSettings(currentState);
 }
 
 void Level1_Draw()

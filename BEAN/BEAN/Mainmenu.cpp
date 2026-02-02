@@ -71,6 +71,8 @@ void mainmenu_update() {
 	bool howToPlayHover = isHover(cursor, howToPlayButtonPos);
 	bool settingsHover = isHover(cursor, settingsButtonPos);
 
+	outOfSettings();
+
 	bool leftClick = AEInputCheckCurr(AEVK_LBUTTON);
 	//bool leftClick = AEInputCheckCurr(AEVK_LBUTTON); //using this for now cause AEInputCheckTriggered isn't working :((
 	if (leftClick) {
