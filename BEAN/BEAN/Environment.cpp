@@ -100,6 +100,9 @@ void Environment_Draw()
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); // Default White
     AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND); //enable blending
+    AEGfxSetTransparency(1.0f); //opaque
+
 
     // --- 1. RESTORED: DRAW BACKGROUND LAYERS (Back to Front) ---
     DrawLayer(pTexBG1);
