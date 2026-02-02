@@ -2,50 +2,52 @@
 #include "AEEngine.h"
 #include "Levels.hpp"
 #include "Settings.hpp"
-#include "Mainmenu.hpp" // Assuming you have this
+#include "Mainmenu.hpp"
 #include <stdio.h>
 
-// Global Variables
+// Global Variables Definition
 float g_dt = 0.0f;
-GameState currentState = GS_MENU;
+GameState currentState = GS_MENU; // Start at Menu
 GameState nextState = GS_MENU;
-AEGfxVertexList* pMeshSquare = 0;
-
 int gGameRunning = 1;
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPWSTR lpCmdLine, _In_ int nCmdShow)
 {
     // 1. Initialize Alpha Engine
-    // (SysInit, Window Create, etc.)
     if (AESysInit(hInstance, nCmdShow, 1600, 900, 1, 60, true, NULL) == 0)
         return 0;
 
-    Settings_Load();
-
-    // 2. LOAD ASSETS (Critical Step!)
-    // We call this ONCE to create the player/platform meshes.
+    // 2. LOAD ASSETS
+    // Load ALL assets for every state here to keep it simple
     Level1_Load();
-    mainmenu_init(); // If you have assets for the menu
+    mainmenu_init();
+    Settings_Load(); // Load settings images
 
     // 3. Game Loop
     while (gGameRunning)
     {
         // A. Handle State Changes
-        // If the state changed (e.g., Menu -> Playing), we need to Initialize
         if (nextState != currentState || nextState == GS_RESTART)
         {
             currentState = nextState;
 
             if (currentState == GS_PLAYING) {
-                Level1_Init(); // Reset Player Position & Platforms
+                Level1_Init();
             }
             else if (currentState == GS_RESTART) {
-                Level1_Init();      // Reset everything
-                currentState = GS_PLAYING; // Go back to playing immediately
+                Level1_Init();
+                currentState = GS_PLAYING;
                 nextState = GS_PLAYING;
             }
+            // [FIX] Add Quit Logic
+            else if (currentState == GS_QUIT) {
+                gGameRunning = 0; // This breaks the while loop
+            }
         }
-        Settings_Unload();
+
+        // [CRITICAL FIX] 
+        // I REMOVED Settings_Unload() from here. 
+        // It should only be called when the game closes!
 
         // B. Update Delta Time
         AEFrameRateControllerReset();
@@ -53,49 +55,48 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
 
         // C. State Update & Draw Loop
         AESysFrameStart();
-
-        // Handle Input to Exit
-        if (AEInputCheckTriggered(AEVK_ESCAPE)) nextState = GS_QUIT;
+        AEInputUpdate(); // Important to update input every frame
 
         switch (currentState)
         {
         case GS_MENU:
-            // Assuming you have these functions in Mainmenu.cpp
-             mainmenu_update(); 
-             mainmenu_draw();
+            mainmenu_update();
+            mainmenu_draw();
 
-            // Temporary debug: Press Enter to play
+            // Example: Press Enter to Play, 'S' for Settings
             if (AEInputCheckTriggered(AEVK_RETURN)) nextState = GS_PLAYING;
+            if (AEInputCheckTriggered(AEVK_S))      nextState = GS_SETTINGS;
             break;
 
         case GS_PLAYING:
-            Level1_Update(); // Physics, Collision, Win/Lose Logic
-            Level1_Draw();   // Render Player and Platforms
+            Level1_Update();
+            Level1_Draw();
+
+            if (AEInputCheckTriggered(AEVK_ESCAPE)) nextState = GS_MENU; // Pause/Back logic
             break;
 
         case GS_GAMEOVER:
-            // Draw "Game Over" text
-            Level1_Draw(); // Keep drawing game in background
-            // If press R, Restart
+            Level1_Draw(); // Draw game in bg
+            // Draw "Game Over" Text here...
             if (AEInputCheckTriggered(AEVK_R)) nextState = GS_RESTART;
+            if (AEInputCheckTriggered(AEVK_ESCAPE)) nextState = GS_MENU;
             break;
 
-        case Settings:
+        case GS_SETTINGS:
             Settings_Update();
             Settings_Draw();
+            // Note: Settings_Update needs logic to set nextState = GS_MENU when "Back" is clicked
             break;
-
         }
-
-
 
         AESysFrameEnd();
     }
 
     // 4. CLEANUP
-    // Free the meshes we created in Load
+    // Free everything at the very end
     Level1_Unload();
     // MainMenu_Unload();
+    Settings_Unload(); // [FIX] Unload here, safely at the end
 
     AESysExit();
     return 1;

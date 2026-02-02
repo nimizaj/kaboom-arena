@@ -11,6 +11,8 @@
 #define PLAYER_GRAVITY    -1500.0f
 #define PLAYER_SIZE       50.0f
 
+Player hamster;
+
 void Player_Load(Player* pPlayer)
 {
     // Create the "Player" square mesh
