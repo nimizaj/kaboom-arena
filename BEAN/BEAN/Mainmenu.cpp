@@ -7,6 +7,7 @@
 
 extern GameState currentState;
 extern GameState nextState;
+extern GameState prevState;
 extern int gGameRunning;
 s8 gFont = -1;
 

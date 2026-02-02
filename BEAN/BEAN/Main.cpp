@@ -10,6 +10,7 @@
 float g_dt = 0.0f;
 GameState currentState = GS_MENU;
 GameState nextState = GS_MENU;
+GameState prevState;
 int gGameRunning = 1;
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPWSTR lpCmdLine, _In_ int nCmdShow)
@@ -42,7 +43,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         g_dt = (float)AEFrameRateControllerGetFrameTime();
 
         AESysFrameStart();
-        AEInputUpdate();
+        //AEInputUpdate();
 
         switch (currentState)
         {
@@ -65,7 +66,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             AEGfxSetCamPosition(hamster.position.x, hamster.position.y);
 
             Level1_Draw();
-            if (AEInputCheckTriggered(AEVK_ESCAPE)) nextState = GS_MENU;
+            //if (AEInputCheckTriggered(AEVK_ESCAPE)) nextState = GS_MENU;
             break;
 
         case GS_GAMEOVER:

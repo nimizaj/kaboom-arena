@@ -51,30 +51,29 @@ bool PointInRect(AEVec2 p, AEVec2 rectCenter, float w, float h) {
 // --- SETTINGS STATE LOGIC ---
 
 // Define the global variable declared in Utils.hpp
-GameState prevState;
-static bool isEscPressed = false; // "Debounce" variable
+//static bool isEscPressed = false; // "Debounce" variable
 
 void goToSettings(GameState curr) {
-    bool keyIsDown = AEInputCheckCurr(AEVK_ESCAPE);
+    bool keyIsDown = AEInputCheckTriggered(AEVK_ESCAPE);
 
-    if (keyIsDown && !isEscPressed && (curr != GS_SETTINGS)) {
+    if (keyIsDown && /*!isEscPressed &&*/ (curr != GS_SETTINGS)) {
         prevState = currentState;
-        currentState = GS_SETTINGS;
+        nextState = GS_MENU;
         printf("Entered Settings\n");
-        isEscPressed = true;
+        //isEscPressed = true;
     }
 
-    if (!keyIsDown) isEscPressed = false;
+   // if (!keyIsDown) isEscPressed = false;
 }
 
 void outOfSettings() {
-    bool keyIsDown = AEInputCheckCurr(AEVK_ESCAPE);
+    bool keyIsDown = AEInputCheckTriggered(AEVK_ESCAPE);
 
-    if (keyIsDown && !isEscPressed && (currentState == GS_SETTINGS)) {
-        currentState = prevState;
+    if (keyIsDown && /*!isEscPressed &&*/ (currentState == GS_SETTINGS)) {
+        nextState = prevState;
         printf("Exited Settings\n");
-        isEscPressed = true;
+        //isEscPressed = true;
     }
 
-    if (!keyIsDown) isEscPressed = false;
+    //if (!keyIsDown) isEscPressed = false;
 }

@@ -14,4 +14,5 @@ enum GameState {
 // Globals
 extern GameState currentState;	
 extern GameState nextState;
+extern GameState prevState;
 extern float g_dt; // Global Delta Time

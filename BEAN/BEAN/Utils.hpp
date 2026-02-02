@@ -4,7 +4,6 @@
 #include "Main.hpp"   // Defines GameState
 
 extern float const gameDt;
-extern GameState prevState;
 
 // Mesh Helpers
 AEGfxVertexList* sqrMesh(unsigned int colour);
