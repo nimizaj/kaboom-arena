@@ -118,12 +118,12 @@ void Environment_Draw()
     {
         if (Platforms[i].Current_State == 0) continue;
 
-        // Tint Color Logic
-        float r = ((Platforms[i].color >> 16) & 0xFF) / 255.0f;
-        float g = ((Platforms[i].color >> 8) & 0xFF) / 255.0f;
-        float b = ((Platforms[i].color) & 0xFF) / 255.0f;
-        AEGfxSetColorToMultiply(r, g, b, 1.0f);
-        AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+        //// Tint Color Logic
+        //float r = ((Platforms[i].color >> 16) & 0xFF) / 255.0f;
+        //float g = ((Platforms[i].color >> 8) & 0xFF) / 255.0f;
+        //float b = ((Platforms[i].color) & 0xFF) / 255.0f;
+        //AEGfxSetColorToMultiply(r, g, b, 1.0f);
+        //AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
 
         // Matrix Math (With Rotation support restored)
         AEMtx33 scale, rot, trans, result;
