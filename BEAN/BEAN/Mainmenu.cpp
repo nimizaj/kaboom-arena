@@ -75,7 +75,7 @@ void mainmenu_update() {
 	if (leftClick) {
 		if (startHover) nextState = GS_PLAYING;
 		else if (howToPlayHover) nextState = HowToPlay;
-		else if (settingsHover) currentState = Settings;
+		else if (settingsHover) nextState = GS_SETTINGS;
 	}
 }
 

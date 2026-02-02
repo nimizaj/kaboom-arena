@@ -33,6 +33,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         // A. Handle State Changes
         if (nextState != currentState || nextState == GS_RESTART)
         {
+            prevState = currentState;
             currentState = nextState;
 
             if (currentState == GS_PLAYING) {
@@ -59,7 +60,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
 
         // C. State Update & Draw Loop
         AESysFrameStart();
-        AEInputUpdate(); // Important to update input every frame
+        //AEInputUpdate(); // Important to update input every frame
 
         switch (currentState)
         {
@@ -69,7 +70,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
              mainmenu_draw();
             // Temporary debug: Press Enter to play
             //if (AEInputCheckTriggered(AEVK_RETURN)) nextState = GS_PLAYING;
-            // 
             // Example: Press Enter to Play, 'S' for Settings
             if (AEInputCheckTriggered(AEVK_RETURN)) nextState = GS_PLAYING;
             if (AEInputCheckTriggered(AEVK_S))      nextState = GS_SETTINGS;
