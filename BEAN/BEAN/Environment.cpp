@@ -16,6 +16,7 @@ static AEGfxTexture* pTexBG1 = 0;
 static AEGfxTexture* pTexBG2 = 0;
 static AEGfxTexture* pTexBG3 = 0;
 static AEGfxTexture* pTexBG4 = 0;
+//static AEGfxTexture* pTexGround = 0;
 
 void Environment_Load()
 {
@@ -29,9 +30,7 @@ void Environment_Load()
     // We reuse the same mesh for simplicity since both are squares.
     pMeshBG = pMeshPlatform;
 
-   ///*  3. Load Platform Texture*/
-   // pTexPlatform = AEGfxTextureLoad("Assets/ground_green.png");
-   // if (!pTexPlatform) printf("ERROR: Failed to load Platform texture!\n");
+    //pTexGround = AEGfxTextureLoad("Assets/ground_green.png");
 
     // 4. RESTORED: Load Background Layers
     pTexBG1 = AEGfxTextureLoad("Assets/bg_layer1.png");
@@ -42,38 +41,7 @@ void Environment_Load()
     if (!pTexBG1 || !pTexBG2) printf("WARNING: Some background layers failed to load.\n");
 }
 
-void Environment_Init()
-{
-    //// Reset platforms
-    //for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
-    //    Platforms[i].Current_State = 0;
-    //}
-
-    //// -- Platform Setup (Matches your new code) --
-    //// Floor
-    //Platforms[0].Current_State = 1;
-    //Platforms[0].position.x = 0.0f; Platforms[0].position.y = -250.0f;
-    //Platforms[0].scale.x = 1650.0f;  Platforms[0].scale.y = 110.0f;
-    //Platforms[0].color = 0xFF888888;
-
-    //// Left Ledge
-    //Platforms[1].Current_State = 1;
-    //Platforms[1].position.x = -300.0f; Platforms[1].position.y = -50.0f;
-    //Platforms[1].scale.x = 200.0f;     Platforms[1].scale.y = 30.0f;
-    //Platforms[1].color = 0xFF880000;
-
-    //// Right Ledge
-    //Platforms[2].Current_State = 1;
-    //Platforms[2].position.x = 300.0f; Platforms[2].position.y = -50.0f;
-    //Platforms[2].scale.x = 200.0f;    Platforms[2].scale.y = 30.0f;
-    //Platforms[2].color = 0xFF880000;
-
-    //// Top Center
-    //Platforms[3].Current_State = 1;
-    //Platforms[3].position.x = 0.0f; Platforms[3].position.y = 150.0f;
-    //Platforms[3].scale.x = 150.0f;  Platforms[3].scale.y = 30.0f;
-    //Platforms[3].color = 0xFF008800;
-}
+void Environment_Init(){}
 
 void Environment_Update()
 {
@@ -112,6 +80,14 @@ void Environment_Draw()
     // Because the Camera is locked to the player, drawing the background
     // at the player's position makes it look static
 
+    //// Floor
+    //Platforms[0].Current_State = 1;
+    //Platforms[0].position.x = 0.0f;
+    //Platforms[0].position.y = -450.0f;
+    //Platforms[0].scale.x = 1800.0f;  
+    //Platforms[0].scale.y = 80.0f;
+    //Platforms[0].color = 0xFF888888;
+
     // Far back layer (Sky)
     DrawLayer(pTexBG1, hamster.position.x, hamster.position.y);
 
@@ -125,31 +101,10 @@ void Environment_Draw()
 
     // --- DRAW PLATFORMS ---
     AEGfxTextureSet(pTexPlatform, 0, 0);
-
-    for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i)
-    {
-        if (Platforms[i].Current_State == 0) continue;
-
-    //for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i)
-    //{
-    //    if (Platforms[i].Current_State == 0) continue;
-
-    //    // Matrix Math (With Rotation support restored)
-    //    AEMtx33 scale, rot, trans, result;
-    //    AEMtx33Scale(&scale, Platforms[i].scale.x, Platforms[i].scale.y);
-    //    AEMtx33Rot(&rot, 0.0f); // RESTORED: Rotation (set to 0 for now)
-    //    AEMtx33Trans(&trans, Platforms[i].position.x, Platforms[i].position.y);
-
-    //    // Order: Scale -> Rotate -> Translate
-    //    AEMtx33Concat(&result, &rot, &scale);
-    //    AEMtx33Concat(&result, &trans, &result);
-
-    //    AEGfxSetTransform(result.m);
-    //    AEGfxMeshDraw(pMeshPlatform, AE_GFX_MDM_TRIANGLES);
-    //}
 }
 
-void Environment_Free() {}
+void Environment_Free() {
+}
 
 void Environment_Unload()
 {
@@ -159,7 +114,7 @@ void Environment_Unload()
     }
 
     // Clean up textures
-    //if (pTexPlatform) { AEGfxTextureUnload(pTexPlatform); pTexPlatform = 0; }
+    //if (pTexGround) { AEGfxTextureUnload(pTexGround); pTexGround = 0; }
     if (pTexBG1) { AEGfxTextureUnload(pTexBG1); pTexBG1 = 0; }
     if (pTexBG2) { AEGfxTextureUnload(pTexBG2); pTexBG2 = 0; }
     if (pTexBG3) { AEGfxTextureUnload(pTexBG3); pTexBG3 = 0; }
