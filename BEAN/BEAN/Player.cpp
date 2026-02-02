@@ -55,26 +55,32 @@ void Player_Update(Player* pPlayer)
     else
         pPlayer->velocity.x = 0.0f;
 
-    // --- NEW: DOUBLE JUMP LOGIC ---
-    if (AEInputCheckTriggered(AEVK_SPACE))
+    // --- FIX: MANUAL JUMP TRIGGER ---
+    // We use a static variable to remember if space was held last frame.
+    // This manually creates a "Trigger" that never fails.
+    static bool wasSpaceHeld = false;
+    bool isSpaceHeld = AEInputCheckCurr(AEVK_SPACE);
+
+    // If Space is Down NOW, but was NOT down before -> That's a press!
+    if (isSpaceHeld && !wasSpaceHeld)
     {
-        // Check jumpsRemaining instead of isGrounded
         if (pPlayer->jumpsRemaining > 0)
         {
             pPlayer->velocity.y = PLAYER_JUMP_FORCE;
             pPlayer->isGrounded = 0;
-            pPlayer->jumpsRemaining--; // Use 1 jump
+            pPlayer->jumpsRemaining--;
         }
     }
 
-    // --- NEW: VARIABLE JUMP HEIGHT (Hold to jump higher) ---
-    // If player lets go of Space while moving UP, cut the jump short.
-    if (AEInputCheckReleased(AEVK_SPACE))
+    // Update the memory for the next frame
+    wasSpaceHeld = isSpaceHeld;
+    // --------------------------------
+
+    // Variable Jump Height (Cut jump short if key released)
+    // We check if space is NOT held, but player is moving UP
+    if (!isSpaceHeld && pPlayer->velocity.y > 0)
     {
-        if (pPlayer->velocity.y > 0)
-        {
-            pPlayer->velocity.y *= 0.5f; // Cut speed by half
-        }
+        pPlayer->velocity.y *= 0.5f;
     }
 
     // 2. Apply Gravity
@@ -85,9 +91,9 @@ void Player_Update(Player* pPlayer)
     pPlayer->position.y += pPlayer->velocity.y * dt;
 
     // 4. PLATFORM COLLISION
-    pPlayer->isGrounded = 0; // Assume falling until proven otherwise
+    pPlayer->isGrounded = 0;
 
-    // Create Player AABB for this frame
+    // Create Player AABB
     AABB playerAABB;
     playerAABB.min.x = pPlayer->position.x - (PLAYER_SIZE / 2.0f);
     playerAABB.max.x = pPlayer->position.x + (PLAYER_SIZE / 2.0f);
@@ -106,7 +112,7 @@ void Player_Update(Player* pPlayer)
 
         if (CollisionIntersection_RectRect(playerAABB, platAABB))
         {
-            // Landing Logic
+            // Landing Logic (Must be falling AND above the platform)
             if (pPlayer->velocity.y <= 0 && pPlayer->position.y > Platforms[i].position.y)
             {
                 float newY = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f) + (PLAYER_SIZE / 2.0f);
@@ -114,14 +120,12 @@ void Player_Update(Player* pPlayer)
                 pPlayer->position.y = newY;
                 pPlayer->velocity.y = 0;
                 pPlayer->isGrounded = 1;
-
-                // --- NEW: Reset Jumps when Landing ---
-                pPlayer->jumpsRemaining = 2;
+                pPlayer->jumpsRemaining = 2; // Reset jumps
             }
         }
     }
 
-    // 6. Death Pit
+    // 5. Death Pit
     if (pPlayer->position.y < -400.0f) {
         nextState = GS_RESTART;
     }

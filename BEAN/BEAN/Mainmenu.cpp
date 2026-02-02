@@ -6,6 +6,7 @@
 #include "Main.hpp"
 
 extern GameState currentState;
+extern GameState nextState;
 extern int gGameRunning;
 s8 gFont = -1;
 
@@ -69,12 +70,12 @@ void mainmenu_update() {
 	bool howToPlayHover = isHover(cursor, howToPlayButtonPos);
 	bool settingsHover = isHover(cursor, settingsButtonPos);
 
-	bool leftClick = AEInputCheckTriggered(AEVK_LBUTTON);
+	bool leftClick = AEInputCheckCurr(AEVK_LBUTTON);
 	//bool leftClick = AEInputCheckCurr(AEVK_LBUTTON); //using this for now cause AEInputCheckTriggered isn't working :((
 	if (leftClick) {
-		if (startHover) currentState = GS_PLAYING;
-		else if (howToPlayHover) currentState = HowToPlay;
-		else if (settingsHover) currentState = Settings;
+		if (startHover) nextState = GS_PLAYING;
+		else if (howToPlayHover) nextState = GS_HOWTOPLAY;
+		else if (settingsHover) nextState = GS_SETTINGS;
 	}
 }
 

@@ -10,11 +10,10 @@ Player gPlayer;
 
 // External reference to the mesh variable (Assuming it is defined in Main.cpp or Utils.cpp)
 // If you get a linker error, change "extern" to "AEGfxVertexList* pMeshSquare = 0;"
-extern AEGfxVertexList* pMeshSquare;
+AEGfxVertexList* pMeshSquare = nullptr;
 
 void Level1_Load()
 {
-    // --- CHANGE 1: CREATE THE MESH ---
     // The player is invisible because the "Square" shape didn't exist in memory.
     // We must define the 2 triangles that make up the square.
 
@@ -35,7 +34,6 @@ void Level1_Load()
     // Save the shape to the pointer
     pMeshSquare = AEGfxMeshEnd();
 
-    // --- END CHANGE 1 ---
 
     Player_Load(&gPlayer);
     Environment_Load();
@@ -77,7 +75,7 @@ void Level1_Update()
             nextState = GS_RESTART; // Restart Level
         }
     }
-    // --- CHANGE 2: COLLISION LOGIC ---
+    // COLLISION LOGIC
 
     // Reset Grounded State (Assume falling until we hit a floor)
     gPlayer.isGrounded = 0;
@@ -124,7 +122,6 @@ void Level1_Update()
             }
         }
     }
-    // --- END CHANGE 2 ---
 
     // Lose Condition: Falling off screen
     if (gPlayer.position.y < -400.0f)
@@ -160,7 +157,6 @@ void Level1_Free()
 
 void Level1_Unload()
 {
-    // --- CHANGE 3: CLEANUP ---
     // Free the mesh from the GPU
     if (pMeshSquare) {
         AEGfxMeshFree(pMeshSquare);
@@ -168,7 +164,6 @@ void Level1_Unload()
     }
     Environment_Unload();
     Hazard_Unload();
-    // --- END CHANGE 3 ---
 }
 
 bool IsGameOver() {

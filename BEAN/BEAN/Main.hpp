@@ -4,7 +4,7 @@
 enum GameState {
 	GS_MENU,
 	GS_PLAYING,   // The Game / Level 1
-	HowToPlay,
+	GS_HOWTOPLAY,
 	GS_RESTART,   // Logic to reset the level
 	GS_GAMEOVER,
 	GS_SETTINGS,
