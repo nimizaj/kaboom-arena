@@ -55,11 +55,12 @@ GameState prevState;
 static bool isEscPressed = false; // "Debounce" variable
 
 void goToSettings(GameState curr) {
-    bool keyIsDown = AEInputCheckCurr(AEVK_ESCAPE);
+    bool keyIsDown = AEInputCheckTriggered(AEVK_TAB);
 
-    if (keyIsDown && !isEscPressed && (curr != Settings)) {
+    //change GS_Menu to settings later on, testing for now
+    if (keyIsDown && !isEscPressed && (curr != GS_MENU)) {
         prevState = currentState;
-        currentState = Settings;
+        nextState = GS_MENU;
         printf("Entered Settings\n");
         isEscPressed = true;
     }
@@ -68,10 +69,10 @@ void goToSettings(GameState curr) {
 }
 
 void outOfSettings() {
-    bool keyIsDown = AEInputCheckCurr(AEVK_ESCAPE);
+    bool keyIsDown = AEInputCheckTriggered(AEVK_TAB);
 
-    if (keyIsDown && !isEscPressed && (currentState == Settings)) {
-        currentState = prevState;
+    if (keyIsDown && !isEscPressed && (currentState == GS_MENU)) {
+        nextState = prevState;
         printf("Exited Settings\n");
         isEscPressed = true;
     }

@@ -4,12 +4,14 @@
 #include "Settings.hpp"
 #include "Mainmenu.hpp" // Assuming you have this
 #include <stdio.h>
+#include "Utils.hpp"
 
 // Global Variables
 float g_dt = 0.0f;
 GameState currentState = GS_MENU;
 GameState nextState = GS_MENU;
 AEGfxVertexList* pMeshSquare = 0;
+extern GameState prevState;
 
 int gGameRunning = 1;
 
@@ -63,9 +65,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             // Assuming you have these functions in Mainmenu.cpp
              mainmenu_update(); 
              mainmenu_draw();
-
             // Temporary debug: Press Enter to play
-            if (AEInputCheckTriggered(AEVK_RETURN)) nextState = GS_PLAYING;
+            //if (AEInputCheckTriggered(AEVK_RETURN)) nextState = GS_PLAYING;
             break;
 
         case GS_PLAYING:
