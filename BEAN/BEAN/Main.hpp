@@ -1,12 +1,18 @@
 #pragma once
 
+// Game States
+// We use "GS_" prefix to match the Levels.cpp code
 enum GameState {
-	Menu,
-	Playing,
+	GS_MENU,
+	GS_PLAYING,   // The Game / Level 1
 	HowToPlay,
+	GS_RESTART,   // Logic to reset the level
+	GS_GAMEOVER,
 	Settings,
-	GameOver
+	GS_QUIT
 };
 
-extern GameState currentState;
-extern int gGameRunning;
+// Globals
+extern GameState currentState;	
+extern GameState nextState;
+extern float g_dt; // Global Delta Time

@@ -2,10 +2,14 @@
 #include "Environment.hpp"
 #include "Collision.hpp"
 #include "Hazards.hpp"
-#include "Main.hpp"
+#include "Main.hpp"  // Access to g_dt and gGameStateNext
 #include "Levels.hpp"
-#include <stdio.h>
 
+// --- PHYSICS CONSTANTS ---
+#define PLAYER_MOVE_SPEED 300.0f
+#define PLAYER_JUMP_FORCE 650.0f // High force helps reach far platforms
+#define PLAYER_GRAVITY    -1500.0f
+#define PLAYER_SIZE       50.0f
 
 void Player_Load(Player* pPlayer)
 {
@@ -13,139 +17,111 @@ void Player_Load(Player* pPlayer)
     AEGfxMeshStart();
     AEGfxTriAdd(
         -0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 0.0f,
-        0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 0.0f,
-        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
+        0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.0f,
+        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 1.0f);
     AEGfxTriAdd(
-        0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 0.0f,
-        0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f,
-        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
+        0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.0f,
+        0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
+        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 1.0f);
+
     pPlayer->pMesh = AEGfxMeshEnd();
 }
 
 void Player_Init(Player* pPlayer, float startX, float startY)
 {
-    pPlayer->x = startX;
-    pPlayer->y = startY;
-    pPlayer->velX = 0.0f;
-    pPlayer->velY = 0.0f;
-    pPlayer->isGrounded = false;
+    pPlayer->position.x = startX;
+    pPlayer->position.y = startY;
+    pPlayer->velocity.x = 0.0f;
+    pPlayer->velocity.y = 0.0f;
+    pPlayer->isGrounded = 0;
+    pPlayer->scale.x = PLAYER_SIZE;
+    pPlayer->scale.y = PLAYER_SIZE;
+
+    // --- NEW: Reset Jumps on Init ---
+    pPlayer->jumpsRemaining = 2;
 }
 
-//void Player_Update(Player* pPlayer, float dt)
-//{
-//    // Inputs (WASD and Arrow Keys)
-//
-//    // Move Left (A or Left Arrow Key)
-//    if (AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT))
-//        pPlayer->velX = -PLAYER_MOVE_SPEED;
-//
-//    // Move Right (D or Right Arrow Key)
-//    else if (AEInputCheckCurr(AEVK_D) || AEInputCheckCurr(AEVK_RIGHT))
-//        pPlayer->velX = PLAYER_MOVE_SPEED;
-//
-//    // Stop if no keys pressed
-//    else
-//        pPlayer->velX = 0.0f;
-//
-//    // Jump (Space or W or Up Arrow Key) - Only if player is on the ground
-//    if (pPlayer->isGrounded &&
-//        (AEInputCheckTriggered(AEVK_SPACE) || AEInputCheckTriggered(AEVK_W) || AEInputCheckTriggered(AEVK_UP)))
-//    {
-//        pPlayer->velY = PLAYER_JUMP_FORCE;
-//        pPlayer->isGrounded = false;
-//    }
-//
-//    // Player Physics
-//
-//    pPlayer->velY += PLAYER_GRAVITY * dt;
-//
-//    pPlayer->x += pPlayer->velX * dt;
-//    pPlayer->y += pPlayer->velY * dt;
-//
-//    // Collision (Visual Floor Match)
-//
-//    // Visual floor is at Y = -150.
-//    // Player is size 50. Half-height is 25.
-//    // Collision point = -150 + 25 = -125.0f
-//
-//    if (pPlayer->y < -125.0f)
-//    {
-//        pPlayer->y = -125.0f; // Player snaps to top of floor
-//        pPlayer->velY = 0.0f; // Player stops falling
-//        pPlayer->isGrounded = true;
-//    }
-//    else
-//    {
-//        pPlayer->isGrounded = false;
-//    }
-//}
-
-void Player_Update(Player* pPlayer, float dt)
+void Player_Update(Player* pPlayer)
 {
-    // 1. Input & Movement (Keep your existing WASD logic)
-    if (AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT))
-        pPlayer->velX = -PLAYER_MOVE_SPEED;
-    else if (AEInputCheckCurr(AEVK_D) || AEInputCheckCurr(AEVK_RIGHT))
-        pPlayer->velX = PLAYER_MOVE_SPEED;
-    else
-        pPlayer->velX = 0.0f; // Basic friction
+    float dt = g_dt;
 
-    // Jump
-    if (pPlayer->isGrounded && AEInputCheckTriggered(AEVK_SPACE)) {
-        pPlayer->velY = PLAYER_JUMP_FORCE;
-        pPlayer->isGrounded = false;
+    // 1. Input & Movement
+    if (AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT))
+        pPlayer->velocity.x = -PLAYER_MOVE_SPEED;
+    else if (AEInputCheckCurr(AEVK_D) || AEInputCheckCurr(AEVK_RIGHT))
+        pPlayer->velocity.x = PLAYER_MOVE_SPEED;
+    else
+        pPlayer->velocity.x = 0.0f;
+
+    // --- NEW: DOUBLE JUMP LOGIC ---
+    if (AEInputCheckTriggered(AEVK_SPACE))
+    {
+        // Check jumpsRemaining instead of isGrounded
+        if (pPlayer->jumpsRemaining > 0)
+        {
+            pPlayer->velocity.y = PLAYER_JUMP_FORCE;
+            pPlayer->isGrounded = 0;
+            pPlayer->jumpsRemaining--; // Use 1 jump
+        }
+    }
+
+    // --- NEW: VARIABLE JUMP HEIGHT (Hold to jump higher) ---
+    // If player lets go of Space while moving UP, cut the jump short.
+    if (AEInputCheckReleased(AEVK_SPACE))
+    {
+        if (pPlayer->velocity.y > 0)
+        {
+            pPlayer->velocity.y *= 0.5f; // Cut speed by half
+        }
     }
 
     // 2. Apply Gravity
-    pPlayer->velY += PLAYER_GRAVITY * dt;
+    pPlayer->velocity.y += PLAYER_GRAVITY * dt;
 
     // 3. Update Position
-    pPlayer->x += pPlayer->velX * dt;
-    pPlayer->y += pPlayer->velY * dt;
+    pPlayer->position.x += pPlayer->velocity.x * dt;
+    pPlayer->position.y += pPlayer->velocity.y * dt;
 
-    // 4. PLATFORM COLLISION (The Fix)
-    pPlayer->isGrounded = false; // Assume falling
+    // 4. PLATFORM COLLISION
+    pPlayer->isGrounded = 0; // Assume falling until proven otherwise
 
-    std::vector<GameObject>& platforms = GetPlatforms();
+    // Create Player AABB for this frame
+    AABB playerAABB;
+    playerAABB.min.x = pPlayer->position.x - (PLAYER_SIZE / 2.0f);
+    playerAABB.max.x = pPlayer->position.x + (PLAYER_SIZE / 2.0f);
+    playerAABB.min.y = pPlayer->position.y - (PLAYER_SIZE / 2.0f);
+    playerAABB.max.y = pPlayer->position.y + (PLAYER_SIZE / 2.0f);
 
-    for (auto& plat : platforms) {
-        // Check AABB. Player is 50x50. Platform scaleX/scaleY needs to be converted to Width/Height
-        // Note: In your Environment.cpp, scaleX acts as width.
+    for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i)
+    {
+        if (Platforms[i].Current_State == 0) continue;
 
-        if (CheckAABB(pPlayer->x, pPlayer->y, PLAYER_SIZE, PLAYER_SIZE,
-            plat.x, plat.y, plat.scaleX, plat.scaleY))
+        AABB platAABB;
+        platAABB.min.x = Platforms[i].position.x - (Platforms[i].scale.x / 2.0f);
+        platAABB.max.x = Platforms[i].position.x + (Platforms[i].scale.x / 2.0f);
+        platAABB.min.y = Platforms[i].position.y - (Platforms[i].scale.y / 2.0f);
+        platAABB.max.y = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
+
+        if (CollisionIntersection_RectRect(playerAABB, platAABB))
         {
-            // Collision Detected!
+            // Landing Logic
+            if (pPlayer->velocity.y <= 0 && pPlayer->position.y > Platforms[i].position.y)
+            {
+                float newY = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f) + (PLAYER_SIZE / 2.0f);
 
-            // Check if player is falling DOWN onto the platform
-            // (pPlayer->y > plat.y) ensures we are above it
-            if (pPlayer->velY < 0 && pPlayer->y > plat.y) {
-                // Snap to top
-                // Plat Y is center. Top is Y + Height/2. Player Y is center. Player Bottom is Y - Size/2.
-                // New Player Y = Plat Y + PlatHeight/2 + PlayerHeight/2
-                float newY = plat.y + (plat.scaleY / 2.0f) + (PLAYER_SIZE / 2.0f);
+                pPlayer->position.y = newY;
+                pPlayer->velocity.y = 0;
+                pPlayer->isGrounded = 1;
 
-                pPlayer->y = newY;
-                pPlayer->velY = 0;
-                pPlayer->isGrounded = true;
+                // --- NEW: Reset Jumps when Landing ---
+                pPlayer->jumpsRemaining = 2;
             }
         }
     }
 
-    // 5. HAZARD COLLISION
-    std::vector<Meteor>& meteors = GetMeteors();
-    for (auto& m : meteors) {
-        if (m.active && CheckAABB(pPlayer->x, pPlayer->y, PLAYER_SIZE, PLAYER_SIZE,
-            m.x, m.y, m.size, m.size))
-        {
-            // Player Hit!
-            currentState = GameOver; // Switch state directly
-        }
-    }
-
-    // 6. Death Pit (Falling off screen)
-    if (pPlayer->y < -500.0f) {
-        currentState = GameOver;
+    // 6. Death Pit
+    if (pPlayer->position.y < -400.0f) {
+        nextState = GS_RESTART;
     }
 }
 
@@ -154,14 +130,14 @@ void Player_Draw(Player* pPlayer)
     if (!pPlayer->pMesh) return;
 
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-    AEGfxSetColorToMultiply(0.0f, 1.0f, 0.0f, 1.0f); // Green colour for player
+    AEGfxSetColorToAdd(0.0f, 1.0f, 0.0f, 1.0f); // Green
 
-    f32 m[3][3];
-    m[0][0] = PLAYER_SIZE;  m[0][1] = 0.0f;  m[0][2] = pPlayer->x;
-    m[1][0] = 0.0f;         m[1][1] = PLAYER_SIZE; m[1][2] = pPlayer->y;
-    m[2][0] = 0.0f;         m[2][1] = 0.0f;  m[2][2] = 1.0f;
+    AEMtx33 scale, trans, result;
+    AEMtx33Scale(&scale, PLAYER_SIZE, PLAYER_SIZE);
+    AEMtx33Trans(&trans, pPlayer->position.x, pPlayer->position.y);
+    AEMtx33Concat(&result, &trans, &scale);
 
-    AEGfxSetTransform(m);
+    AEGfxSetTransform(result.m);
     AEGfxMeshDraw(pPlayer->pMesh, AE_GFX_MDM_TRIANGLES);
 }
 
@@ -170,6 +146,6 @@ void Player_Free(Player* pPlayer)
     if (pPlayer->pMesh)
     {
         AEGfxMeshFree(pPlayer->pMesh);
-        pPlayer->pMesh = nullptr;
+        pPlayer->pMesh = 0;
     }
 }

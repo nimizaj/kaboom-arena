@@ -1,15 +1,16 @@
 #pragma once
 
-// Initializes level data (timer, difficulty)
-void Level_Init(int levelNumber);
+// --- Game State Manager Lifecycle Functions ---
+// These match the calls in Main.cpp and the definitions in Levels.cpp
 
-// Updates the timer and checks win condition
-void Level_Update(float dt);
+void Level1_Load();
+void Level1_Init();
+void Level1_Update();
+void Level1_Draw();
+void Level1_Free();
+void Level1_Unload();
 
-// Draws the Timer (using Window Title for simplicity in Alpha Engine)
-void Level_Draw();
-
-// State checks
+// (Optional) Helper functions if you still use them inside Levels.cpp
+// You can remove these if you moved the logic directly into Level1_Update
 bool IsGameOver();
 bool IsLevelWon();
-void TriggerPlayerDeath();

@@ -1,154 +1,102 @@
-// includes
-
-#include <crtdbg.h> // To check for memory leaks
+#include "Main.hpp"
 #include "AEEngine.h"
-#include "AEInput.h"
-#include "Utils.hpp"
-#include "Mainmenu.hpp"
-#include "Player.hpp"
-#include "Environment.hpp"
-#include "Hazards.hpp"
 #include "Levels.hpp"
+#include "Settings.hpp"
+#include "Mainmenu.hpp" // Assuming you have this
+#include <stdio.h>
 
-// main
-
-//enum GameState {
-//	Menu,
-//	Playing,
-//    HowToPlay,
-//    Settings,
-//	GameOver
-//};
-
-GameState currentState = Menu;
+// Global Variables
+float g_dt = 0.0f;
+GameState currentState = GS_MENU;
+GameState nextState = GS_MENU;
+AEGfxVertexList* pMeshSquare = 0;
 
 int gGameRunning = 1;
-Player g_Player;
 
-// Helper function to start a new game session
-void Game_StartSession() {
-    Player_Init(&g_Player, 0.0f, 200.0f); // Drop player from sky
-    Hazard_Init();                        // Reset meteors
-    Level_Init(1);                        // Start timer
-    // Note: Environment is static, so we init it once in Main
-    currentState = Playing;
-}
-
-
-int APIENTRY wWinMain(
-    _In_ HINSTANCE hInstance,
-    _In_opt_ HINSTANCE hPrevInstance,
-    _In_ LPWSTR lpCmdLine,
-    _In_ int nCmdShow)
+int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPWSTR lpCmdLine, _In_ int nCmdShow)
 {
-    _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
+    // 1. Initialize Alpha Engine
+    // (SysInit, Window Create, etc.)
+    if (AESysInit(hInstance, nCmdShow, 1600, 900, 1, 60, true, NULL) == 0)
+        return 0;
 
-    UNREFERENCED_PARAMETER(hPrevInstance);
-    UNREFERENCED_PARAMETER(lpCmdLine);
+    Settings_Load();
 
-    AESysInit(hInstance, nCmdShow, 1600, 900, 1, 60, true, NULL);
-    AESysSetWindowTitle("Kaboom Arena");
+    // 2. LOAD ASSETS (Critical Step!)
+    // We call this ONCE to create the player/platform meshes.
+    Level1_Load();
+    mainmenu_init(); // If you have assets for the menu
 
-    mainmmenu_init();
-    Environment_Init();
-    BG_Init();
-
-    //Environment_Init();
+    // 3. Game Loop
     while (gGameRunning)
     {
+        // A. Handle State Changes
+        // If the state changed (e.g., Menu -> Playing), we need to Initialize
+        if (nextState != currentState || nextState == GS_RESTART)
+        {
+            currentState = nextState;
+
+            if (currentState == GS_PLAYING) {
+                Level1_Init(); // Reset Player Position & Platforms
+            }
+            else if (currentState == GS_RESTART) {
+                Level1_Init();      // Reset everything
+                currentState = GS_PLAYING; // Go back to playing immediately
+                nextState = GS_PLAYING;
+            }
+        }
+        Settings_Unload();
+
+        // B. Update Delta Time
+        AEFrameRateControllerReset();
+        g_dt = (float)AEFrameRateControllerGetFrameTime();
+
+        // C. State Update & Draw Loop
         AESysFrameStart();
-        AEInputUpdate();
 
-        //apparently both render modes should be in the function itself
-        /*AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-        AEGfxSetRenderMode(AE_GFX_RM_COLOR);*/
-        AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+        // Handle Input to Exit
+        if (AEInputCheckTriggered(AEVK_ESCAPE)) nextState = GS_QUIT;
 
-        /*float dt = 1.0f / AEFrameRateControllerGetFrameRate();*/
+        switch (currentState)
+        {
+        case GS_MENU:
+            // Assuming you have these functions in Mainmenu.cpp
+             mainmenu_update(); 
+             mainmenu_draw();
 
-        // Calculate Delta Time (dt)
-        // This ensures physics run at the same speed on all computers
-        float dt = (float)AEFrameRateControllerGetFrameTime();
-        if (dt > 0.05f) dt = 0.05f; // Cap dt to prevent physics explosions during lag spikes
-        
-        switch (currentState) {
-
-        // --- MENU STATE ---
-        case Menu:
-            mainmenu_update(); // Updates button hovers
-            mainmenu_draw();   // Draws buttons
-
-            // Check if user clicked a button or pressed Enter
-            // (Assuming mainmenu_update might change state, or we force it here)
-            if (currentState == Playing || AEInputCheckTriggered(AEVK_RETURN)) {
-                Game_StartSession(); // Reset logic before playing
-                currentState = Playing;
-            }
+            // Temporary debug: Press Enter to play
+            if (AEInputCheckTriggered(AEVK_RETURN)) nextState = GS_PLAYING;
             break;
 
-        // --- GAMEPLAY STATE ---
-        case Playing:
-            // 1. UPDATE LOGIC
-            Level_Update(dt);           // Update Timer
-            Player_Update(&g_Player, dt); // Move Player & Check Collision
-            Environment_Update(dt);     // Move Platforms (if any)
-            Hazard_Update(dt);          // Spawn/Move Meteors
-
-            // 2. DRAWING
-            // Reset Render Mode to Color for shapes
-            AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-
-            Environment_Render();
-            Player_Draw(&g_Player);
-            Hazard_Draw();
-            Level_Draw(); // Updates Window Title with Time
-
-            // 3. STATE TRANSITIONS
-            if (IsGameOver()) {
-                currentState = GameOver;
-            }
-            else if (IsLevelWon()) {
-                // Could go to a "Level 2" init here
-                currentState = GameOver; // Using GameOver screen as "End" for now
-            }
+        case GS_PLAYING:
+            Level1_Update(); // Physics, Collision, Win/Lose Logic
+            Level1_Draw();   // Render Player and Platforms
             break;
 
-            // --- GAME OVER STATE ---
-        case GameOver:
-            // Simple Restart Logic
-            Level_Draw(); // Keep showing the "Game Over" title text
-
-            // Draw a red overlay or just wait for input
-            AEGfxSetBackgroundColor(0.2f, 0.0f, 0.0f); // Dark Red Background
-
-            if (AEInputCheckTriggered(AEVK_R)) {
-                Game_StartSession(); // Restart
-                AEGfxSetBackgroundColor(0.0f, 0.0f, 0.0f); // Reset Background
-            }
+        case GS_GAMEOVER:
+            // Draw "Game Over" text
+            Level1_Draw(); // Keep drawing game in background
+            // If press R, Restart
+            if (AEInputCheckTriggered(AEVK_R)) nextState = GS_RESTART;
             break;
 
-            // --- OTHER STATES ---
-        case HowToPlay:
         case Settings:
-            // Placeholder: Go back to menu on click
-            if (AEInputCheckTriggered(AEVK_LBUTTON)) currentState = Menu;
+            Settings_Update();
+            Settings_Draw();
             break;
-        };
 
-        // C. Global Input (Exit)
-        if (AEInputCheckTriggered(AEVK_ESCAPE) || !AESysDoesWindowExist())
-            gGameRunning = 0;
+        }
 
-        // D. End Frame
+
+
         AESysFrameEnd();
     }
 
-    // 5. Cleanup (Free Memory)
-    Player_Free(&g_Player);
-    Environment_Exit();
-    Hazard_Free();
-
+    // 4. CLEANUP
+    // Free the meshes we created in Load
+    Level1_Unload();
+    // MainMenu_Unload();
 
     AESysExit();
-    return 0;
+    return 1;
 }

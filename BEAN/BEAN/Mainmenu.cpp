@@ -40,7 +40,7 @@ void drawButton(AEVec2 pos, bool hover) {
 	}
 }
 
-void mainmmenu_init() {
+void mainmenu_init() {
 	normalButton = sqrMesh(normalCol);
 	hoverButton = sqrMesh(hoverCol);
 
@@ -69,10 +69,10 @@ void mainmenu_update() {
 	bool howToPlayHover = isHover(cursor, howToPlayButtonPos);
 	bool settingsHover = isHover(cursor, settingsButtonPos);
 
-	//bool leftClick = AEInputCheckTriggered(AEVK_LBUTTON);
-	bool leftClick = AEInputCheckCurr(AEVK_LBUTTON); //using this for now cause AEInputCheckTriggered isn't working :((
+	bool leftClick = AEInputCheckTriggered(AEVK_LBUTTON);
+	//bool leftClick = AEInputCheckCurr(AEVK_LBUTTON); //using this for now cause AEInputCheckTriggered isn't working :((
 	if (leftClick) {
-		if (startHover) currentState = Playing;
+		if (startHover) currentState = GS_PLAYING;
 		else if (howToPlayHover) currentState = HowToPlay;
 		else if (settingsHover) currentState = Settings;
 	}

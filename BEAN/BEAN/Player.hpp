@@ -1,24 +1,30 @@
 #pragma once
-
-#include "AEEngine.h"
-
-// Constants for fine tuning
-const float PLAYER_GRAVITY = -1500.0f;
-const float PLAYER_JUMP_FORCE = 600.0f;
-const float PLAYER_MOVE_SPEED = 300.0f;
-const float PLAYER_SIZE = 50.0f;
+#include "AEEngine.h" // Required for AEVec2 and AEGfxVertexList
 
 struct Player
 {
-    float x, y;
-    float velX, velY;
-    bool  isGrounded;
-    AEGfxVertexList* pMesh;
+    // Physics & Transform
+    AEVec2 position;
+    AEVec2 velocity;
+    AEVec2 scale;
+    float direction; // 1.0f = Right, -1.0f = Left
+
+    // Logic State
+    int isGrounded;  // 1 = Can Jump, 0 = In Air
+
+    int jumpsRemaining; //Tracks if we can double jump
+
+    // Rendering
+    AEGfxVertexList* pMesh; 
+    u32 color;              // Optional, for tinting
 };
 
-// Functions for Player
+// Function Declarations
 void Player_Load(Player* pPlayer);
+
+// Updated to match your .cpp (usually needs start positions)
 void Player_Init(Player* pPlayer, float startX, float startY);
-void Player_Update(Player* pPlayer, float dt);
+
+void Player_Update(Player* pPlayer);
 void Player_Draw(Player* pPlayer);
 void Player_Free(Player* pPlayer);

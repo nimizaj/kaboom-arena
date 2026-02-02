@@ -10,10 +10,11 @@ struct Meteor {
 };
 
 // Lifecycle
+void Hazard_Load();
 void Hazard_Init();
 void Hazard_Update(float dt);
 void Hazard_Draw();
-void Hazard_Free();
+void Hazard_Unload();
 
 // Get the list of meteors so Player can check collision
 std::vector<Meteor>& GetMeteors();
