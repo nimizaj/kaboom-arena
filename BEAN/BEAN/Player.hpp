@@ -8,8 +8,14 @@ struct Player
     Vec2 position;
     Vec2 velocity;
     Vec2 scale;
+    int lives;
     int  isGrounded;
     int  jumpsRemaining;
+    float invincibilityTimer;
+    float score;
+
+    int helmetLives; // True if protected
+    float speedMultiplier; // 1.0 = Normal, 1.5 = Fast
     AEGfxVertexList* pMesh;
 };
 

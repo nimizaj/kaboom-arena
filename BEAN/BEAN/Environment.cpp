@@ -8,14 +8,16 @@
 extern Player hamster;
 
 Platform Platforms[GET_PLATFORM_INSTANCE_NUM];
+
+// Internal Mash variables
 static AEGfxVertexList* pMeshBG = 0; // Separate mesh for backgrounds (usually bigger)
 
 // --- TEXTURES ---
 // RESTORED: Background Layers
-static AEGfxTexture* pTexBG1 = 0;
-static AEGfxTexture* pTexBG2 = 0;
-static AEGfxTexture* pTexBG3 = 0;
-static AEGfxTexture* pTexBG4 = 0;
+static AEGfxTexture* pTexBG1 = 0; // Farthest (sky)
+static AEGfxTexture* pTexBG2 = 0; // Far
+static AEGfxTexture* pTexBG3 = 0; // Mid
+static AEGfxTexture* pTexBG4 = 0;  //Near
 //static AEGfxTexture* pTexGround = 0;
 
 void Environment_Load()

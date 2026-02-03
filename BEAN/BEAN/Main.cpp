@@ -4,6 +4,7 @@
 #include "Settings.hpp"
 #include "Mainmenu.hpp"
 #include "Player.hpp"
+#include "gameover.hpp"
 #include <stdio.h>
 
 // Globals
@@ -21,6 +22,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     Level1_Load();
     mainmenu_init();
     Settings_Load();
+    Gameover_Load();
 
     while (gGameRunning)
     {
@@ -30,13 +32,20 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         {
             currentState = nextState;
 
-            if (currentState == GS_PLAYING) Level1_Init();
+            if (currentState == GS_PLAYING) {
+                Level1_Init();
+            }
             else if (currentState == GS_RESTART) {
                 Level1_Init();
                 currentState = GS_PLAYING;
                 nextState = GS_PLAYING;
             }
-            else if (currentState == GS_QUIT) gGameRunning = 0;
+            else if (currentState == GS_GAMEOVER) {
+                Gameover_Init(); // initialise game over
+            }
+            else if (currentState == GS_QUIT) {
+                gGameRunning = 0;
+            }
         }
 
         AEFrameRateControllerReset();
@@ -71,7 +80,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
 
         case GS_GAMEOVER:
             // gameover_draw();
-            if (AEInputCheckTriggered(AEVK_R)) nextState = GS_RESTART;
+            /*if (AEInputCheckTriggered(AEVK_R)) nextState = GS_RESTART;*/
+            AEGfxSetCamPosition(0, 0); // Reset Camera so we can see the text
+            Gameover_Update(); // Checks for mouse clicks
+            Gameover_Draw(); // Draws text and buttons
             break;
 
         case GS_HOWTOPLAY:
@@ -90,7 +102,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     }
 
     Level1_Unload();
+    mainmenu_free();
     Settings_Unload();
+    Gameover_Unload();
+
     AESysExit();
     return 1;
 }

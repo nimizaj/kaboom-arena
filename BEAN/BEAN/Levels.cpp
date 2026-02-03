@@ -4,51 +4,65 @@
 #include "Player.hpp"
 #include "Hazards.hpp"
 #include "Environment.hpp"
-
-// Global instances
-extern Player hamster;
-
-// External reference to the mesh variable (Assuming it is defined in Main.cpp or Utils.cpp)
-// If you get a linker error, change "extern" to "AEGfxVertexList* pMeshSquare = 0;"
-
-extern Platform BG_Layer1;
-extern Platform BG_Layer2;
+#include "UI.hpp"
+#include "PowerUps.hpp" 
+#include <stdio.h>
+#include <math.h>
 
 extern Player hamster;
-
-
 AEGfxVertexList* pMeshSquare = nullptr;
+static float hitFlashTimer = 0.0f;
+const float FLASH_DURATION = 0.5f;
+
+// ---------------------------------------------------------------------------
+// Function: HandlePlayerDeath
+// ---------------------------------------------------------------------------
+void HandlePlayerDeath() {
+    // --- UPDATED: Check Helmet Stack ---
+    if (hamster.helmetLives > 0) {
+        printf("Helmet Used! Remaining: %d\n", hamster.helmetLives - 1);
+        hamster.helmetLives--; // Reduce stack by 1
+        hamster.invincibilityTimer = 2.0f; // Give I-frames
+        return; // ABORT DEATH
+    }
+    // -----------------------------------
+
+    hamster.lives--;
+    printf("Player Died! Lives left: %d\n", hamster.lives);
+    hitFlashTimer = FLASH_DURATION;
+
+    if (hamster.lives > 0) {
+        // Respawn
+        hamster.position.x = -200.0f;
+        hamster.position.y = 0.0f;
+        hamster.velocity.x = 0;
+        hamster.velocity.y = 0;
+
+        // Reset Powerups on Death (Reset to base values)
+        hamster.speedMultiplier = 1.0f;
+        hamster.helmetLives = 0;
+
+        hamster.invincibilityTimer = 2.0f;
+    }
+    else {
+        nextState = GS_GAMEOVER;
+    }
+}
 
 void Level1_Load()
 {
-    // The player is invisible because the "Square" shape didn't exist in memory.
-    // We must define the 2 triangles that make up the square.
-
     AEGfxMeshStart();
-
-    // Triangle 1
-    AEGfxTriAdd(
-        -0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 1.0f,
-        0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
-        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
-
-    // Triangle 2
-    AEGfxTriAdd(
-        0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
-        0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 0.0f,
-        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
-
-    // Save the shape to the pointer
+    AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 1.0f, 0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
+    AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f, 0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 0.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
     pMeshSquare = AEGfxMeshEnd();
 
-    // --- END CHANGE 1 ---
     pTexPlatform = AEGfxTextureLoad("Assets/ground_green.png");
-    if (!pTexPlatform) printf("ERROR: Failed to load Platform texture!\n");
-    Player_Load(&hamster);
 
     Player_Load(&hamster);
     Environment_Load();
     Hazard_Load();
+    UI_Load();
+    PowerUp_Load();
 }
 
 void Level1_Init()
@@ -56,123 +70,116 @@ void Level1_Init()
     Player_Init(&hamster, -200.0f, 0.0f);
     Environment_Init();
     Hazard_Init();
+    PowerUp_Init();
 
-    // Floor
+    hitFlashTimer = 0.0f;
+
+    // Platform Setup
     Platforms[0].Current_State = 1;
-    Platforms[0].position.x = 0.0f;
-    Platforms[0].position.y = -450.0f;
-    Platforms[0].scale.x = 1800.0f;
-    Platforms[0].scale.y = 80.0f;
+    Platforms[0].position.x = 0.0f; Platforms[0].position.y = -450.0f;
+    Platforms[0].scale.x = 1800.0f; Platforms[0].scale.y = 80.0f;
 
-    float platformPositions[5][2] = {
-        { -400.0f,  -300.0f },
-        {  400.0f,  -300.0f },
-        {    0.0f,    -150.0f },
-        { -600.0f, -150.0f },
-        {  600.0f, -150.0f }
-    };
-
+    float platformPositions[5][2] = { {-400, -300}, {400, -300}, {0, -150}, {-600, -150}, {600, -150} };
     for (int i = 0; i < 5; ++i) {
         int a = i + 1;
         Platforms[a].Current_State = 1;
-        Platforms[a].position.x = platformPositions[i][0]; // First column is X
-        Platforms[a].position.y = platformPositions[i][1]; // Second column is Y
-        Platforms[a].scale.x = 300.0f;
-        Platforms[a].scale.y = 50.0f;
-        Platforms[a].rotation = 0.0f;
+        Platforms[a].position.x = platformPositions[i][0];
+        Platforms[a].position.y = platformPositions[i][1];
+        Platforms[a].scale.x = 300.0f; Platforms[a].scale.y = 50.0f;
         Platforms[a].pTex = pTexPlatform;
-        //Platforms[0].pTex = pTexGround; // Use the ground texture loaded in Environment_Load
     }
-
 }
 
 void Level1_Update()
 {
-    // 1. Update Player Physics (Gravity/Input)
+    hamster.score += g_dt * 100.0f;
+
     Player_Update(&hamster);
-
-    // 2. Update Environment (Moving platforms, etc.)
     Environment_Update();
-
-    //3. Update Hazards (Meteor)
     Hazard_Update(g_dt);
+    PowerUp_Update(g_dt);
 
-    // 2. CHECK COLLISIONS (Player vs Meteors)
-    std::vector<Meteor>& meteors = GetMeteors();
-    for (int i = 0; i < (int)meteors.size(); ++i) {
-        if (!meteors[i].active) continue;
-
-        // Simple Distance Check
-        // If distance between Player and Meteor is small -> GAME OVER
-        float dx = hamster.position.x - meteors[i].x;
-        float dy = hamster.position.y - meteors[i].y;
-        float dist = sqrt(dx * dx + dy * dy);
-
-        // 40.0f is a rough hit radius
-        if (dist < 40.0f) {
-            printf("HIT BY METEOR!\n");
-            nextState = GS_RESTART; // Restart Level
-        }
+    if (hitFlashTimer > 0.0f) {
+        hitFlashTimer -= g_dt;
+        if (hitFlashTimer < 0.0f) hitFlashTimer = 0.0f;
     }
-    // COLLISION LOGIC
 
-    // Reset Grounded State (Assume falling until we hit a floor)
-    hamster.isGrounded = 0;
-
-    // Define Player AABB
     AABB playerAABB;
     playerAABB.min.x = hamster.position.x - (hamster.scale.x / 2.0f);
     playerAABB.max.x = hamster.position.x + (hamster.scale.x / 2.0f);
     playerAABB.min.y = hamster.position.y - (hamster.scale.y / 2.0f);
     playerAABB.max.y = hamster.position.y + (hamster.scale.y / 2.0f);
 
-    // Check collision against all platforms
-    for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i)
-    {
-        // Skip inactive platforms
-        if (Platforms[i].Current_State == 0) continue;
+    // --- CHECK POWERUP COLLISION ---
+    std::vector<PowerUp>& powerUps = GetPowerUps();
+    for (int i = 0; i < (int)powerUps.size(); ++i) {
+        if (!powerUps[i].active) continue;
 
-        // Define Platform AABB
+        AABB puAABB;
+        puAABB.min.x = powerUps[i].x - (powerUps[i].size / 2.0f);
+        puAABB.max.x = powerUps[i].x + (powerUps[i].size / 2.0f);
+        puAABB.min.y = powerUps[i].y - (powerUps[i].size / 2.0f);
+        puAABB.max.y = powerUps[i].y + (powerUps[i].size / 2.0f);
+
+        if (CollisionIntersection_RectRect(playerAABB, puAABB)) {
+
+            // --- UPDATED LOGIC: Stacking Enabled ---
+            if (powerUps[i].type == PU_SNEAKER) {
+                printf("Got Sneakers!\n");
+                // Add 0.5 to multiplier (Stacking)
+                hamster.speedMultiplier += 0.5f;
+            }
+            else if (powerUps[i].type == PU_HELMET) {
+                printf("Got Helmet!\n");
+                // Add 1 to lives (Stacking)
+                hamster.helmetLives++;
+            }
+
+            powerUps[i].active = false;
+        }
+    }
+
+    // Check Meteors
+    std::vector<Meteor>& meteors = GetMeteors();
+    for (int i = 0; i < (int)meteors.size(); ++i) {
+        if (!meteors[i].active) continue;
+        AABB meteorAABB;
+        meteorAABB.min.x = meteors[i].x - (meteors[i].size / 2.0f);
+        meteorAABB.max.x = meteors[i].x + (meteors[i].size / 2.0f);
+        meteorAABB.min.y = meteors[i].y - (meteors[i].size / 2.0f);
+        meteorAABB.max.y = meteors[i].y + (meteors[i].size / 2.0f);
+
+        if (CollisionIntersection_RectRect(playerAABB, meteorAABB)) {
+            if (hamster.invincibilityTimer <= 0.0f) {
+                HandlePlayerDeath();
+            }
+        }
+    }
+
+    // Platform Collisions
+    hamster.isGrounded = 0;
+    for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
+        if (Platforms[i].Current_State == 0) continue;
         AABB platformAABB;
         platformAABB.min.x = Platforms[i].position.x - (Platforms[i].scale.x / 2.0f);
         platformAABB.max.x = Platforms[i].position.x + (Platforms[i].scale.x / 2.0f);
         platformAABB.min.y = Platforms[i].position.y - (Platforms[i].scale.y / 2.0f);
         platformAABB.max.y = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
 
-        // Check Intersection
-        if (CollisionIntersection_RectRect(playerAABB, platformAABB))
-        {
-            // Landing Logic:
-            // Only land if falling (velocity <= 0) AND player is physically above the platform.
-            if (hamster.velocity.y <= 0 && hamster.position.y > Platforms[i].position.y)
-            {
-                // Calculate the top surface of the platform
+        if (CollisionIntersection_RectRect(playerAABB, platformAABB)) {
+            if (hamster.velocity.y <= 0 && hamster.position.y > Platforms[i].position.y) {
                 float platformTop = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
                 float playerHalfHeight = hamster.scale.y / 2.0f;
-
-                // Snap Player to sit exactly on top
                 hamster.position.y = platformTop + playerHalfHeight;
-
-                // Stop falling
                 hamster.velocity.y = 0;
-
-                // Allow Jumping again
                 hamster.isGrounded = 1;
             }
         }
     }
 
-    // Lose Condition: Falling off screen
-    if (hamster.position.y < -400.0f)
-    {
-        nextState = GS_RESTART;
+    if (hamster.position.y < -400.0f) {
+        HandlePlayerDeath();
     }
-
-    // Quit manually
-    //if (AEInputCheckTriggered(AEVK_ESCAPE))
-    //{
-    //    nextState = GS_MENU;
-    //}
 
     goToSettings(currentState);
 }
@@ -180,63 +187,66 @@ void Level1_Update()
 void Level1_Draw()
 {
     Environment_Draw();
-    //Set a background color so we can see the player (White on White = Invisible)
-    AEGfxSetBackgroundColor(0.0f, 0.0f, 0.0f); // Black
+    AEGfxSetBackgroundColor(0.0f, 0.0f, 0.0f);
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
     AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-    AEGfxSetBlendMode(AE_GFX_BM_BLEND); //enable blending
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
     AEGfxTextureSet(pTexPlatform, 0, 0);
 
-    for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i)
-    {
+    for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
         if (Platforms[i].Current_State == 0) continue;
-
         AEGfxTextureSet(Platforms[i].pTex, 0, 0);
-
         AEMtx33 scale, rot, trans, result;
         AEMtx33Scale(&scale, Platforms[i].scale.x, Platforms[i].scale.y);
         AEMtx33Rot(&rot, Platforms[i].rotation);
         AEMtx33Trans(&trans, Platforms[i].position.x, Platforms[i].position.y);
-
         AEMtx33Concat(&result, &rot, &scale);
         AEMtx33Concat(&result, &trans, &result);
-
         AEGfxSetTransform(result.m);
         AEGfxMeshDraw(pMeshSquare, AE_GFX_MDM_TRIANGLES);
     }
 
     Hazard_Draw();
+    PowerUp_Draw();
     Player_Draw(&hamster);
-}
 
-void Level1_Free()
-{
-    // Free level specific resources
+    // Hazard Overlay
+    Hazard_DrawOverlay(hamster.position.x, hamster.position.y);
+
+    // Flash Effect
+    if (hitFlashTimer > 0.0f) {
+        float alpha = (hitFlashTimer / FLASH_DURATION) * 0.6f;
+        AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+        AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+        AEGfxSetTransparency(alpha);
+        AEGfxSetColorToMultiply(1.0f, 0.0f, 0.0f, 1.0f);
+        AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+        AEMtx33 scale, trans, m;
+        AEMtx33Scale(&scale, 1600.0f, 900.0f);
+        AEMtx33Trans(&trans, hamster.position.x, hamster.position.y);
+        AEMtx33Concat(&m, &trans, &scale);
+        AEGfxSetTransform(m.m);
+        AEGfxMeshDraw(pMeshSquare, AE_GFX_MDM_TRIANGLES);
+        AEGfxSetTransparency(1.0f);
+    }
+
+    // DRAW UI LAST (To prevent camera issues)
+    UI_Draw(&hamster);
 }
 
 void Level1_Unload()
 {
-    // Free the mesh from the GPU
-    if (pMeshSquare) {
-        AEGfxMeshFree(pMeshSquare);
-        pMeshSquare = 0; // Reset pointer to be safe
-    }
-
+    if (pMeshSquare) { AEGfxMeshFree(pMeshSquare); pMeshSquare = 0; }
     if (pTexPlatform) { AEGfxTextureUnload(pTexPlatform); pTexPlatform = 0; }
-
     Environment_Unload();
     Hazard_Unload();
+    UI_Unload();
+    PowerUp_Unload();
 }
 
-bool IsGameOver() {
-    // Return true if player position is below screen
-    return (hamster.position.y < -450.0f);
-}
-
-bool IsLevelWon() {
-    // Placeholder: Return false for now (or implement timer logic)
-    return false;
-}
+bool IsGameOver() { return false; }
+bool IsLevelWon() { return false; }
+void Level1_Free() {}

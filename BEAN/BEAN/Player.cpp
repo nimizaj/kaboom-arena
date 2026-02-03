@@ -41,11 +41,32 @@ void Player_Init(Player* pPlayer, float startX, float startY)
 
     // --- NEW: Reset Jumps on Init ---
     pPlayer->jumpsRemaining = 2;
+    pPlayer->lives = 3;
+    pPlayer->invincibilityTimer = 0.0f;
+    pPlayer->score = 0.0f;
+    pPlayer->helmetLives = 0;
+    pPlayer->speedMultiplier = 1.0f;
 }
 
 void Player_Update(Player* pPlayer)
 {
     float dt = g_dt;
+
+    // --- NEW: Update Invincibility Timer ---
+    if (pPlayer->invincibilityTimer > 0.0f) {
+        pPlayer->invincibilityTimer -= dt;
+        if (pPlayer->invincibilityTimer < 0.0f) pPlayer->invincibilityTimer = 0.0f;
+    }
+
+    // --- NEW: Apply Speed Multiplier ---
+    float currentSpeed = PLAYER_MOVE_SPEED * pPlayer->speedMultiplier;
+
+    if (AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT))
+        pPlayer->velocity.x = -currentSpeed; // Use currentSpeed
+    else if (AEInputCheckCurr(AEVK_D) || AEInputCheckCurr(AEVK_RIGHT))
+        pPlayer->velocity.x = currentSpeed;  // Use currentSpeed
+    else
+        pPlayer->velocity.x = 0.0f;
 
     // 1. Input & Movement
     if (AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT))
@@ -135,14 +156,46 @@ void Player_Draw(Player* pPlayer)
 {
     if (!pPlayer->pMesh) return;
 
-    AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-    AEGfxSetColorToAdd(0.0f, 1.0f, 0.0f, 1.0f); // Green
+    // Invincibility Blink
+    if (pPlayer->invincibilityTimer > 0.0f) {
+        int blink = (int)(pPlayer->invincibilityTimer * 15.0f);
+        if (blink % 2 == 0) return;
+    }
 
+    AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+
+    // --- UPDATED COLOR LOGIC ---
+    // 1. Check if BOTH buffs are active first
+    if (pPlayer->helmetLives > 0 && pPlayer->speedMultiplier > 1.0f)
+    {
+        // PURPLE (Red + Blue mix)
+        AEGfxSetColorToAdd(0.8f, 0.0f, 1.0f, 0.0f);
+    }
+    // 2. Helmet Only
+    else if (pPlayer->helmetLives > 0)
+    {
+        // GOLD
+        AEGfxSetColorToAdd(0.8f, 0.7f, 0.0f, 0.0f);
+    }
+    // 3. Speed Only
+    else if (pPlayer->speedMultiplier > 1.0f)
+    {
+        // BLUE
+        AEGfxSetColorToAdd(0.0f, 0.5f, 1.0f, 0.0f);
+    }
+    // 4. No Buffs
+    else
+    {
+        // GREEN (Default)
+        AEGfxSetColorToAdd(0.0f, 1.0f, 0.0f, 1.0f);
+    }
+    // ----------------------------
+
+    // Draw Mesh
     AEMtx33 scale, trans, result;
     AEMtx33Scale(&scale, PLAYER_SIZE, PLAYER_SIZE);
     AEMtx33Trans(&trans, pPlayer->position.x, pPlayer->position.y);
     AEMtx33Concat(&result, &trans, &scale);
-
     AEGfxSetTransform(result.m);
     AEGfxMeshDraw(pPlayer->pMesh, AE_GFX_MDM_TRIANGLES);
 }

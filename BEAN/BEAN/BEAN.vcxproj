@@ -98,27 +98,33 @@ xcopy "$(SolutionDir)Extern\AlphaEngine\lib\fmod.dll" "$(OutDir)" /s /r /y /q</C
   <ItemGroup>
     <ClCompile Include="Collision.cpp" />
     <ClCompile Include="Environment.cpp" />
+    <ClCompile Include="gameover.cpp" />
     <ClCompile Include="Hazards.cpp" />
     <ClCompile Include="HowToPlay.cpp" />
     <ClCompile Include="Levels.cpp" />
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="Mainmenu.cpp" />
     <ClCompile Include="Player.cpp" />
+    <ClCompile Include="PowerUps.cpp" />
     <ClCompile Include="Settings.cpp" />
     <ClCompile Include="SFX.cpp" />
+    <ClCompile Include="UI.cpp" />
     <ClCompile Include="Utils.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Collision.hpp" />
     <ClInclude Include="Environment.hpp" />
+    <ClInclude Include="gameover.hpp" />
     <ClInclude Include="Hazards.hpp" />
     <ClInclude Include="HowToPlay.hpp" />
     <ClInclude Include="Levels.hpp" />
     <ClInclude Include="Main.hpp" />
     <ClInclude Include="Mainmenu.hpp" />
     <ClInclude Include="Player.hpp" />
+    <ClInclude Include="PowerUps.hpp" />
     <ClInclude Include="Settings.hpp" />
     <ClInclude Include="SFX.hpp" />
+    <ClInclude Include="UI.hpp" />
     <ClInclude Include="Utils.hpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -14,6 +14,7 @@ void Hazard_Load();
 void Hazard_Init();
 void Hazard_Update(float dt);
 void Hazard_Draw();
+void Hazard_DrawOverlay(float playerX, float playerY);
 void Hazard_Unload();
 
 // Get the list of meteors so Player can check collision
