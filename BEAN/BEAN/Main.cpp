@@ -52,7 +52,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         g_dt = (float)AEFrameRateControllerGetFrameTime();
 
         AESysFrameStart();
-        //AEInputUpdate();
 
         switch (currentState)
         {
@@ -61,10 +60,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             AEGfxSetCamPosition(0, 0);
 
             mainmenu_update();
-
-            if (currentState != GS_MENU) {
-                nextState = currentState;
-            }
 
             mainmenu_draw();
             break;

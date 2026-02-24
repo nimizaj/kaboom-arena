@@ -58,7 +58,7 @@ void goToSettings(GameState curr) {
 
     if (keyIsDown && /*!isEscPressed &&*/ (curr != GS_SETTINGS)) {
         prevState = curr;
-        nextState = GS_MENU;
+        nextState = GS_SETTINGS;
         printf("Entered Settings\n");
         //isEscPressed = true;
     }
@@ -69,7 +69,7 @@ void goToSettings(GameState curr) {
 void outOfSettings() {
     bool keyIsDown = AEInputCheckTriggered(AEVK_ESCAPE);
 
-    if (keyIsDown && /*!isEscPressed &&*/ (currentState == GS_MENU)) {
+    if (keyIsDown && /*!isEscPressed &&*/ (currentState == GS_SETTINGS)) {
         nextState = prevState;
         printf("Exited Settings\n");
         //isEscPressed = true;

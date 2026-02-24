@@ -9,7 +9,10 @@ extern GameState currentState;
 extern GameState nextState;
 extern GameState prevState;
 extern int gGameRunning;
-s8 gFont = -1;
+static s8 gFont = -1;
+static s8 titleFont = -1;
+static AEAudio audio;
+static AEAudioGroup bgm;
 
 //mesh, pointers to shapes drawn
 AEGfxVertexList* normalButton = 0;
@@ -47,12 +50,17 @@ void mainmenu_init() {
 	hoverButton = sqrMesh(hoverCol);
 
 	gFont = AEGfxCreateFont("Assets/buggy-font.ttf", 23);
+	titleFont = AEGfxCreateFont("Assets/buggy-font.ttf", 70);
+
+	audio = AEAudioLoadMusic("Assets/mainmenu.mp3");
+	bgm = AEAudioCreateGroup();
 
 	if (!normalButton || !hoverButton || gFont < 0) {
 		printf("Failed to create mesh");
 		gGameRunning = 0;
 	}
 
+	AEAudioPlay(audio, bgm, 1.f, 1.f, -1); //third var will be swapped out with float volume after settings have been completed!
 	startButtonPos = { 0, 100.f };
 	howToPlayButtonPos = { 0, 0.f };
 	settingsButtonPos = { 0, -100.f };
@@ -71,11 +79,9 @@ void mainmenu_update() {
 	bool howToPlayHover = isHover(cursor, howToPlayButtonPos);
 	bool settingsHover = isHover(cursor, settingsButtonPos);
 
-	outOfSettings();
-
-	bool leftClick = AEInputCheckCurr(AEVK_LBUTTON);
-	//bool leftClick = AEInputCheckCurr(AEVK_LBUTTON); //using this for now cause AEInputCheckTriggered isn't working :((
+	bool leftClick = AEInputCheckTriggered(AEVK_LBUTTON);
 	if (leftClick) {
+		AEAudioStopGroup(bgm); //stops the bgm when no longer in mainmenu
 		if (startHover) nextState = GS_PLAYING;
 		else if (howToPlayHover) nextState = GS_HOWTOPLAY;
 		else if (settingsHover) nextState = GS_SETTINGS;
@@ -84,6 +90,11 @@ void mainmenu_update() {
 
 void mainmenu_draw() {
 	AEGfxSetBackgroundColor(0.18f, 0.97f, 1.f);
+
+	if (titleFont >= 0) {
+		const char* title = "KABOOM ARENA";
+		AEGfxPrint(titleFont, title, -0.53f, 0.45f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
+	}
 
 	//get position of players cursor
 	s32 cX, cY;
@@ -108,8 +119,6 @@ void mainmenu_free() {
 	if (normalButton) AEGfxMeshFree(normalButton);
 	if (hoverButton) AEGfxMeshFree(hoverButton);
 	if (gFont >= 0) AEGfxDestroyFont(gFont);
-}
-
-void gameover_draw() {
-
+	AEAudioUnloadAudio(audio);
+	AEAudioUnloadAudioGroup(bgm);
 }
