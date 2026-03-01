@@ -11,8 +11,8 @@ extern GameState prevState;
 extern int gGameRunning;
 static s8 gFont = -1;
 static s8 titleFont = -1;
-static AEAudio audio;
-static AEAudioGroup bgm;
+AEAudio audio;
+AEAudioGroup bgm;
 
 //mesh, pointers to shapes drawn
 AEGfxVertexList* normalButton = 0;
@@ -60,7 +60,7 @@ void mainmenu_init() {
 		gGameRunning = 0;
 	}
 
-	AEAudioPlay(audio, bgm, 1.f, 1.f, -1); //third var will be swapped out with float volume after settings have been completed!
+	AEAudioPlay(audio, bgm, gMasterVolume, 1.f, -1);
 	startButtonPos = { 0, 100.f };
 	howToPlayButtonPos = { 0, 0.f };
 	settingsButtonPos = { 0, -100.f };

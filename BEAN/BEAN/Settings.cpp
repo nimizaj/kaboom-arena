@@ -1,124 +1,170 @@
+#include <crtdbg.h>
 #include "AEEngine.h"
-#include "Main.hpp"   // For GameState and currentState
-#include "Utils.hpp"  // For DrawMesh, sqrMesh, PointInRect
-#include <stdio.h>
+#include "AEInput.h"
+#include "AEGraphics.h"
+#include "AEMath.h"
+#include "Utils.hpp"
+#include "Main.hpp"
+#include "Mainmenu.hpp"
+#include "Settings.hpp"
 
-// --- INTERNAL VARIABLES ---
-static AEGfxVertexList* pMeshButton = 0; // Shape for the button
-static AEVec2 backButtonPos;             // Position of Back Button
-static float btnWidth = 200.0f;
-static float btnHeight = 60.0f;
+extern GameState nextState;
+extern GameState currentState;
+extern GameState prevState;
 
-// Mock Setting: Sound Toggle
-static bool isSoundOn = true;
-static AEVec2 soundButtonPos;
+extern AEAudioGroup bgm;
+
+// fonts
+static s8 gFont = -1;
+static s8 titleFont = -1;
+
+// meshes
+static AEGfxVertexList* normalButton = 0;
+static AEGfxVertexList* hoverButton = 0;
+
+// button positions
+static AEVec2 backButtonPos = { 0, -250.f };
+
+// slider
+static float volume = 1.0f;
+static float sliderWidth = 400.f;
+static float sliderHeight = 20.f;
+static AEVec2 sliderPos = { 0, 120.f };
+
+// colours
+static unsigned int normalCol = 0xFFBD4AA8;
+static unsigned int hoverCol = 0xFFF272DF;
+
+static float buttonWidth = 250.f;
+static float buttonHeight = 70.f;
+
+//bool isHover(AEVec2 p, AEVec2 c)
+//{
+//    return PointInRect(p, c, buttonWidth, buttonHeight);
+//}
+//
+//void drawButton(AEVec2 pos, bool hover)
+//{
+//    if (hover)
+//        DrawMesh(hoverButton, pos, buttonWidth, buttonHeight);
+//    else
+//        DrawMesh(normalButton, pos, buttonWidth, buttonHeight);
+//}
+
+void printText(const char* text, float x, float y)
+{
+    AEGfxPrint(gFont, text, x, y, 1, 1, 1, 1, 1);
+}
 
 void Settings_Load()
 {
-    // Reuse the square mesh creator from Utils.cpp
-    // White color allows us to tint it later using AEGfxSetTintColor
-    pMeshButton = sqrMesh(0xFFFFFFFF);
+    normalButton = sqrMesh(normalCol);
+    hoverButton = sqrMesh(hoverCol);
+
+    gFont = AEGfxCreateFont("Assets/buggy-font.ttf", 25);
+    titleFont = AEGfxCreateFont("Assets/buggy-font.ttf", 60);
 }
 
 void Settings_Init()
 {
-    // 1. Setup Button Positions
-    // Place Back Button at bottom-left
-    backButtonPos.x = -300.0f;
-    backButtonPos.y = -200.0f;
 
-    // Place Sound Button in the middle
-    soundButtonPos.x = 0.0f;
-    soundButtonPos.y = 50.0f;
-
-    AEGfxSetBackgroundColor(0.2f, 0.2f, 0.2f); // Dark Grey Background
 }
 
 void Settings_Update()
 {
-    // 1. Get Mouse Position (Matches your MainMenu logic)
-    s32 mouseX, mouseY;
-    AEInputGetCursorPosition(&mouseX, &mouseY);
+    outOfSettings(); // your ESC logic
 
-    // Convert Screen Space (Pixels) to World Space (Coordinates)
-    // Assuming 800x600 window with 0,0 in the center
-    AEVec2 mouseWorld;
-    mouseWorld.x = (float)(mouseX - 400);      // Center X is 400
-    mouseWorld.y = (float)((600 - mouseY) - 300); // Flip Y, Center Y is 300
+    // cursor position
+    s32 mx, my;
+    AEInputGetCursorPosition(&mx, &my);
 
-    // 2. Button Logic: BACK
-    bool hoverBack = PointInRect(mouseWorld, backButtonPos, btnWidth, btnHeight);
+    AEVec2 cursor;
+    cursor.x = (float)(mx - 800);
+    cursor.y = (float)(450 - my);
 
-    // Check click (Left Mouse Button)
-    if (AEInputCheckTriggered(AEVK_LBUTTON) && hoverBack)
+    bool click = AEInputCheckTriggered(AEVK_LBUTTON);
+
+    float left = sliderPos.x - sliderWidth * 0.5f;
+    float right = sliderPos.x + sliderWidth * 0.5f;
+    float top = sliderPos.y + sliderHeight;
+    float bottom = sliderPos.y - sliderHeight;
+
+    bool sliderHover =
+        cursor.x > left &&
+        cursor.x < right &&
+        cursor.y > bottom &&
+        cursor.y < top;
+
+    if (sliderHover && click)
     {
-        currentState = GS_MENU; // Return to Main Menu
-        printf("Settings: Returned to Menu\n");
+        float t = (cursor.x - left) / sliderWidth;
+
+        if (t < 0) t = 0;
+        if (t > 1) t = 1;
+
+        volume = t;
+
+        AEAudioSetGroupVolume(bgm, volume);
     }
 
-    // 3. Button Logic: SOUND TOGGLE
-    bool hoverSound = PointInRect(mouseWorld, soundButtonPos, btnWidth, btnHeight);
+    bool backHover = isHover(cursor, backButtonPos);
 
-    if (AEInputCheckTriggered(AEVK_LBUTTON) && hoverSound)
+    if (backHover && click)
     {
-        isSoundOn = !isSoundOn; // Toggle True/False
-        printf("Settings: Sound is now %s\n", isSoundOn ? "ON" : "OFF");
-    }
-
-    // 4. Keyboard Shortcut (ESC to go back)
-    if (AEInputCheckTriggered(AEVK_ESCAPE))
-    {
-        currentState = GS_MENU;
+        if(prevState == GS_MENU) AEAudioPlay(audio, bgm, gMasterVolume, 1.f, -1);
+        nextState = prevState;
     }
 }
+
 
 void Settings_Draw()
 {
+    AEGfxSetBackgroundColor(0.1f, 0.1f, 0.15f);
+
+    // title
+    if (titleFont >= 0)
+    {
+        AEGfxPrint(titleFont, "SETTINGS",
+            -0.25f, 0.45f,
+            1, 1, 1, 1, 1);
+    }
+
+    s32 mx, my;
+    AEInputGetCursorPosition(&mx, &my);
+
+    AEVec2 cursor;
+    cursor.x = (float)(mx - 800);
+    cursor.y = (float)(450 - my);
+
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
 
-    // --- DRAW BACK BUTTON ---
-    // Highlight if mouse is over it (Logic inside Draw for simplicity or passed from Update)
-    // For this simple example, we recalculate hover or just draw static colors.
+    DrawMesh(normalButton, sliderPos, sliderWidth, sliderHeight);
 
-    // Let's re-get mouse for purely visual tinting (or store 'hoverBack' in a static var in Update)
-    s32 mouseX, mouseY;
-    AEInputGetCursorPosition(&mouseX, &mouseY);
-    AEVec2 mouseWorld;
-    mouseWorld.x = (float)(mouseX - 400);
-    mouseWorld.y = (float)((600 - mouseY) - 300);
+    AEVec2 knob;
+    knob.x = sliderPos.x - sliderWidth / 2 + volume * sliderWidth;
+    knob.y = sliderPos.y;
 
-    // Color Logic: Red if hovered, Grey if not
-    if (PointInRect(mouseWorld, backButtonPos, btnWidth, btnHeight))
-        AEGfxSetBlendColor(1.0f, 0.0f, 0.0f, 1.0f); // Red (Hover)
-    else
-        AEGfxSetBlendColor(0.5f, 0.5f, 0.5f, 1.0f); // Grey (Idle)
+    DrawMesh(hoverButton, knob, 20, 40);
 
-    DrawMesh(pMeshButton, backButtonPos, btnWidth, btnHeight);
+    drawButton(backButtonPos, isHover(cursor, backButtonPos));
 
-    // --- DRAW SOUND BUTTON ---
-    // Green if ON, Red if OFF
-    if (isSoundOn)
-        AEGfxSetBlendColor(0.0f, 0.8f, 0.0f, 1.0f); // Green
-    else
-        AEGfxSetBlendColor(0.8f, 0.0f, 0.0f, 1.0f); // Red
+    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
 
-    DrawMesh(pMeshButton, soundButtonPos, btnWidth, btnHeight);
+    printText("Volume", -0.08f, sliderPos.y / 400 + 0.1f);
 
-    // (Optional) You can add Text here if you have a Font system loaded
-    // AEGfxPrint(fontId, isSoundOn ? "Sound: ON" : "Sound: OFF", ...);
-}
+    printText("Controls:", -0.15f, 0.05f);
+    printText("Move Left  : A", -0.15f, -0.02f);
+    printText("Move Right : D", -0.15f, -0.09f);
+    printText("Jump       : SPACE", -0.15f, -0.16f);
 
-void Settings_Free()
-{
-    // Reset any logic flags if needed
+    printText("Back", -0.05f, backButtonPos.y/430);
 }
 
 void Settings_Unload()
 {
-    // Clean up mesh
-    if (pMeshButton)
-    {
-        AEGfxMeshFree(pMeshButton);
-        pMeshButton = 0;
-    }
+    if (normalButton) AEGfxMeshFree(normalButton);
+    if (hoverButton) AEGfxMeshFree(hoverButton);
+
+    if (gFont >= 0) AEGfxDestroyFont(gFont);
+    if (titleFont >= 0) AEGfxDestroyFont(titleFont);
 }
