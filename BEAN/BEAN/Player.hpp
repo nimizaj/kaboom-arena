@@ -1,37 +1,46 @@
 #pragma once
 #include "AEEngine.h"
 
+// A simple 2D vector struct to hold X and Y coordinates.
 struct Vec2 { float x, y; };
 
 struct Player
 {
-    // Core physical attributes
-    Vec2 position;
-    Vec2 velocity;
-    Vec2 scale;
+    // --- Core Physics & Transform ---
+    Vec2 position;      // Where the player is in the world
+    Vec2 velocity;      // How fast the player is moving (X = left/right, Y = up/down)
+    Vec2 scale;         // The size of the player (width and height)
+    int facingDirection; // 1 for right, -1 for left (Used for the Dash mechanic)
 
-    // Status tracking
-    int lives;
-    int isGrounded;
-    int jumpsRemaining;
-    float score;
+    // --- Gameplay Stats ---
+    int lives;          // How many times the player can die
+    int isGrounded;     // 1 if touching the floor, 0 if in the air
+    int jumpsRemaining; // Used for double jumping (2 = full, 1 = one jump left, 0 = empty)
+    float score;        // Current player score
 
-    // Advanced platformer mechanics timers
-    float invincibilityTimer;
-    float coyoteTimer;
-    float jumpBufferTimer;
+    // --- Advanced Mobility Timers ---
+    float invincibilityTimer; // How long until the player can be hurt again
+    float coyoteTimer;        // Grace period to jump AFTER walking off a ledge
+    float jumpBufferTimer;    // Remembers a jump input if pressed just before hitting the ground
+    float dashTimer;          // How long the current dash lasts
+    float dashCooldown;       // How long until the player can dash again
+    float squashTimer;        // How long the landing "squash" animation lasts
 
-    // Active power-up states
-    int helmetLives;
-    float speedMultiplier;
+    // NEW: Double-Tap Timers
+    float doubleTapLeft;      // Window to press 'A' or 'LEFT' a second time
+    float doubleTapRight;     // Window to press 'D' or 'RIGHT' a second time
 
-    // Graphical representation
-    AEGfxVertexList* pMesh;
+    // --- Active Power-Ups ---
+    int helmetLives;          // 1 if wearing a helmet (extra hit), 0 if not
+    float speedMultiplier;    // 1.0 is normal speed, 1.5 makes the player 50% faster
+
+    // --- Graphics ---
+    AEGfxVertexList* pMesh;   // The geometric shape drawn by the GPU
 };
 
 extern Player hamster;
 
-// Function prototypes for lifecycle management
+// --- Lifecycle Functions ---
 void Player_Load(Player* pPlayer);
 void Player_Init(Player* pPlayer, float startX, float startY);
 void Player_Update(Player* pPlayer);
