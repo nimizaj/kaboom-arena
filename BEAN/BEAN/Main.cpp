@@ -5,6 +5,7 @@
 #include "Mainmenu.hpp"
 #include "Player.hpp"
 #include "gameover.hpp"
+#include "SFX.hpp"
 #include <stdio.h>
 
 // Globals
@@ -24,6 +25,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     mainmenu_init();
     Settings_Load();
     Gameover_Load();
+    SFX_Load();
 
     while (gGameRunning)
     {
@@ -101,6 +103,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     mainmenu_free();
     Settings_Unload();
     Gameover_Unload();
+    SFX_Unload();
 
     AESysExit();
     return 1;
