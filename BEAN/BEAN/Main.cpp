@@ -5,6 +5,7 @@
 #include "Mainmenu.hpp"
 #include "Player.hpp"
 #include "gameover.hpp"
+#include "Utils.hpp"
 #include <stdio.h>
 
 // Globals
@@ -13,7 +14,6 @@ GameState currentState = GS_MENU;
 GameState nextState = GS_MENU;
 GameState prevState;
 int gGameRunning = 1;
-float gMasterVolume = 1;
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPWSTR lpCmdLine, _In_ int nCmdShow)
 {
