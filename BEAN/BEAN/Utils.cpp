@@ -10,8 +10,10 @@
 float const gameDt = 1.f / 60.f;
 
 // Audio
-AEAudio audio;
+AEAudio audio; //for BGM
+AEAudio effects; //for sound effects
 AEAudioGroup bgm;
+AEAudioGroup soundEffects;
 float gBGMVolume = 1;
 float gEffectsVolume = 1;
 

@@ -80,9 +80,14 @@ void mainmenu_update() {
 
 	bool leftClick = AEInputCheckTriggered(AEVK_LBUTTON);
 	if (leftClick) {
-		AEAudioStopGroup(bgm); //stops the bgm when no longer in mainmenu
-		if (startHover) nextState = GS_PLAYING;
-		else if (howToPlayHover) nextState = GS_HOWTOPLAY;
+		if (startHover) {
+			nextState = GS_PLAYING;
+			AEAudioStopGroup(bgm);
+		}
+		else if (howToPlayHover) {
+			nextState = GS_HOWTOPLAY;
+			AEAudioStopGroup(bgm);
+		}
 		else if (settingsHover) nextState = GS_SETTINGS;
 	}
 }

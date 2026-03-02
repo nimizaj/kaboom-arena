@@ -90,6 +90,7 @@ void Gameover_Update()
         }
         else if (hoverMenu) {
             printf("Game Over: Menu Clicked\n");
+            AEAudioPlay(audio, bgm, gBGMVolume, 1.f, -1);
             nextState = GS_MENU;    // Returns to Main Menu
         }
     }

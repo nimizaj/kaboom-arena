@@ -11,8 +11,8 @@
 extern GameState nextState;
 extern GameState currentState;
 extern GameState prevState;
-
 extern AEAudioGroup bgm;
+extern AEAudioGroup soundEffects;
 
 // fonts
 static s8 gFont = -1;
@@ -26,10 +26,12 @@ static AEGfxVertexList* hoverButton = 0;
 static AEVec2 backButtonPos = { 0, -250.f };
 
 // slider
-static float volume = 1.0f;
+extern float gBGMVolume;
+extern float gEffectsVolume;
 static float sliderWidth = 400.f;
 static float sliderHeight = 20.f;
-static AEVec2 sliderPos = { 0, 120.f };
+static AEVec2 sliderPosBGM = { 0, 200.f };
+static AEVec2 sliderPosEffects = { 0, 100.f };
 
 // colours
 static unsigned int normalCol = 0xFFBD4AA8;
@@ -69,36 +71,58 @@ void Settings_Update()
     cursor.x = (float)(mx - 800);
     cursor.y = (float)(450 - my);
 
-    bool click = AEInputCheckTriggered(AEVK_LBUTTON);
+    bool click = AEInputCheckCurr(AEVK_LBUTTON);
 
-    float left = sliderPos.x - sliderWidth * 0.5f;
-    float right = sliderPos.x + sliderWidth * 0.5f;
-    float top = sliderPos.y + sliderHeight;
-    float bottom = sliderPos.y - sliderHeight;
+    //BGM volume slider
+    float leftBGM = sliderPosBGM.x - sliderWidth * 0.5f;
+    float rightBGM = sliderPosBGM.x + sliderWidth * 0.5f;
+    float topBGM = sliderPosBGM.y + sliderHeight;
+    float bottomBGM = sliderPosBGM.y - sliderHeight;
 
-    bool sliderHover =
-        cursor.x > left &&
-        cursor.x < right &&
-        cursor.y > bottom &&
-        cursor.y < top;
+    bool sliderHoverBGM =
+        cursor.x > leftBGM &&
+        cursor.x < rightBGM &&
+        cursor.y > bottomBGM &&
+        cursor.y < topBGM;
 
-    if (sliderHover && click)
+    if (sliderHoverBGM && click)
     {
-        float t = (cursor.x - left) / sliderWidth;
+        float t = (cursor.x - leftBGM) / sliderWidth;
 
         if (t < 0) t = 0;
         if (t > 1) t = 1;
 
-        volume = t;
+        gBGMVolume = t;
+        AEAudioSetGroupVolume(bgm, gBGMVolume);
+    }
 
-        AEAudioSetGroupVolume(bgm, volume);
+    //effects volume slider
+    float leftEffects = sliderPosEffects.x - sliderWidth * 0.5f;
+    float rightEffects = sliderPosEffects.x + sliderWidth * 0.5f;
+    float topEffects = sliderPosEffects.y + sliderHeight;
+    float bottomEffects = sliderPosEffects.y - sliderHeight;
+
+    bool sliderHoverEffects =
+        cursor.x > leftEffects &&
+        cursor.x < rightEffects &&
+        cursor.y > bottomEffects &&
+        cursor.y < topEffects;
+
+    if (sliderHoverEffects && click)
+    {
+        float t = (cursor.x - leftBGM) / sliderWidth;
+
+        if (t < 0) t = 0;
+        if (t > 1) t = 1;
+
+        gEffectsVolume = t;
+        AEAudioSetGroupVolume(soundEffects, gEffectsVolume);
     }
 
     bool backHover = isHover(cursor, backButtonPos);
 
     if (backHover && click)
     {
-        if(prevState == GS_MENU) AEAudioPlay(audio, bgm, gBGMVolume, 1.f, -1);
         nextState = prevState;
     }
 }
@@ -112,7 +136,7 @@ void Settings_Draw()
     if (titleFont >= 0)
     {
         AEGfxPrint(titleFont, "SETTINGS",
-            -0.25f, 1.f,
+            -0.3f, 0.7f,
             1, 1, 1, 1, 1);
     }
 
@@ -125,19 +149,29 @@ void Settings_Draw()
 
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
 
-    DrawMesh(normalButton, sliderPos, sliderWidth, sliderHeight);
+    DrawMesh(normalButton, sliderPosBGM, sliderWidth, sliderHeight);
 
-    AEVec2 knob;
-    knob.x = sliderPos.x - sliderWidth / 2 + volume * sliderWidth;
-    knob.y = sliderPos.y;
+    DrawMesh(normalButton, sliderPosEffects, sliderWidth, sliderHeight);
 
-    DrawMesh(hoverButton, knob, 20, 40);
+
+    AEVec2 knobBGM;
+    knobBGM.x = sliderPosBGM.x - sliderWidth / 2 + gBGMVolume * sliderWidth;
+    knobBGM.y = sliderPosBGM.y;
+
+    DrawMesh(hoverButton, knobBGM, 20, 40);
+
+    AEVec2 knobEffects;
+    knobEffects.x = sliderPosEffects.x - sliderWidth / 2 + gEffectsVolume * sliderWidth;
+    knobEffects.y = sliderPosEffects.y;
+
+    DrawMesh(hoverButton, knobEffects, 20, 40);
 
     drawButton(backButtonPos, isHover(cursor, backButtonPos));
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
 
-    printText("Volume", -0.08f, sliderPos.y / 375);
+    printText("Background Music:", -0.26f, sliderPosBGM.y / 375 + 0.02f);
+    printText("Sound Effects:", -0.2f, (sliderPosBGM.y / 375 + 0.02f) - 0.25f);
 
     printText("Controls:", -0.15f, 0.05f);
     printText("Move Left  : A", -0.15f, -0.02f);
