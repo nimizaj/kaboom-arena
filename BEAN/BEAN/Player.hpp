@@ -5,23 +5,33 @@ struct Vec2 { float x, y; };
 
 struct Player
 {
+    // Core physical attributes
     Vec2 position;
     Vec2 velocity;
     Vec2 scale;
+
+    // Status tracking
     int lives;
-    int  isGrounded;
-    int  jumpsRemaining;
-    float invincibilityTimer;
+    int isGrounded;
+    int jumpsRemaining;
     float score;
 
-    int helmetLives; // True if protected
-    float speedMultiplier; // 1.0 = Normal, 1.5 = Fast
+    // Advanced platformer mechanics timers
+    float invincibilityTimer;
+    float coyoteTimer;
+    float jumpBufferTimer;
+
+    // Active power-up states
+    int helmetLives;
+    float speedMultiplier;
+
+    // Graphical representation
     AEGfxVertexList* pMesh;
 };
 
 extern Player hamster;
 
-// Functions
+// Function prototypes for lifecycle management
 void Player_Load(Player* pPlayer);
 void Player_Init(Player* pPlayer, float startX, float startY);
 void Player_Update(Player* pPlayer);
