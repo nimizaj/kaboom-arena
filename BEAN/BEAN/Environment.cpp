@@ -50,22 +50,36 @@ void Environment_Update()
     goToSettings(currentState);
 }
 
-// Helper function to draw a full-screen background layer
-void DrawLayer(AEGfxTexture* pTex, float x, float y) {
+void DrawLayer(AEGfxTexture* pTex, float playerX, float playerY, float parallaxFactor) {
     if (!pTex) return;
+
+    float texWidth = 1600.0f;  // Matches your screen/asset width
+    float texHeight = 900.0f;
+
+    // 1. Calculate how much the background has "slipped" relative to the player
+    // A factor of 0.1f means the background moves at 10% of the player's speed
+    float relativeScroll = -(playerX * parallaxFactor);
+
+    // 2. Wrap the position so it's always between -texWidth and 0
+    float offsetX = fmodf(relativeScroll, texWidth);
+    if (offsetX > 0) offsetX -= texWidth;
 
     AEGfxTextureSet(pTex, 0, 0);
     AEMtx33 scale, trans, m;
+    AEMtx33Scale(&scale, texWidth, texHeight);
 
-    // Scale to match screen size
-    AEMtx33Scale(&scale, 1600.0f, 900.0f);
+    // 3. Draw TWO tiles to ensure the screen is always covered
+    for (int i = 0; i < 2; ++i) {
+        // We add playerX/Y because the Camera is attached to the player.
+        // This 'pins' the background to the camera view.
+        float finalX = playerX + offsetX + (i * texWidth);
 
-    AEMtx33Trans(&trans, x, y);
+        AEMtx33Trans(&trans, finalX, playerY);
+        AEMtx33Concat(&m, &trans, &scale);
 
-    AEMtx33Concat(&m, &trans, &scale);
-
-    AEGfxSetTransform(m.m);
-    AEGfxMeshDraw(pMeshBG, AE_GFX_MDM_TRIANGLES);
+        AEGfxSetTransform(m.m);
+        AEGfxMeshDraw(pMeshBG, AE_GFX_MDM_TRIANGLES);
+    }
 }
 
 void Environment_Draw()
@@ -73,33 +87,22 @@ void Environment_Draw()
     if (!pMeshPlatform) return;
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+
+    // Layer 1: Sky (Solid color, doesn't need to tile/scroll)
+    DrawLayer(pTexBG1, hamster.position.x, hamster.position.y, 0.0f);
+    // Layer 2: Clouds (Moves very slowly)
+    DrawLayer(pTexBG2, hamster.position.x, hamster.position.y, 0.45f);
+    // Layer 3: Far Hills
+    DrawLayer(pTexBG3, hamster.position.x, hamster.position.y, 0.45f);
+    // Layer 4: Near Hills/Trees (Moves faster)
+    DrawLayer(pTexBG4, hamster.position.x, hamster.position.y, 0.45f);
+
+    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
     AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
     AEGfxSetTransparency(1.0f);
-
-    // --- DRAW BACKGROUND LAYERS ---
-    // Because the Camera is locked to the player, drawing the background
-    // at the player's position makes it look static
-
-    //// Floor
-    //Platforms[0].Current_State = 1;
-    //Platforms[0].position.x = 0.0f;
-    //Platforms[0].position.y = -450.0f;
-    //Platforms[0].scale.x = 1800.0f;  
-    //Platforms[0].scale.y = 80.0f;
-    //Platforms[0].color = 0xFF888888;
-
-    // Far back layer (Sky)
-    DrawLayer(pTexBG1, hamster.position.x, hamster.position.y);
-
-    // --- 2. DRAW PLATFORMS ---
-    //AEGfxTextureSet(pTexPlatform, 0, 0);
-    // Middle layers - Move slightly less than the player for "Parallax" depth
-    // (hamster.x * 0.9 means it scrolls slowly)
-    DrawLayer(pTexBG2, hamster.position.x * 0.95f, hamster.position.y * 0.95f);
-    DrawLayer(pTexBG3, hamster.position.x * 0.90f, hamster.position.y * 0.90f);
-    DrawLayer(pTexBG4, hamster.position.x * 0.85f, hamster.position.y * 0.85f);
 
     // --- DRAW PLATFORMS ---
     AEGfxTextureSet(pTexPlatform, 0, 0);
