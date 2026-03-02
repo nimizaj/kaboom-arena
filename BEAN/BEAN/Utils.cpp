@@ -9,6 +9,10 @@
 // Global Delta Time Definition
 float const gameDt = 1.f / 60.f;
 
+// Audio
+AEAudio audio;
+AEAudioGroup bgm;
+
 // --- MESH CREATION ---
 AEGfxVertexList* sqrMesh(unsigned int colour) {
     AEGfxMeshStart();

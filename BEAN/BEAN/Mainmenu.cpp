@@ -11,8 +11,7 @@ extern GameState prevState;
 extern int gGameRunning;
 static s8 gFont = -1;
 static s8 titleFont = -1;
-AEAudio audio;
-AEAudioGroup bgm;
+
 
 //mesh, pointers to shapes drawn
 AEGfxVertexList* normalButton = 0;
