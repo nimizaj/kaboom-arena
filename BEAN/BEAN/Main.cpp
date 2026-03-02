@@ -6,6 +6,7 @@
 #include "Player.hpp"
 #include "gameover.hpp"
 #include "SFX.hpp"
+#include "Utils.hpp"
 #include <stdio.h>
 
 // Globals
