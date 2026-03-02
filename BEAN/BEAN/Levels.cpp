@@ -78,6 +78,8 @@ void Level1_Init()
     Platforms[0].Current_State = 1;
     Platforms[0].position.x = 0.0f; Platforms[0].position.y = -450.0f;
     Platforms[0].scale.x = 1800.0f; Platforms[0].scale.y = 80.0f;
+    // FIX 1: Assign the texture to the floor!
+    Platforms[0].pTex = pTexPlatform;
 
     float platformPositions[5][2] = { {-400, -300}, {400, -300}, {0, -150}, {-600, -150}, {600, -150} };
     for (int i = 0; i < 5; ++i) {
@@ -86,6 +88,7 @@ void Level1_Init()
         Platforms[a].position.x = platformPositions[i][0];
         Platforms[a].position.y = platformPositions[i][1];
         Platforms[a].scale.x = 300.0f; Platforms[a].scale.y = 50.0f;
+        // This line was already here, which is why the floating ones worked:
         Platforms[a].pTex = pTexPlatform;
     }
 }

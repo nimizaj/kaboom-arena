@@ -26,7 +26,7 @@ struct Player
     float dashCooldown;       // How long until the player can dash again
     float squashTimer;        // How long the landing "squash" animation lasts
 
-    // NEW: Double-Tap Timers
+    // Double-Tap Timers
     float doubleTapLeft;      // Window to press 'A' or 'LEFT' a second time
     float doubleTapRight;     // Window to press 'D' or 'RIGHT' a second time
 
@@ -36,6 +36,11 @@ struct Player
 
     // --- Graphics ---
     AEGfxVertexList* pMesh;   // The geometric shape drawn by the GPU
+
+    // --- Audio Control ---
+    float footstepTimer;    // Cooldown so footsteps don't overlap every frame
+    int justTookDamage;     // Flag (1 or 0) to trigger the hit sound once
+    int wasGroundedLast;    // Stores previous frame state to detect landing
 };
 
 extern Player hamster;
