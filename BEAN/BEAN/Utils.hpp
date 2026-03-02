@@ -7,6 +7,8 @@ extern float const gameDt;
 
 extern AEAudio audio;
 extern AEAudioGroup bgm;
+extern float gBGMVolume;
+extern float gEffectsVolume;
 
 // Mesh Helpers
 AEGfxVertexList* sqrMesh(unsigned int colour);

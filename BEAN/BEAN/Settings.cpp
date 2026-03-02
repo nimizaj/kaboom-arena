@@ -38,19 +38,6 @@ static unsigned int hoverCol = 0xFFF272DF;
 static float buttonWidth = 250.f;
 static float buttonHeight = 70.f;
 
-//bool isHover(AEVec2 p, AEVec2 c)
-//{
-//    return PointInRect(p, c, buttonWidth, buttonHeight);
-//}
-//
-//void drawButton(AEVec2 pos, bool hover)
-//{
-//    if (hover)
-//        DrawMesh(hoverButton, pos, buttonWidth, buttonHeight);
-//    else
-//        DrawMesh(normalButton, pos, buttonWidth, buttonHeight);
-//}
-
 void printText(const char* text, float x, float y)
 {
     AEGfxPrint(gFont, text, x, y, 1, 1, 1, 1, 1);
@@ -111,7 +98,7 @@ void Settings_Update()
 
     if (backHover && click)
     {
-        if(prevState == GS_MENU) AEAudioPlay(audio, bgm, gMasterVolume, 1.f, -1);
+        if(prevState == GS_MENU) AEAudioPlay(audio, bgm, gBGMVolume, 1.f, -1);
         nextState = prevState;
     }
 }
@@ -125,7 +112,7 @@ void Settings_Draw()
     if (titleFont >= 0)
     {
         AEGfxPrint(titleFont, "SETTINGS",
-            -0.25f, 0.45f,
+            -0.25f, 1.f,
             1, 1, 1, 1, 1);
     }
 
@@ -150,7 +137,7 @@ void Settings_Draw()
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
 
-    printText("Volume", -0.08f, sliderPos.y / 400 + 0.1f);
+    printText("Volume", -0.08f, sliderPos.y / 375);
 
     printText("Controls:", -0.15f, 0.05f);
     printText("Move Left  : A", -0.15f, -0.02f);

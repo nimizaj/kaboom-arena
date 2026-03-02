@@ -59,7 +59,7 @@ void mainmenu_init() {
 		gGameRunning = 0;
 	}
 
-	AEAudioPlay(audio, bgm, gMasterVolume, 1.f, -1);
+	AEAudioPlay(audio, bgm, gBGMVolume, 1.f, -1);
 	startButtonPos = { 0, 100.f };
 	howToPlayButtonPos = { 0, 0.f };
 	settingsButtonPos = { 0, -100.f };

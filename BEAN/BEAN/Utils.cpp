@@ -12,6 +12,8 @@ float const gameDt = 1.f / 60.f;
 // Audio
 AEAudio audio;
 AEAudioGroup bgm;
+float gBGMVolume = 1;
+float gEffectsVolume = 1;
 
 // --- MESH CREATION ---
 AEGfxVertexList* sqrMesh(unsigned int colour) {
