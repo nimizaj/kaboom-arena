@@ -32,7 +32,7 @@ void Environment_Load()
     // We reuse the same mesh for simplicity since both are squares.
     pMeshBG = pMeshPlatform;
 
-    //pTexGround = AEGfxTextureLoad("Assets/ground_green.png");
+    //pTexPlatform = AEGfxTextureLoad("Assets/ground_green.png");
 
     // 4. RESTORED: Load Background Layers
     pTexBG1 = AEGfxTextureLoad("Assets/bg_layer1.png");
@@ -85,9 +85,11 @@ void DrawLayer(AEGfxTexture* pTex, float playerX, float playerY, float parallaxF
 void Environment_Draw()
 {
     if (!pMeshPlatform) return;
-
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+    AEGfxSetTransparency(1.0f);
 
     // Layer 1: Sky (Solid color, doesn't need to tile/scroll)
     DrawLayer(pTexBG1, hamster.position.x, hamster.position.y, 0.0f);
@@ -98,14 +100,8 @@ void Environment_Draw()
     // Layer 4: Near Hills/Trees (Moves faster)
     DrawLayer(pTexBG4, hamster.position.x, hamster.position.y, 0.45f);
 
-    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
-    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
-    AEGfxSetTransparency(1.0f);
+    //AEGfxTextureSet(pTexPlatform, 0, 0); 
 
-    // --- DRAW PLATFORMS ---
-    AEGfxTextureSet(pTexPlatform, 0, 0);
 }
 
 void Environment_Free() {
@@ -113,10 +109,10 @@ void Environment_Free() {
 
 void Environment_Unload()
 {
-    if (pMeshPlatform) {
-        AEGfxMeshFree(pMeshPlatform);
-        pMeshPlatform = 0;
-    }
+    //if (pMeshPlatform) {
+    //    AEGfxMeshFree(pMeshPlatform);
+    //    pMeshPlatform = 0;
+    //}
 
     // Clean up textures
     //if (pTexGround) { AEGfxTextureUnload(pTexGround); pTexGround = 0; }
