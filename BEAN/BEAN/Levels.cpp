@@ -77,18 +77,36 @@ void Level1_Init()
     // Platform Setup
     Platforms[0].Current_State = 1;
     Platforms[0].position.x = 0.0f; Platforms[0].position.y = -450.0f;
-    Platforms[0].scale.x = 1800.0f; Platforms[0].scale.y = 80.0f;
-    // FIX 1: Assign the texture to the floor!
+    Platforms[0].scale.x = 1800.0f; Platforms[0].scale.y = 100.0f;
     Platforms[0].pTex = pTexPlatform;
 
-    float platformPositions[5][2] = { {-400, -300}, {400, -300}, {0, -150}, {-600, -150}, {600, -150} };
-    for (int i = 0; i < 5; ++i) {
+    float platformPositions[14][2] = {
+            {-550, -300}, // Platform 1 (Left-most)
+            {-400, -150}, // Platform 2
+            {-150, -150}, // Platform 3
+            {-250, -0}, // Platform 4
+            {  50, -0}, // Platform 5
+            { 200, -300},  // Platform 6
+            { 300, -150}, // Platform 7
+            { 550, -0},  // Platform 8 (Right-most)
+            { 620, -250},
+            {-550, 0}, // Platform 1 (Left-most)
+            {-250, 250}, // Platform 4
+            { 200, 100},  // Platform 6
+            { 300, 150}, // Platform 7
+            { 550, 0},  // Platform 8 (Right-most)
+
+    };
+
+    for (int i = 0; i < 14; ++i) {
         int a = i + 1;
         Platforms[a].Current_State = 1;
         Platforms[a].position.x = platformPositions[i][0];
         Platforms[a].position.y = platformPositions[i][1];
-        Platforms[a].scale.x = 300.0f; Platforms[a].scale.y = 50.0f;
-        // This line was already here, which is why the floating ones worked:
+
+        // Slightly thinner platforms to fit the tighter X-space
+        Platforms[a].scale.x = 180.0f;
+        Platforms[a].scale.y = 40.0f;
         Platforms[a].pTex = pTexPlatform;
     }
 }
