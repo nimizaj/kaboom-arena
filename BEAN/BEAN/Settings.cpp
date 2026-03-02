@@ -6,6 +6,7 @@
 #include "Utils.hpp"
 #include "Main.hpp"
 #include "Mainmenu.hpp"
+#include "SFX.hpp"
 #include "Settings.hpp"
 
 extern GameState nextState;
@@ -170,13 +171,13 @@ void Settings_Draw()
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
 
-    printText("Background Music:", -0.26f, sliderPosBGM.y / 375 + 0.02f);
+    printText("Background Music:", -0.26f, sliderPosBGM.y / 375 - 0.01f);
     printText("Sound Effects:", -0.2f, (sliderPosBGM.y / 375 + 0.02f) - 0.25f);
 
-    printText("Controls:", -0.15f, 0.05f);
-    printText("Move Left  : A", -0.15f, -0.02f);
-    printText("Move Right : D", -0.15f, -0.09f);
-    printText("Jump       : SPACE", -0.15f, -0.16f);
+    printText("Controls", -0.15f, 0.05f);
+    printText("Move Left  : A", -0.25f, -0.02f);
+    printText("Move Right : D", -0.25f, -0.09f);
+    printText("Jump       : SPACE", -0.25f, -0.16f);
 
     printText("Back", -0.05f, backButtonPos.y/430);
 }
