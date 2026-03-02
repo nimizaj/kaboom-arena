@@ -1,0 +1,101 @@
+#include "sfx.hpp"
+#include <stdio.h> 
+
+// --- Audio Memory ---
+// Removed the pointers (*). Initialized with 0.
+static AEAudio gSounds[SFX_MAX] = { 0 };
+
+// We create two dedicated groups: one for music, one for sound effects.
+static AEAudioGroup bgmGroup = { 0 };
+static AEAudioGroup sfxGroup = { 0 };
+
+void SFX_Load()
+{
+    // Create the Audio Groups First!
+    bgmGroup = AEAudioCreateGroup();
+    sfxGroup = AEAudioCreateGroup();
+
+    // Load Short Sound Effects
+    gSounds[SFX_JUMP] = AEAudioLoadSound("Assets/Audio/jump.wav");
+    gSounds[SFX_FOOTSTEPS] = AEAudioLoadSound("Assets/Audio/footsteps.wav");
+    gSounds[SFX_DASH] = AEAudioLoadSound("Assets/Audio/dash.wav");
+    gSounds[SFX_LAND] = AEAudioLoadSound("Assets/Audio/land.wav");
+    gSounds[SFX_HIT] = AEAudioLoadSound("Assets/Audio/hit.wav");
+    gSounds[SFX_POWERUP] = AEAudioLoadSound("Assets/Audio/powerup.wav");
+    gSounds[SFX_DEATH] = AEAudioLoadSound("Assets/Audio/death.wav");
+
+    // Load Long Background Music (Using AEAudioLoadMusic instead of Sound)
+    gSounds[BGM_GAMEPLAY] = AEAudioLoadMusic("Assets/Audio/bgm_action.wav");
+
+    // Error Checking (Using the engine's built-in validation)
+    for (int i = 0; i < SFX_MAX; ++i) {
+        if (!AEAudioIsValidAudio(gSounds[i])) {
+            printf("AUDIO WARNING: Failed to load sound ID %d\n", i);
+        }
+    }
+}
+
+void SFX_Play(int soundID, float volume)
+{
+    // Safety Checks
+    if (soundID < 0 || soundID >= SFX_MAX) return;
+
+    // Check if the audio is valid and the SFX group was created properly
+    if (AEAudioIsValidAudio(gSounds[soundID]) && AEAudioIsValidGroup(sfxGroup))
+    {
+        // Play the sound on the SFX group. 0 loops = play once.
+        AEAudioPlay(gSounds[soundID], sfxGroup, volume, 1.0f, 0);
+    }
+}
+
+void SFX_PlayBGM(int soundID, float volume)
+{
+    if (soundID < 0 || soundID >= SFX_MAX) return;
+
+    if (AEAudioIsValidAudio(gSounds[soundID]) && AEAudioIsValidGroup(bgmGroup))
+    {
+        // Stop any currently playing music on this group
+        AEAudioStopGroup(bgmGroup);
+
+        // Play the new music! -1 loops = loop infinitely.
+        AEAudioPlay(gSounds[soundID], bgmGroup, volume, 1.0f, -1);
+    }
+}
+
+void SFX_StopAll()
+{
+    // Stop all audio on both groups immediately
+    if (AEAudioIsValidGroup(bgmGroup)) AEAudioStopGroup(bgmGroup);
+    if (AEAudioIsValidGroup(sfxGroup)) AEAudioStopGroup(sfxGroup);
+}
+
+void SFX_Unload()
+{
+    // Stop all audio before unloading
+    SFX_StopAll();
+
+    // Unload every individual sound
+    for (int i = 0; i < SFX_MAX; ++i)
+    {
+        if (AEAudioIsValidAudio(gSounds[i]))
+        {
+            AEAudioUnloadAudio(gSounds[i]);
+
+            // Wipe the struct clean manually for safety
+            gSounds[i].fmod_sound = 0;
+        }
+    }
+
+    // Unload the Audio Groups
+    if (AEAudioIsValidGroup(bgmGroup))
+    {
+        AEAudioUnloadAudioGroup(bgmGroup);
+        bgmGroup.fmod_group = 0;
+    }
+
+    if (AEAudioIsValidGroup(sfxGroup))
+    {
+        AEAudioUnloadAudioGroup(sfxGroup);
+        sfxGroup.fmod_group = 0;
+    }
+}

@@ -5,8 +5,11 @@
 
 extern float const gameDt;
 
-extern AEAudio audio;
+extern AEAudio audio; //for BGM
+extern AEAudio effects; //for sound effects
 extern AEAudioGroup bgm;
+extern AEAudioGroup soundEffects;
+
 extern float gBGMVolume;
 extern float gEffectsVolume;
 
