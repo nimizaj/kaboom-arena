@@ -80,6 +80,26 @@ void Player_Init(Player* pPlayer, float startX, float startY)
 
 void Player_Update(Player* pPlayer)
 {
+    // --- NEW: FLY MODE (NO-CLIP) FOR DEBUGGING ---
+    if (pPlayer->isFlying) {
+        pPlayer->velocity.x = 0;
+        pPlayer->velocity.y = 0;
+
+        float flySpeed = 500.0f;
+
+        // Direct WASD / Arrow control (No Gravity, No Jump limits)
+        if (AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT)) pPlayer->velocity.x = -flySpeed;
+        if (AEInputCheckCurr(AEVK_D) || AEInputCheckCurr(AEVK_RIGHT)) pPlayer->velocity.x = flySpeed;
+        if (AEInputCheckCurr(AEVK_W) || AEInputCheckCurr(AEVK_UP)) pPlayer->velocity.y = flySpeed;
+        if (AEInputCheckCurr(AEVK_S) || AEInputCheckCurr(AEVK_DOWN)) pPlayer->velocity.y = -flySpeed;
+
+        pPlayer->position.x += pPlayer->velocity.x * g_dt;
+        pPlayer->position.y += pPlayer->velocity.y * g_dt;
+
+        return; // SKIP ALL GRAVITY AND NORMAL JUMP LOGIC
+    }
+    // -------------------------------
+
     float dt = g_dt; // Cache delta time from global
 
     // --- 1. Timer Countdown Logic ---
@@ -246,7 +266,6 @@ void Player_Update(Player* pPlayer)
     }
 
     if (wasGroundedBeforeCollision == 0 && pPlayer->isGrounded == 1) pPlayer->squashTimer = 0.15f;
-    if (pPlayer->position.y < -400.0f) nextState = GS_RESTART;
 }
 
 void Player_Draw(Player* pPlayer)

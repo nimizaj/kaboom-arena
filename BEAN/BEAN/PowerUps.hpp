@@ -4,9 +4,10 @@
 
 enum PowerUpType {
     PU_SNEAKER, // Speed Boost
-    PU_HELMET   // Extra Hit Protection
+    PU_HELMET,   // Extra Hit Protection
+    PU_HOURGLASS // Resets Level Difficulty!
 };
-
+    
 struct PowerUp {
     PowerUpType type;
     float x, y;

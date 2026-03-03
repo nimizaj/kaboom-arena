@@ -12,6 +12,9 @@ struct Player
     Vec2 scale;         // The size of the player (width and height)
     int facingDirection; // 1 for right, -1 for left (Used for the Dash mechanic)
 
+    // --- Debugging ---
+    bool isFlying;
+
     // --- Gameplay Stats ---
     int lives;          // How many times the player can die
     int isGrounded;     // 1 if touching the floor, 0 if in the air

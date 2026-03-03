@@ -40,3 +40,48 @@ bool CheckAABB(float x1, float y1, float w1, float h1,
 
     return true;
 }
+
+// --- DEBUG VISUALIZATION LOGIC ---
+static AEGfxVertexList* pMeshDebugBox = nullptr;
+
+void Debug_Load() {
+    AEGfxMeshStart();
+    AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 0.0f, 0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 1.0f);
+    AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.0f, 0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 1.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 1.0f);
+    pMeshDebugBox = AEGfxMeshEnd();
+}
+
+void Debug_DrawAABB(AABB box, float r, float g, float b) {
+    if (!pMeshDebugBox) return;
+
+    float width = box.max.x - box.min.x;
+    float height = box.max.y - box.min.y;
+    float centerX = box.min.x + (width / 2.0f);
+    float centerY = box.min.y + (height / 2.0f);
+
+    AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+
+    // Set transparency to 40% so you can see the game behind it
+    AEGfxSetTransparency(0.4f);
+    AEGfxSetColorToMultiply(r, g, b, 1.0f);
+    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+
+    AEMtx33 scale, trans, result;
+    AEMtx33Scale(&scale, width, height);
+    AEMtx33Trans(&trans, centerX, centerY);
+    AEMtx33Concat(&result, &trans, &scale);
+    AEGfxSetTransform(result.m);
+
+    AEGfxMeshDraw(pMeshDebugBox, AE_GFX_MDM_TRIANGLES);
+
+    // Reset transparency for the rest of the game
+    AEGfxSetTransparency(1.0f);
+}
+
+void Debug_Unload() {
+    if (pMeshDebugBox) {
+        AEGfxMeshFree(pMeshDebugBox);
+        pMeshDebugBox = nullptr;
+    }
+}

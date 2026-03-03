@@ -18,3 +18,8 @@ int CollisionIntersection_RectRect(const AABB& aabb1, const AABB& aabb2);
 // otherwise you can remove it.
 bool CheckAABB(float x1, float y1, float w1, float h1,
     float x2, float y2, float w2, float h2);
+
+// --- DEBUG HITBOX FUNCTIONS ---
+void Debug_Load();
+void Debug_DrawAABB(AABB box, float r, float g, float b);
+void Debug_Unload();

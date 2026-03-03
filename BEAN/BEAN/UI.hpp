@@ -15,7 +15,7 @@ void UI_Load();
 // Input:    lives - The current number of lives the player has.
 //			 score - The player's score, proportional to survival time.
 // ---------------------------------------------------------------------------
-void UI_Draw(Player* pPlayer);
+void UI_Draw(Player* pPlayer, bool isDebugMode, bool isFlying, float timeScale, float meteorSpeed);
 
 // ---------------------------------------------------------------------------
 // Function: UI_Unload

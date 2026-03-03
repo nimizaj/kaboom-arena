@@ -10,7 +10,7 @@ void UI_Load()
     fontId = AEGfxCreateFont("Assets/buggy-font.ttf", 30);
 }
 
-void UI_Draw(Player* pPlayer)
+void UI_Draw(Player* pPlayer, bool isDebugMode, bool isFlying, float timeScale, float meteorSpeed)
 {
     if (fontId < 0 || !pPlayer) return;
 
@@ -52,6 +52,33 @@ void UI_Draw(Player* pPlayer)
         AEGfxPrint(fontId, itemBuffer, textX, textY, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
 
         textY -= 0.10f;
+    }
+
+    // --- NEW: DRAW DEBUG STATS (Bottom-Left) ---
+    if (isDebugMode) {
+        float debugY = -0.45f;
+        AEGfxSetColorToMultiply(0.0f, 1.0f, 0.0f, 1.0f); // Bright Green text
+
+        sprintf_s(strBuffer, "POS: X:%.0f  Y:%.0f", pPlayer->position.x, pPlayer->position.y);
+        AEGfxPrint(fontId, strBuffer, -0.95f, debugY, 0.8f, 1.0f, 1.0f, 1.0f, 1.0f);
+        debugY -= 0.08f;
+
+        sprintf_s(strBuffer, "METEOR SPEED: %.1f", meteorSpeed);
+        AEGfxPrint(fontId, strBuffer, -0.95f, debugY, 0.8f, 1.0f, 1.0f, 1.0f, 1.0f);
+        debugY -= 0.08f;
+
+        sprintf_s(strBuffer, "FLY MODE (F): %s", isFlying ? "ON" : "OFF");
+        AEGfxPrint(fontId, strBuffer, -0.95f, debugY, 0.8f, 1.0f, 1.0f, 1.0f, 1.0f);
+        debugY -= 0.08f;
+
+        sprintf_s(strBuffer, "SLOW-MO (SHIFT): %.1fx", timeScale);
+        AEGfxPrint(fontId, strBuffer, -0.95f, debugY, 0.8f, 1.0f, 1.0f, 1.0f, 1.0f);
+        debugY -= 0.08f;
+
+        AEGfxPrint(fontId, "SPAWN: 1:Speed  2:Shield  3:Time", -0.95f, debugY, 0.8f, 1.0f, 1.0f, 1.0f, 1.0f);
+        debugY -= 0.08f;
+
+        AEGfxPrint(fontId, "NUKE: BACKSPACE", -0.95f, debugY, 0.8f, 1.0f, 1.0f, 1.0f, 1.0f);
     }
 }
 

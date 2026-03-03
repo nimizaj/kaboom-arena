@@ -179,6 +179,24 @@ void Hazard_DrawOverlay(float playerX, float playerY)
     AEGfxMeshDraw(pMeshMeteor, AE_GFX_MDM_TRIANGLES);
 }
 
+// definition for timer reset for hourglass item
+void Hazard_ResetDifficulty() {
+    survivalTime = 0.0f; // Resets meteor speed and spawn rate to base level.
+}
+
+// function to track meteor speed based on game timer
+float Hazard_GetMeteorSpeed() {
+    // check the current speed
+    float currentSpeed = START_SPEED - (survivalTime * 15.0f);
+
+    // max speed clamp
+    if (currentSpeed < MAX_SPEED) {
+        currentSpeed = MAX_SPEED;
+    }
+
+    return currentSpeed;
+}
+
 void Hazard_Unload() {
     if (pMeshMeteor) {
         AEGfxMeshFree(pMeshMeteor);

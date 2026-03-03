@@ -14,6 +14,11 @@ AEGfxVertexList* pMeshSquare = nullptr;
 static float hitFlashTimer = 0.0f;
 const float FLASH_DURATION = 0.5f;
 
+// Toggle for drawing hitboxes (Press TAB in-game)
+static bool showDebugHitboxes = false;
+// NEW: Track the current time scale for slow-mo
+static float currentTimeScale = 1.0f;
+
 // ---------------------------------------------------------------------------
 // Function: HandlePlayerDeath
 // ---------------------------------------------------------------------------
@@ -63,6 +68,8 @@ void Level1_Load()
     Hazard_Load();
     UI_Load();
     PowerUp_Load();
+
+    Debug_Load();
 }
 
 void Level1_Init()
@@ -113,6 +120,40 @@ void Level1_Init()
 
 void Level1_Update()
 {
+    // Toggle Debug Hitboxes on/off with TAB
+    if (AEInputCheckTriggered(AEVK_TAB)) {
+        showDebugHitboxes = !showDebugHitboxes;
+        if (!showDebugHitboxes) hamster.isFlying = false; // Turn off fly when exiting debug
+    }
+
+    // --- NEW: TIME DILATION (SLOW-MO) ---
+    currentTimeScale = 1.0f;
+    if (showDebugHitboxes && AEInputCheckCurr(AEVK_LSHIFT)) {
+        currentTimeScale = 0.1f; // 10% speed
+    }
+
+    // TEMPORARILY scale global time for the update loop
+    extern float g_dt;
+    float original_dt = g_dt;
+    g_dt *= currentTimeScale;
+
+    // --- NEW: DEBUG CONTROLS ---
+    if (showDebugHitboxes) {
+        // Toggle Fly Mode
+        if (AEInputCheckTriggered(AEVK_F)) hamster.isFlying = !hamster.isFlying;
+
+        // Spawn Items
+        if (AEInputCheckTriggered(AEVK_1)) PowerUp_Spawn(hamster.position.x, hamster.position.y + 100.0f, PU_SNEAKER);
+        if (AEInputCheckTriggered(AEVK_2)) PowerUp_Spawn(hamster.position.x, hamster.position.y + 100.0f, PU_HELMET);
+        if (AEInputCheckTriggered(AEVK_3)) PowerUp_Spawn(hamster.position.x, hamster.position.y + 100.0f, PU_HOURGLASS);
+
+        // Nuke Meteors
+        if (AEInputCheckTriggered(AEVK_BACK)) {
+            std::vector<Meteor>& meteors = GetMeteors();
+            for (auto& m : meteors) m.active = false;
+        }
+    }
+
     hamster.score += g_dt * 100.0f;
 
     Player_Update(&hamster);
@@ -155,6 +196,12 @@ void Level1_Update()
                 // Add 1 to lives (Stacking)
                 hamster.helmetLives++;
             }
+            // Check for Hourglass
+            else if (powerUps[i].type == PU_HOURGLASS) {
+                printf("Got Hourglass! Difficulty Reset!\n");
+                Hazard_ResetDifficulty(); // Slows meteors back down
+                hamster.score += 500.0f;
+            }
 
             powerUps[i].active = false;
         }
@@ -171,36 +218,44 @@ void Level1_Update()
         meteorAABB.max.y = meteors[i].y + (meteors[i].size / 2.0f);
 
         if (CollisionIntersection_RectRect(playerAABB, meteorAABB)) {
-            if (hamster.invincibilityTimer <= 0.0f) {
+            // --- UPDATED: GOD MODE (Only take damage if debug hitboxes are OFF) ---
+            if (hamster.invincibilityTimer <= 0.0f && !showDebugHitboxes) {
                 HandlePlayerDeath();
             }
         }
     }
 
     // Platform Collisions
-    hamster.isGrounded = 0;
-    for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
-        if (Platforms[i].Current_State == 0) continue;
-        AABB platformAABB;
-        platformAABB.min.x = Platforms[i].position.x - (Platforms[i].scale.x / 2.0f);
-        platformAABB.max.x = Platforms[i].position.x + (Platforms[i].scale.x / 2.0f);
-        platformAABB.min.y = Platforms[i].position.y - (Platforms[i].scale.y / 2.0f);
-        platformAABB.max.y = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
+    // --- UPDATED: Skip gravity and platforms if flying ---
+    if (!hamster.isFlying) {
+        hamster.isGrounded = 0;
+        for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
+            if (Platforms[i].Current_State == 0) continue;
+            AABB platformAABB;
+            platformAABB.min.x = Platforms[i].position.x - (Platforms[i].scale.x / 2.0f);
+            platformAABB.max.x = Platforms[i].position.x + (Platforms[i].scale.x / 2.0f);
+            platformAABB.min.y = Platforms[i].position.y - (Platforms[i].scale.y / 2.0f);
+            platformAABB.max.y = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
 
-        if (CollisionIntersection_RectRect(playerAABB, platformAABB)) {
-            if (hamster.velocity.y <= 0 && hamster.position.y > Platforms[i].position.y) {
-                float platformTop = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
-                float playerHalfHeight = hamster.scale.y / 2.0f;
-                hamster.position.y = platformTop + playerHalfHeight;
-                hamster.velocity.y = 0;
-                hamster.isGrounded = 1;
+            if (CollisionIntersection_RectRect(playerAABB, platformAABB)) {
+                if (hamster.velocity.y <= 0 && hamster.position.y > Platforms[i].position.y) {
+                    float platformTop = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
+                    float playerHalfHeight = hamster.scale.y / 2.0f;
+                    hamster.position.y = platformTop + playerHalfHeight;
+                    hamster.velocity.y = 0;
+                    hamster.isGrounded = 1;
+                }
             }
+        }
+
+        if (hamster.position.y < -550.0f) {
+            printf("Fell off the map! INSTANT GAME OVER!\n");
+            nextState = GS_GAMEOVER;
         }
     }
 
-    if (hamster.position.y < -400.0f) {
-        HandlePlayerDeath();
-    }
+    // RESTORE original time so the rest of the engine doesn't break!
+    g_dt = original_dt;
 
     goToSettings(currentState);
 }
@@ -254,8 +309,55 @@ void Level1_Draw()
         AEGfxSetTransparency(1.0f);
     }
 
-    // DRAW UI LAST (To prevent camera issues)
-    UI_Draw(&hamster);
+    // --- DRAW DEBUG HITBOXES ---
+    if (showDebugHitboxes) {
+        // Player (Green)
+        AABB playerAABB;
+        playerAABB.min.x = hamster.position.x - (hamster.scale.x / 2.0f);
+        playerAABB.max.x = hamster.position.x + (hamster.scale.x / 2.0f);
+        playerAABB.min.y = hamster.position.y - (hamster.scale.y / 2.0f);
+        playerAABB.max.y = hamster.position.y + (hamster.scale.y / 2.0f);
+        Debug_DrawAABB(playerAABB, 0.0f, 1.0f, 0.0f);
+
+        // Platforms (Blue)
+        for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
+            if (Platforms[i].Current_State == 0) continue;
+            AABB platformAABB;
+            platformAABB.min.x = Platforms[i].position.x - (Platforms[i].scale.x / 2.0f);
+            platformAABB.max.x = Platforms[i].position.x + (Platforms[i].scale.x / 2.0f);
+            platformAABB.min.y = Platforms[i].position.y - (Platforms[i].scale.y / 2.0f);
+            platformAABB.max.y = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
+            Debug_DrawAABB(platformAABB, 0.0f, 0.0f, 1.0f);
+        }
+
+        // Meteors (Red)
+        std::vector<Meteor>& meteors = GetMeteors();
+        for (int i = 0; i < (int)meteors.size(); ++i) {
+            if (!meteors[i].active) continue;
+            AABB meteorAABB;
+            meteorAABB.min.x = meteors[i].x - (meteors[i].size / 2.0f);
+            meteorAABB.max.x = meteors[i].x + (meteors[i].size / 2.0f);
+            meteorAABB.min.y = meteors[i].y - (meteors[i].size / 2.0f);
+            meteorAABB.max.y = meteors[i].y + (meteors[i].size / 2.0f);
+            Debug_DrawAABB(meteorAABB, 1.0f, 0.0f, 0.0f);
+        }
+
+        // PowerUps (Yellow)
+        std::vector<PowerUp>& powerUps = GetPowerUps();
+        for (int i = 0; i < (int)powerUps.size(); ++i) {
+            if (!powerUps[i].active) continue;
+            AABB puAABB;
+            puAABB.min.x = powerUps[i].x - (powerUps[i].size / 2.0f);
+            puAABB.max.x = powerUps[i].x + (powerUps[i].size / 2.0f);
+            puAABB.min.y = powerUps[i].y - (powerUps[i].size / 2.0f);
+            puAABB.max.y = powerUps[i].y + (powerUps[i].size / 2.0f);
+            Debug_DrawAABB(puAABB, 1.0f, 1.0f, 0.0f);
+        }
+    }
+
+    // --- UPDATED: Get the speed and pass it to UI_Draw ---
+    float currentMeteorSpeed = Hazard_GetMeteorSpeed();
+    UI_Draw(&hamster, showDebugHitboxes, hamster.isFlying, currentTimeScale, currentMeteorSpeed);
 }
 
 void Level1_Unload()
@@ -266,6 +368,8 @@ void Level1_Unload()
     Hazard_Unload();
     UI_Unload();
     PowerUp_Unload();
+
+    Debug_Unload();
 }
 
 bool IsGameOver() { return false; }
