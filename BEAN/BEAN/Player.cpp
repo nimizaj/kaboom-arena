@@ -102,12 +102,10 @@ void Player_Update(Player* pPlayer)
     bool shouldDash = false;
     if (AEInputCheckTriggered(AEVK_LSHIFT)) shouldDash = true;
 
-    // Check for double tap A/Left
     if (AEInputCheckTriggered(AEVK_A) || AEInputCheckTriggered(AEVK_LEFT)) {
         if (pPlayer->doubleTapLeft > 0.0f) { shouldDash = true; pPlayer->facingDirection = -1; }
         else pPlayer->doubleTapLeft = 0.25f;
     }
-    // Check for double tap D/Right
     if (AEInputCheckTriggered(AEVK_D) || AEInputCheckTriggered(AEVK_RIGHT)) {
         if (pPlayer->doubleTapRight > 0.0f) { shouldDash = true; pPlayer->facingDirection = 1; }
         else pPlayer->doubleTapRight = 0.25f;
@@ -118,13 +116,12 @@ void Player_Update(Player* pPlayer)
         pPlayer->dashTimer = 0.15f;
         pPlayer->dashCooldown = 1.0f;
         pPlayer->squashTimer = 0.15f;
-        SFX_Play(SFX_DASH); // Play dash sound via manager
+        SFX_Play(SFX_DASH);
     }
 
-    // --- 4. Physics Engine (Movement & Gravity) ---
+    // --- 4. Physics Engine (Instant Stop & Snappy Gravity) ---
     if (pPlayer->dashTimer > 0.0f)
     {
-        // Ignore gravity and standard speed while dashing
         pPlayer->velocity.x = PLAYER_DASH_SPEED * (float)pPlayer->facingDirection;
         pPlayer->velocity.y = 0.0f;
     }
@@ -132,50 +129,42 @@ void Player_Update(Player* pPlayer)
     {
         float currentMaxSpeed = PLAYER_MAX_SPEED * pPlayer->speedMultiplier;
 
-        // Horizontal Acceleration
-        if (moveLeft) pPlayer->velocity.x -= PLAYER_ACCEL * dt;
-        else if (moveRight) pPlayer->velocity.x += PLAYER_ACCEL * dt;
-        else {
-            // Friction (Apply only when no keys are pressed)
-            if (pPlayer->velocity.x > 0.0f) {
-                pPlayer->velocity.x -= PLAYER_FRICTION * dt;
-                if (pPlayer->velocity.x < 0.0f) pPlayer->velocity.x = 0.0f;
-            }
-            else if (pPlayer->velocity.x < 0.0f) {
-                pPlayer->velocity.x += PLAYER_FRICTION * dt;
-                if (pPlayer->velocity.x > 0.0f) pPlayer->velocity.x = 0.0f;
-            }
+        // Instant Acceleration: Set velocity directly to max speed
+        if (moveLeft) pPlayer->velocity.x = -currentMaxSpeed;
+        else if (moveRight) pPlayer->velocity.x = currentMaxSpeed;
+        else pPlayer->velocity.x = 0.0f; // INSTANT STOP
+
+        // --- SNAPPY JUMP PHYSICS ---
+        // If falling (velocity.y < 0), apply more gravity so the fall is faster than the rise.
+        float gravityScale = 1.0f;
+        if (pPlayer->velocity.y < 0.0f)
+        {
+            gravityScale = 2.0f; // Fall 2x faster than you rise
         }
 
-        // Clamp speed so the player doesn't accelerate infinitely
-        if (pPlayer->velocity.x > currentMaxSpeed) pPlayer->velocity.x = currentMaxSpeed;
-        if (pPlayer->velocity.x < -currentMaxSpeed) pPlayer->velocity.x = -currentMaxSpeed;
-
-        // Apply Gravity Constant
-        pPlayer->velocity.y += PLAYER_GRAVITY * dt;
+        pPlayer->velocity.y += (PLAYER_GRAVITY * gravityScale) * dt;
 
         // Footstep Audio Logic
         if (pPlayer->isGrounded && (moveLeft || moveRight)) {
             if (pPlayer->footstepTimer <= 0.0f) {
                 SFX_Play(SFX_FOOTSTEPS, 0.4f);
-                pPlayer->footstepTimer = 0.35f; // Rhythm of the hamster running
+                pPlayer->footstepTimer = 0.35f;
             }
         }
     }
 
     // --- 5. Jump & Ground Pound Logic ---
-    // Ground Pound (Press S while in air)
     if (!pPlayer->isGrounded && (AEInputCheckTriggered(AEVK_S) || AEInputCheckTriggered(AEVK_DOWN)))
     {
-        pPlayer->velocity.y = -2000.0f; // Rapid descent
+        pPlayer->velocity.y = -2000.0f; // Rapid descent (Ground Pound)
         pPlayer->dashTimer = 0.0f;
     }
 
-    // Coyote Time (Allows jumping slightly after walking off a ledge)
+    // Coyote Time Logic
     if (pPlayer->isGrounded) pPlayer->coyoteTimer = 0.1f;
     else pPlayer->coyoteTimer -= dt;
 
-    // Jump Buffering (Register a jump press slightly before hitting the ground)
+    // Jump Buffering Logic
     static bool wasSpaceHeld = false;
     bool isSpaceHeld = AEInputCheckCurr(AEVK_SPACE);
     if (isSpaceHeld && !wasSpaceHeld) pPlayer->jumpBufferTimer = 0.15f;
@@ -195,25 +184,23 @@ void Player_Update(Player* pPlayer)
         }
     }
 
-    // Variable Jump Height (Lower jump if space is released early)
+    // Variable Jump Height: If you let go of Space early, cut upward momentum
     if (!isSpaceHeld && pPlayer->velocity.y > 0.0f) pPlayer->velocity.y *= 0.5f;
 
-    // Apply Calculated Velocity to the actual Position
+    // Apply Calculated Velocity to Position
     pPlayer->position.x += pPlayer->velocity.x * dt;
     pPlayer->position.y += pPlayer->velocity.y * dt;
 
     // --- 6. Collision Resolution (AABB) ---
     int wasGroundedBeforeCollision = pPlayer->isGrounded;
-    pPlayer->isGrounded = 0; // Assume in-air until proven otherwise by collision
+    pPlayer->isGrounded = 0;
 
-    // Create current Player AABB
     AABB playerAABB;
     playerAABB.min.x = pPlayer->position.x - (PLAYER_SIZE / 2.0f);
     playerAABB.max.x = pPlayer->position.x + (PLAYER_SIZE / 2.0f);
     playerAABB.min.y = pPlayer->position.y - (PLAYER_SIZE / 2.0f);
     playerAABB.max.y = pPlayer->position.y + (PLAYER_SIZE / 2.0f);
 
-    // Loop through all platforms in the environment
     for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i)
     {
         if (Platforms[i].Current_State == 0) continue;
@@ -224,37 +211,33 @@ void Player_Update(Player* pPlayer)
         platAABB.min.y = Platforms[i].position.y - (Platforms[i].scale.y / 2.0f);
         platAABB.max.y = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
 
-        // Check if Player Rect intersects with Platform Rect
         if (CollisionIntersection_RectRect(playerAABB, platAABB))
         {
-            // Calculate overlap distances on all 4 sides
             float overlapLeft = playerAABB.max.x - platAABB.min.x;
             float overlapRight = platAABB.max.x - playerAABB.min.x;
             float overlapTop = playerAABB.max.y - platAABB.min.y;
             float overlapBottom = platAABB.max.y - playerAABB.min.y;
 
-            // Determine the direction of the shallowest penetration
             float minOverlap = overlapLeft;
-            int resolveDirection = 0; // 0:Left, 1:Right, 2:Top, 3:Bottom
+            int resolveDirection = 0;
 
             if (overlapRight < minOverlap) { minOverlap = overlapRight;  resolveDirection = 1; }
             if (overlapTop < minOverlap) { minOverlap = overlapTop;    resolveDirection = 2; }
             if (overlapBottom < minOverlap) { minOverlap = overlapBottom; resolveDirection = 3; }
 
-            // Push the player out of the platform based on the shallowest side
             if (resolveDirection == 0) { pPlayer->position.x -= overlapLeft; pPlayer->velocity.x = 0; }
             else if (resolveDirection == 1) { pPlayer->position.x += overlapRight; pPlayer->velocity.x = 0; }
             else if (resolveDirection == 2) { pPlayer->position.y -= overlapTop; if (pPlayer->velocity.y > 0) pPlayer->velocity.y = 0; }
-            else if (resolveDirection == 3) { // Landing on Top
+            else if (resolveDirection == 3) {
                 pPlayer->position.y += overlapBottom;
                 pPlayer->velocity.y = 0;
                 pPlayer->isGrounded = 1;
-                pPlayer->jumpsRemaining = 2; // Reset jump counter
+                pPlayer->jumpsRemaining = 2;
 
                 if (wasGroundedBeforeCollision == 0) SFX_Play(SFX_LAND, 0.7f);
             }
 
-            // Update Player AABB to new resolved position for the next platform check
+            // Sync AABB for next platform check
             playerAABB.min.x = pPlayer->position.x - (PLAYER_SIZE / 2.0f);
             playerAABB.max.x = pPlayer->position.x + (PLAYER_SIZE / 2.0f);
             playerAABB.min.y = pPlayer->position.y - (PLAYER_SIZE / 2.0f);
@@ -262,10 +245,7 @@ void Player_Update(Player* pPlayer)
         }
     }
 
-    // Squash effect trigger
     if (wasGroundedBeforeCollision == 0 && pPlayer->isGrounded == 1) pPlayer->squashTimer = 0.15f;
-
-    // Death / Kill Plane
     if (pPlayer->position.y < -400.0f) nextState = GS_RESTART;
 }
 
@@ -273,32 +253,31 @@ void Player_Draw(Player* pPlayer)
 {
     if (!pPlayer->pMesh) return;
 
-    // --- 1. Visual Effects (Flicker) ---
+    // Visual Effects (Invincibility Blink)
     if (pPlayer->invincibilityTimer > 0.0f) {
         int blinkCycle = (int)(pPlayer->invincibilityTimer * 15.0f);
-        if (blinkCycle % 2 == 0) return; // Skip frame to create blinking
+        if (blinkCycle % 2 == 0) return;
     }
 
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
 
-    // --- 2. Color Tinting ---
-    if (pPlayer->helmetLives > 0 && pPlayer->speedMultiplier > 1.0f) AEGfxSetColorToAdd(0.8f, 0.0f, 1.0f, 0.0f); // Purple
-    else if (pPlayer->helmetLives > 0) AEGfxSetColorToAdd(0.8f, 0.7f, 0.0f, 0.0f); // Gold
-    else if (pPlayer->speedMultiplier > 1.0f) AEGfxSetColorToAdd(0.0f, 0.5f, 1.0f, 0.0f); // Blue
-    else AEGfxSetColorToAdd(0.0f, 1.0f, 0.0f, 1.0f); // Green (Default)
+    // Color Tinting based on Buffs
+    if (pPlayer->helmetLives > 0 && pPlayer->speedMultiplier > 1.0f) AEGfxSetColorToAdd(0.8f, 0.0f, 1.0f, 0.0f);
+    else if (pPlayer->helmetLives > 0) AEGfxSetColorToAdd(0.8f, 0.7f, 0.0f, 0.0f);
+    else if (pPlayer->speedMultiplier > 1.0f) AEGfxSetColorToAdd(0.0f, 0.5f, 1.0f, 0.0f);
+    else AEGfxSetColorToAdd(0.0f, 1.0f, 0.0f, 1.0f);
 
-    // --- 3. Squash & Stretch Math ---
+    // Squash & Stretch
     float drawWidth = PLAYER_SIZE;
     float drawHeight = PLAYER_SIZE;
 
     if (pPlayer->squashTimer > 0.0f)
     {
-        drawWidth = PLAYER_SIZE * 1.5f;   // Squish flat
+        drawWidth = PLAYER_SIZE * 1.5f;
         drawHeight = PLAYER_SIZE * 0.6f;
     }
     else if (!pPlayer->isGrounded)
     {
-        // Stretch based on vertical speed
         float stretchFactor = fabsf(pPlayer->velocity.y) * 0.015f;
         if (stretchFactor > 20.0f) stretchFactor = 20.0f;
 
@@ -306,12 +285,11 @@ void Player_Draw(Player* pPlayer)
         drawWidth = PLAYER_SIZE - (stretchFactor * 0.5f);
     }
 
-    // --- 4. Matrix Math ---
+    // Matrix Transformations
     AEMtx33 scale, trans, result;
     AEMtx33Scale(&scale, drawWidth, drawHeight);
     AEMtx33Trans(&trans, pPlayer->position.x, pPlayer->position.y);
 
-    // Combine: Translate * Scale (Order matters!)
     AEMtx33Concat(&result, &trans, &scale);
     AEGfxSetTransform(result.m);
     AEGfxMeshDraw(pPlayer->pMesh, AE_GFX_MDM_TRIANGLES);
@@ -319,7 +297,6 @@ void Player_Draw(Player* pPlayer)
 
 void Player_Free(Player* pPlayer)
 {
-    // Release Mesh to GPU
     if (pPlayer->pMesh)
     {
         AEGfxMeshFree(pPlayer->pMesh);
