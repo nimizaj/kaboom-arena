@@ -17,6 +17,9 @@ enum SoundID
     SFX_MAX             // Automatically count how many items are in an enum list
 };
 
+extern AEAudioGroup bgmGroup;
+extern AEAudioGroup sfxGroup;
+
 // --- Audio Manager Functions ---
 void SFX_Load();                                    // Load all .wav/.ogg files from Assets
 void SFX_Play(int soundID, float volume = 1.0f);    // Play a one-shot sound effect

@@ -6,8 +6,8 @@
 static AEAudio gSounds[SFX_MAX] = { 0 };
 
 // We create two dedicated groups: one for music, one for sound effects.
-static AEAudioGroup bgmGroup = { 0 };
-static AEAudioGroup sfxGroup = { 0 };
+AEAudioGroup bgmGroup = { 0 };
+AEAudioGroup sfxGroup = { 0 };
 
 void SFX_Load()
 {
