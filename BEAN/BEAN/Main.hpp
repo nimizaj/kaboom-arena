@@ -2,6 +2,7 @@
 
 // Game States
 enum GameState {
+	GS_START,
 	GS_MENU,
 	GS_PLAYING,   // The Game / Level 1
 	GS_HOWTOPLAY,

@@ -30,7 +30,7 @@ void SFX_Load()
     gSounds[SFX_DEATH] = AEAudioLoadSound("Assets/Audio/death.wav");
 
     // Load Long Background Music (Using AEAudioLoadMusic instead of Sound)
-    gSounds[BGM_GAMEPLAY] = AEAudioLoadMusic("Assets/Audio/bgm_action.wav");
+    gSounds[BGM_GAMEPLAY] = AEAudioLoadMusic("Assets/Audio/mainmenu.mp3");
 
     // Error Checking (Using the engine's built-in validation)
     for (int i = 0; i < SFX_MAX; ++i) {

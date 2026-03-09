@@ -60,8 +60,6 @@ void mainmenu_init() {
 	startButtonPos = { 0, 100.f };
 	howToPlayButtonPos = { 0, 0.f };
 	settingsButtonPos = { 0, -100.f };
-
-	SFX_PlayBGM(7);
 }
 
 void mainmenu_update() {

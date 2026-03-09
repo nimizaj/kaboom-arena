@@ -3,8 +3,6 @@
 #include "AEEngine.h" // <--- CRITICAL: Defines AEVec2 and AEGfxVertexList
 #include "Main.hpp"   // Defines GameState
 
-extern float const gameDt;
-
 // Mesh Helpers
 AEGfxVertexList* sqrMesh(unsigned int colour);
 void DrawMesh(AEGfxVertexList* mesh, AEVec2 position, float w, float h);

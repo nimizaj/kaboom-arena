@@ -7,13 +7,14 @@
 #include "gameover.hpp"
 #include "SFX.hpp"
 #include "Utils.hpp"
+#include "Start.hpp"
 #include <stdio.h>
 #include <math.h>
 
 // Primary Game States
-float g_dt = 0.0f;
-GameState currentState = GS_MENU;
-GameState nextState = GS_MENU;
+float g_dt;
+GameState currentState = GS_START;
+GameState nextState = GS_START;
 GameState prevState;
 int gGameRunning = 1;
 
@@ -25,6 +26,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
 {
     if (AESysInit(hInstance, nCmdShow, 1600, 900, 1, 60, true, NULL) == 0) return 0;
 
+    start_init();
     Level1_Load();
     mainmenu_init();
     Settings_Load();
@@ -63,6 +65,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
 
         switch (currentState)
         {
+        case GS_START:
+            start_update();
+            start_draw();
+            break;
+
         case GS_MENU:
             AEGfxSetCamPosition(0, 0);
             mainmenu_update();

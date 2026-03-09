@@ -6,9 +6,6 @@
 #include "AEInput.h"
 #include "AEMath.h"
 
-// Global Delta Time Definition
-float const gameDt = 1.f / 60.f;
-
 // --- MESH CREATION ---
 AEGfxVertexList* sqrMesh(unsigned int colour) {
     AEGfxMeshStart();

@@ -108,6 +108,7 @@ xcopy "$(SolutionDir)Extern\AlphaEngine\lib\fmod.dll" "$(OutDir)" /s /r /y /q</C
     <ClCompile Include="PowerUps.cpp" />
     <ClCompile Include="Settings.cpp" />
     <ClCompile Include="SFX.cpp" />
+    <ClCompile Include="Start.cpp" />
     <ClCompile Include="UI.cpp" />
     <ClCompile Include="Utils.cpp" />
   </ItemGroup>
@@ -124,6 +125,7 @@ xcopy "$(SolutionDir)Extern\AlphaEngine\lib\fmod.dll" "$(OutDir)" /s /r /y /q</C
     <ClInclude Include="PowerUps.hpp" />
     <ClInclude Include="Settings.hpp" />
     <ClInclude Include="SFX.hpp" />
+    <ClInclude Include="Start.hpp" />
     <ClInclude Include="UI.hpp" />
     <ClInclude Include="Utils.hpp" />
   </ItemGroup>

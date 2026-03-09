@@ -117,7 +117,7 @@ void Settings_Update()
         if (t > 1) t = 1;
 
         gEffectsVolume = t;
-        SFX_Play(0);
+        SFX_Play(3);
     }
 
     bool backHover = isHover(cursor, backButtonPos);
