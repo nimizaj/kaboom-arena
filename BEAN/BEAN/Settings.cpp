@@ -12,8 +12,8 @@
 extern GameState nextState;
 extern GameState currentState;
 extern GameState prevState;
-extern AEAudioGroup bgm;
-extern AEAudioGroup soundEffects;
+extern AEAudioGroup bgmGroup;
+extern AEAudioGroup sfxGroup;
 
 // fonts
 static s8 gFont = -1;
@@ -94,7 +94,7 @@ void Settings_Update()
         if (t > 1) t = 1;
 
         gBGMVolume = t;
-        AEAudioSetGroupVolume(bgm, gBGMVolume);
+        AEAudioSetGroupVolume(bgmGroup, gBGMVolume);
     }
 
     //effects volume slider
@@ -117,7 +117,7 @@ void Settings_Update()
         if (t > 1) t = 1;
 
         gEffectsVolume = t;
-        AEAudioSetGroupVolume(soundEffects, gEffectsVolume);
+        AEAudioSetGroupVolume(sfxGroup, gEffectsVolume);
     }
 
     bool backHover = isHover(cursor, backButtonPos);
@@ -174,6 +174,7 @@ void Settings_Draw()
     printText("Background Music:", -0.26f, sliderPosBGM.y / 375 - 0.01f);
     printText("Sound Effects:", -0.2f, (sliderPosBGM.y / 375 + 0.02f) - 0.25f);
 
+    //KIV might change it so that players can change the key bindings
     printText("Controls", -0.15f, 0.05f);
     printText("Move Left  : A", -0.25f, -0.02f);
     printText("Move Right : D", -0.25f, -0.09f);
