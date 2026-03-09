@@ -117,7 +117,7 @@ void Settings_Update()
         if (t > 1) t = 1;
 
         gEffectsVolume = t;
-        AEAudioSetGroupVolume(sfxGroup, gEffectsVolume);
+        SFX_Play(0);
     }
 
     bool backHover = isHover(cursor, backButtonPos);

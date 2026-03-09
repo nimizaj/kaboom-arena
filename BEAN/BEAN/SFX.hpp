@@ -19,6 +19,8 @@ enum SoundID
 
 extern AEAudioGroup bgmGroup;
 extern AEAudioGroup sfxGroup;
+extern float gBGMVolume;
+extern float gEffectsVolume;
 
 // --- Audio Manager Functions ---
 void SFX_Load();                                    // Load all .wav/.ogg files from Assets

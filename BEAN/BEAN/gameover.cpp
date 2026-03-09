@@ -3,6 +3,7 @@
 #include "Main.hpp"   // Required to access 'nextState' and 'GS_RESTART'/'GS_MENU'
 #include "Utils.hpp"  // Required for 'sqrMesh', 'DrawMesh', 'PointInRect'
 #include "Player.hpp"
+#include "SFX.hpp"
 #include <stdio.h>
 
 extern Player hamster;
@@ -90,7 +91,6 @@ void Gameover_Update()
         }
         else if (hoverMenu) {
             printf("Game Over: Menu Clicked\n");
-            AEAudioPlay(audio, bgm, gBGMVolume, 1.f, -1);
             nextState = GS_MENU;    // Returns to Main Menu
         }
     }

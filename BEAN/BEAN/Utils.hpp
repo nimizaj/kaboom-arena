@@ -5,14 +5,6 @@
 
 extern float const gameDt;
 
-extern AEAudio audio; //for BGM
-extern AEAudio effects; //for sound effects
-extern AEAudioGroup bgm;
-extern AEAudioGroup soundEffects;
-
-extern float gBGMVolume;
-extern float gEffectsVolume;
-
 // Mesh Helpers
 AEGfxVertexList* sqrMesh(unsigned int colour);
 void DrawMesh(AEGfxVertexList* mesh, AEVec2 position, float w, float h);

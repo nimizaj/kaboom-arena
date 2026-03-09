@@ -4,6 +4,7 @@
 #include "AEGraphics.h"
 #include "Utils.hpp"
 #include "Main.hpp"
+#include "SFX.hpp"
 
 extern GameState currentState;
 extern GameState nextState;
@@ -51,18 +52,16 @@ void mainmenu_init() {
 	gFont = AEGfxCreateFont("Assets/buggy-font.ttf", 23);
 	titleFont = AEGfxCreateFont("Assets/buggy-font.ttf", 70);
 
-	audio = AEAudioLoadMusic("Assets/mainmenu.mp3");
-	bgm = AEAudioCreateGroup();
-
 	if (!normalButton || !hoverButton || gFont < 0) {
 		printf("Failed to create mesh");
 		gGameRunning = 0;
 	}
-
-	AEAudioPlay(audio, bgm, gBGMVolume, 1.f, -1);
+	
 	startButtonPos = { 0, 100.f };
 	howToPlayButtonPos = { 0, 0.f };
 	settingsButtonPos = { 0, -100.f };
+
+	SFX_PlayBGM(7);
 }
 
 void mainmenu_update() {
@@ -82,11 +81,11 @@ void mainmenu_update() {
 	if (leftClick) {
 		if (startHover) {
 			nextState = GS_PLAYING;
-			AEAudioStopGroup(bgm);
+			AEAudioStopGroup(bgmGroup);
 		}
 		else if (howToPlayHover) {
 			nextState = GS_HOWTOPLAY;
-			AEAudioStopGroup(bgm);
+			AEAudioStopGroup(bgmGroup);
 		}
 		else if (settingsHover) nextState = GS_SETTINGS;
 	}
@@ -123,6 +122,4 @@ void mainmenu_free() {
 	if (normalButton) AEGfxMeshFree(normalButton);
 	if (hoverButton) AEGfxMeshFree(hoverButton);
 	if (gFont >= 0) AEGfxDestroyFont(gFont);
-	AEAudioUnloadAudio(audio);
-	AEAudioUnloadAudioGroup(bgm);
 }

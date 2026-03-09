@@ -9,6 +9,11 @@ static AEAudio gSounds[SFX_MAX] = { 0 };
 AEAudioGroup bgmGroup = { 0 };
 AEAudioGroup sfxGroup = { 0 };
 
+
+// Audio volume
+float gBGMVolume = 1;
+float gEffectsVolume = 1;
+
 void SFX_Load()
 {
     // Create the Audio Groups First!
@@ -44,7 +49,7 @@ void SFX_Play(int soundID, float volume)
     if (AEAudioIsValidAudio(gSounds[soundID]) && AEAudioIsValidGroup(sfxGroup))
     {
         // Play the sound on the SFX group. 0 loops = play once.
-        AEAudioPlay(gSounds[soundID], sfxGroup, volume, 1.0f, 0);
+        AEAudioPlay(gSounds[soundID], sfxGroup, volume*gEffectsVolume, 1.0f, 0);
     }
 }
 
@@ -58,7 +63,7 @@ void SFX_PlayBGM(int soundID, float volume)
         AEAudioStopGroup(bgmGroup);
 
         // Play the new music! -1 loops = loop infinitely.
-        AEAudioPlay(gSounds[soundID], bgmGroup, volume, 1.0f, -1);
+        AEAudioPlay(gSounds[soundID], bgmGroup, volume*gBGMVolume, 1.0f, -1);
     }
 }
 
