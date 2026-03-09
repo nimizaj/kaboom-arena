@@ -1,40 +1,37 @@
 #include "Environment.hpp"
 #include "AEFrameRateController.h"
 #include "Main.hpp"
-#include "Utils.hpp" // Required for goToSettings
+#include "Utils.hpp" 
 #include <stdio.h> 
+#include <math.h>
 #include "Player.hpp"
 
 extern Player hamster;
 
+extern float camX;
+extern float camY;
+
 Platform Platforms[GET_PLATFORM_INSTANCE_NUM];
 
-// Internal Mash variables
-static AEGfxVertexList* pMeshBG = 0; // Separate mesh for backgrounds (usually bigger)
+// Internal Mesh variables
+static AEGfxVertexList* pMeshBG = 0;
 
-// --- TEXTURES ---
-// RESTORED: Background Layers
+// --- Textures ---
 static AEGfxTexture* pTexBG1 = 0; // Farthest (sky)
 static AEGfxTexture* pTexBG2 = 0; // Far
 static AEGfxTexture* pTexBG3 = 0; // Mid
-static AEGfxTexture* pTexBG4 = 0;  //Near
-//static AEGfxTexture* pTexGround = 0;
+static AEGfxTexture* pTexBG4 = 0; // Near
 
 void Environment_Load()
 {
-    // 1. Create Platform Mesh (Square)
     AEGfxMeshStart();
     AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 1.0f, 0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
     AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f, 0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 0.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
     pMeshPlatform = AEGfxMeshEnd();
 
-    // 2. Create Background Mesh (Same shape, but separate pointer for safety)
-    // We reuse the same mesh for simplicity since both are squares.
     pMeshBG = pMeshPlatform;
 
-    //pTexPlatform = AEGfxTextureLoad("Assets/ground_green.png");
-
-    // 4. RESTORED: Load Background Layers
+    // Load Background Layers
     pTexBG1 = AEGfxTextureLoad("Assets/bg_layer1.png");
     pTexBG2 = AEGfxTextureLoad("Assets/bg_layer2.png");
     pTexBG3 = AEGfxTextureLoad("Assets/bg_layer3.png");
@@ -43,24 +40,23 @@ void Environment_Load()
     if (!pTexBG1 || !pTexBG2) printf("WARNING: Some background layers failed to load.\n");
 }
 
-void Environment_Init(){}
+void Environment_Init() {}
 
 void Environment_Update()
 {
     goToSettings(currentState);
 }
 
-void DrawLayer(AEGfxTexture* pTex, float playerX, float playerY, float parallaxFactor) {
+void DrawLayer(AEGfxTexture* pTex, float cameraX, float cameraY, float parallaxFactor, float offsetY) {
     if (!pTex) return;
 
-    float texWidth = 1600.0f;  // Matches your screen/asset width
+    float texWidth = 1600.0f;
     float texHeight = 900.0f;
 
-    // 1. Calculate how much the background has "slipped" relative to the player
-    // A factor of 0.1f means the background moves at 10% of the player's speed
-    float relativeScroll = -(playerX * parallaxFactor);
+    // Calculate how much the background has "slipped" relative to the CAMERA
+    float relativeScroll = -(cameraX * parallaxFactor);
 
-    // 2. Wrap the position so it's always between -texWidth and 0
+    // Wrap the position so it's always between -texWidth and 0
     float offsetX = fmodf(relativeScroll, texWidth);
     if (offsetX > 0) offsetX -= texWidth;
 
@@ -68,13 +64,12 @@ void DrawLayer(AEGfxTexture* pTex, float playerX, float playerY, float parallaxF
     AEMtx33 scale, trans, m;
     AEMtx33Scale(&scale, texWidth, texHeight);
 
-    // 3. Draw TWO tiles to ensure the screen is always covered
+    // Draw two tiles to ensure the screen is always covered
     for (int i = 0; i < 2; ++i) {
-        // We add playerX/Y because the Camera is attached to the player.
-        // This 'pins' the background to the camera view.
-        float finalX = playerX + offsetX + (i * texWidth);
+        float finalX = cameraX + offsetX + (i * texWidth);
 
-        AEMtx33Trans(&trans, finalX, playerY);
+        // Apply the offsetY to the vertical position here!
+        AEMtx33Trans(&trans, finalX, cameraY + offsetY);
         AEMtx33Concat(&m, &trans, &scale);
 
         AEGfxSetTransform(m.m);
@@ -85,37 +80,39 @@ void DrawLayer(AEGfxTexture* pTex, float playerX, float playerY, float parallaxF
 void Environment_Draw()
 {
     if (!pMeshPlatform) return;
+
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
     AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
     AEGfxSetTransparency(1.0f);
 
-    // Layer 1: Sky (Solid color, doesn't need to tile/scroll)
-    DrawLayer(pTexBG1, hamster.position.x, hamster.position.y, 0.0f);
-    // Layer 2: Clouds (Moves very slowly)
-    DrawLayer(pTexBG2, hamster.position.x, hamster.position.y, 0.45f);
-    // Layer 3: Far Hills
-    DrawLayer(pTexBG3, hamster.position.x, hamster.position.y, 0.45f);
-    // Layer 4: Near Hills/Trees (Moves faster)
-    DrawLayer(pTexBG4, hamster.position.x, hamster.position.y, 0.45f);
+    // Cloud bobbing
+    extern float g_dt;
+    static float cloudTime = 0.0f;
+    cloudTime += g_dt;
 
-    //AEGfxTextureSet(pTexPlatform, 0, 0); 
+    // Calculates the smooth up and down motion
+    float cloudBobOffset = sinf(cloudTime * 1.5f) * 20.0f;
 
+    // Layer 1: Sky (No offset)
+    DrawLayer(pTexBG1, camX, camY, 0.0f, 0.0f);
+
+    // Layer 2: Clouds (Pass in our new cloudBobOffset!)
+    DrawLayer(pTexBG2, camX, camY, 0.2f, cloudBobOffset);
+
+    // Layer 3: Far Hills (No offset)
+    DrawLayer(pTexBG3, camX, camY, 0.4f, 0.0f);
+
+    // Layer 4: Near Hills/Trees (No offset)
+    DrawLayer(pTexBG4, camX, camY, 0.6f, 0.0f);
 }
 
-void Environment_Free() {
-}
+void Environment_Free() {}
 
 void Environment_Unload()
 {
-    //if (pMeshPlatform) {
-    //    AEGfxMeshFree(pMeshPlatform);
-    //    pMeshPlatform = 0;
-    //}
-
     // Clean up textures
-    //if (pTexGround) { AEGfxTextureUnload(pTexGround); pTexGround = 0; }
     if (pTexBG1) { AEGfxTextureUnload(pTexBG1); pTexBG1 = 0; }
     if (pTexBG2) { AEGfxTextureUnload(pTexBG2); pTexBG2 = 0; }
     if (pTexBG3) { AEGfxTextureUnload(pTexBG3); pTexBG3 = 0; }

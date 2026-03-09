@@ -18,8 +18,8 @@ GameState prevState;
 int gGameRunning = 1;
 
 // Viewport Coordinates
-static float camX = 0.0f;
-static float camY = 0.0f;
+float camX = 0.0f;
+float camY = 0.0f;
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPWSTR lpCmdLine, _In_ int nCmdShow)
 {
