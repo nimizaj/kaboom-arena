@@ -64,6 +64,10 @@ struct Player
     float footstepTimer;    // Cooldown so footsteps don't overlap every frame
     int justTookDamage;     // Flag (1 or 0) to trigger the hit sound once
     int wasGroundedLast;    // Stores previous frame state to detect landing
+
+    // --- Visual FX Tracking ---
+    Vec2 ghostPositions[5]; // Stores previous positions for dash trails
+    int ghostIndex;         // Tracks which ghost we are updating
 };
 
 extern Player hamster;
