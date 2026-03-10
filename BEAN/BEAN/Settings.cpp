@@ -117,6 +117,7 @@ void Settings_Update()
         if (t > 1) t = 1;
 
         gEffectsVolume = t;
+
         SFX_Play(3);
     }
 

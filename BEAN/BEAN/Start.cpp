@@ -32,11 +32,6 @@ void start_init() {
 
 	pTex = AEGfxTextureLoad("Assets/DigiPen_Singapore_WEB_BLACK.png");
 
-	if (!pTex)
-	{
-		printf("Texture failed to load!\n");
-	}
-
 }
 
 void start_update() {
