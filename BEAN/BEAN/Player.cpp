@@ -18,23 +18,43 @@
 #define PLAYER_MAX_FALL   -2500.0f 
 
 Player hamster;
+float frameTimer;
+int currentFrame;
+
+// Animation Settings
+const int WALK_FRAMES = 6;     // 6 hamsters in the sheet
+const float FRAME_TIME = 0.1f; // Speed of animation
 
 void Player_Load(Player* pPlayer)
 {
     // Construct the graphical representation of the player
+    //AEGfxMeshStart();
+
+    //AEGfxTriAdd(
+    //    -0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 0.0f,
+    //    0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.0f,
+    //    -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 1.0f);
+
+    //AEGfxTriAdd(
+    //    0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.0f,
+    //    0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
+    //    -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 1.0f);
+
+    //pPlayer->pMesh = AEGfxMeshEnd();
+
+    // Corrected Mesh with UV mapping
     AEGfxMeshStart();
-
-    AEGfxTriAdd(
-        -0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 0.0f,
-        0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.0f,
-        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 1.0f);
-
-    AEGfxTriAdd(
-        0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.0f,
-        0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
-        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 1.0f);
-
+    AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 1.0f,
+        0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
+        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
+    AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
+        0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 0.0f,
+        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
     pPlayer->pMesh = AEGfxMeshEnd();
+
+    // Load Textures
+    pPlayer->pTexWalk = AEGfxTextureLoad("Assets/walkright.png");
+    pPlayer->pTexStand = AEGfxTextureLoad("Assets/stand.png");
 }
 
 void Player_Init(Player* pPlayer, float startX, float startY)
@@ -174,6 +194,7 @@ void Player_Update(Player* pPlayer)
                 pPlayer->footstepTimer = 0.35f;
             }
         }
+
     }
 
     // Downward Slam Mechanics
@@ -287,10 +308,62 @@ void Player_Update(Player* pPlayer)
             SFX_Play(SFX_LAND, 0.7f);
         }
     }
+
+        // Animation State Logic
+        if (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded) {
+            pPlayer->frameTimer += g_dt;
+            if (pPlayer->frameTimer >= FRAME_TIME) {
+                pPlayer->frameTimer = 0.0f;
+                pPlayer->currentFrame = (pPlayer->currentFrame + 1) % WALK_FRAMES;
+            }
+        }
+        else {
+            pPlayer->currentFrame = 0;
+        }
 }
 
 void Player_Draw(Player* pPlayer)
 {
+    if (!pPlayer->pMesh) return;
+
+    // Set Render Mode for Textures
+    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+
+    // 4. Determine which texture and offset to use
+    bool isWalking = (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded);
+
+    if (isWalking) {
+        // Spritesheet math: Calculate U-offset
+        // Since it's a 3x2 grid, we treat it as 6 linear frames
+        float uOffset = (pPlayer->currentFrame % 2) * 0.5f;
+        float vOffset = (pPlayer->currentFrame / 2) * 0.33f;
+        AEGfxTextureSet(pPlayer->pTexWalk, uOffset, vOffset);
+    }
+    else {
+        AEGfxTextureSet(pPlayer->pTexStand, 0, 0);
+    }
+
+    // Handling Direction (Flip) and Procedural Animation
+    float drawWidth = PLAYER_SIZE;
+    float drawHeight = PLAYER_SIZE;
+
+    // Re-use squash/stretch logic here
+    if (pPlayer->squashTimer > 0.0f) {
+        drawWidth *= 1.5f; drawHeight *= 0.6f;
+    }
+
+    AEMtx33 scale, trans, result;
+    // We multiply drawWidth by facingDirection (1 or -1) to flip the hamster
+    AEMtx33Scale(&scale, drawWidth * (float)pPlayer->facingDirection, drawHeight);
+    AEMtx33Trans(&trans, pPlayer->position.x, pPlayer->position.y);
+    AEMtx33Concat(&result, &trans, &scale);
+
+    AEGfxSetTransform(result.m);
+    AEGfxMeshDraw(pPlayer->pMesh, AE_GFX_MDM_TRIANGLES);
+
     if (!pPlayer->pMesh) return;
 
     if (pPlayer->invincibilityTimer > 0.0f) {
@@ -331,16 +404,16 @@ void Player_Draw(Player* pPlayer)
     }
 
     // Player Color Palettes
-    if (pPlayer->helmetLives > 0 && pPlayer->speedMultiplier > 1.0f) AEGfxSetColorToAdd(0.8f, 0.0f, 1.0f, 0.0f);
+    /*if (pPlayer->helmetLives > 0 && pPlayer->speedMultiplier > 1.0f) AEGfxSetColorToAdd(0.8f, 0.0f, 1.0f, 0.0f);
     else if (pPlayer->helmetLives > 0) AEGfxSetColorToAdd(0.8f, 0.7f, 0.0f, 0.0f);
     else if (pPlayer->speedMultiplier > 1.0f) AEGfxSetColorToAdd(0.0f, 0.5f, 1.0f, 0.0f);
-    else AEGfxSetColorToAdd(0.0f, 1.0f, 0.0f, 1.0f);
+    else AEGfxSetColorToAdd(0.0f, 1.0f, 0.0f, 1.0f);*/
 
-    float drawWidth = PLAYER_SIZE;
-    float drawHeight = PLAYER_SIZE;
+    //float drawWidth = PLAYER_SIZE;
+    //float drawHeight = PLAYER_SIZE;
 
     // Procedural Animation Scaling
-    if (pPlayer->squashTimer > 0.0f) {
+    /*if (pPlayer->squashTimer > 0.0f) {
         drawWidth = PLAYER_SIZE * 1.5f;
         drawHeight = PLAYER_SIZE * 0.6f;
     }
@@ -357,14 +430,13 @@ void Player_Draw(Player* pPlayer)
             float breathOffset = sinf(idleTime * 5.0f) * 4.0f;
             drawHeight = PLAYER_SIZE + breathOffset;
         }
-    }
+    }*/
 
-    AEMtx33 scale, trans, result;
-    AEMtx33Scale(&scale, drawWidth, drawHeight);
-    AEMtx33Trans(&trans, pPlayer->position.x, pPlayer->position.y);
+   /* AEMtx33Scale(&scale, drawWidth, drawHeight);
+    AEMtx33Trans(&trans, pPlayer->position.x, pPlayer->position.y);,
     AEMtx33Concat(&result, &trans, &scale);
     AEGfxSetTransform(result.m);
-    AEGfxMeshDraw(pPlayer->pMesh, AE_GFX_MDM_TRIANGLES);
+    AEGfxMeshDraw(pPlayer->pMesh, AE_GFX_MDM_TRIANGLES);*/
 }
 
 void Player_Free(Player* pPlayer)
@@ -373,4 +445,8 @@ void Player_Free(Player* pPlayer)
         AEGfxMeshFree(pPlayer->pMesh);
         pPlayer->pMesh = 0;
     }
+
+    if (pPlayer->pMesh) AEGfxMeshFree(pPlayer->pMesh);
+    if (pPlayer->pTexWalk) AEGfxTextureUnload(pPlayer->pTexWalk);
+    if (pPlayer->pTexStand) AEGfxTextureUnload(pPlayer->pTexStand);
 }

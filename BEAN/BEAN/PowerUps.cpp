@@ -6,7 +6,7 @@ static std::vector<PowerUp> powerUpList;
 static AEGfxVertexList* pMeshPowerUp = nullptr;
 
 // --- NEW: Texture Pointers ---
-static AEGfxTexture* pTexJetpack = nullptr;
+static AEGfxTexture* pTexshoe = nullptr;
 static AEGfxTexture* pTexShield = nullptr;
 static AEGfxTexture* pTexHourglass = nullptr;
 
@@ -21,18 +21,26 @@ void PowerUp_Load()
 {
     // Create Mesh
     AEGfxMeshStart();
-    AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 0.0f, 0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 1.0f);
-    AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.0f, 0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 1.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 1.0f);
+    //AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 0.0f, 0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 1.0f);
+    //AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.0f, 0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 1.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 1.0f);
+    AEGfxTriAdd(-1.0f, -1.0f, 0xFFFFFFFF, 0.0f, 1.0f,
+        1.0f, -1.0f, 0xFFFFFFFF, 1.0f, 1.0f,
+        -1.0f, 1.0f, 0xFFFFFFFF, 0.0f, 0.0f);
+
+    AEGfxTriAdd(1.0f, -1.0f, 0xFFFFFFFF, 1.0f, 1.0f,
+        1.0f, 1.0f, 0xFFFFFFFF, 1.0f, 0.0f,
+        -1.0f, 1.0f, 0xFFFFFFFF, 0.0f, 0.0f);
+
     pMeshPowerUp = AEGfxMeshEnd();
 
     // --- NEW: Load the Textures ---
 
     // Using jetpack.png for the speed boost.
-    pTexJetpack = AEGfxTextureLoad("Assets/PNG/Items/jetpack.png");
-    if (!pTexJetpack) printf("ERROR: Failed to load jetpack.png\n");
+    pTexshoe = AEGfxTextureLoad("Assets/speed.png");
+    if (!pTexshoe) printf("ERROR: Failed to load jetpack.png\n");
 
     // Using shield.png for the shield.
-    pTexShield = AEGfxTextureLoad("Assets/PNG/Items/shield.png");
+    pTexShield = AEGfxTextureLoad("Assets/shieldicon.png");
     if (!pTexShield) printf("ERROR: Failed to load shield.png\n");
 
     // Using hourglass.png for the hourglass.
@@ -139,7 +147,7 @@ void PowerUp_Draw()
 
         // --- NEW: Apply the correct texture based on the power-up type ---
         if (powerUpList[i].type == PU_SNEAKER) {
-            AEGfxTextureSet(pTexJetpack, 0, 0);
+            AEGfxTextureSet(pTexshoe, 0, 0);
         }
         else if (powerUpList[i].type == PU_HELMET) {
             AEGfxTextureSet(pTexShield, 0, 0);
@@ -171,7 +179,7 @@ void PowerUp_Unload()
 {
     if (pMeshPowerUp) { AEGfxMeshFree(pMeshPowerUp); pMeshPowerUp = nullptr; }
     // --- NEW: Free Textures from memory ---
-    if (pTexJetpack) { AEGfxTextureUnload(pTexJetpack); pTexJetpack = nullptr; }
+    if (pTexshoe) { AEGfxTextureUnload(pTexshoe); pTexshoe = nullptr; }
     if (pTexShield) { AEGfxTextureUnload(pTexShield); pTexShield = nullptr; }
     if (pTexHourglass) { AEGfxTextureUnload(pTexHourglass); pTexHourglass = nullptr; }
     powerUpList.clear();
