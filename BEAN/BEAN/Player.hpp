@@ -1,6 +1,7 @@
 #pragma once
 #include "AEEngine.h"
 
+
 // A simple 2D vector struct to hold X and Y coordinates.
 struct Vec2 { float x, y; };
 
@@ -53,6 +54,8 @@ struct Player
     // --- Graphics ---
     AEGfxVertexList* pMesh;   // The geometric shape drawn by the GPU
     AEGfxTexture* pTexture;   // The image/spritesheet used for the player
+    AEGfxTexture* pTexWalk;
+    AEGfxTexture* pTexStand;
 
     // --- Animation Data ---
     int currentFrame;         // Current frame of the animation
