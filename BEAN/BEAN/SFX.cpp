@@ -28,6 +28,7 @@ void SFX_Load()
     gSounds[SFX_HIT] = AEAudioLoadSound("Assets/Audio/hit.wav");
     gSounds[SFX_POWERUP] = AEAudioLoadSound("Assets/Audio/powerup.wav");
     gSounds[SFX_DEATH] = AEAudioLoadSound("Assets/Audio/death.wav");
+    gSounds[SFX_HOVER] = AEAudioLoadSound("Assets/Audio/hover.wav");
 
     // Load Long Background Music (Using AEAudioLoadMusic instead of Sound)
     gSounds[BGM_GAMEPLAY] = AEAudioLoadMusic("Assets/Audio/mainmenu.mp3");

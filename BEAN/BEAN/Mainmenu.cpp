@@ -13,6 +13,10 @@ extern int gGameRunning;
 static s8 gFont = -1;
 static s8 titleFont = -1;
 
+//hover state tracking
+bool prevStartHover = false;
+bool prevHowToPlayHover = false;
+bool prevSettingsHover = false;
 
 //mesh, pointers to shapes drawn
 AEGfxVertexList* normalButton = 0;
@@ -75,16 +79,33 @@ void mainmenu_update() {
 	bool howToPlayHover = isHover(cursor, howToPlayButtonPos);
 	bool settingsHover = isHover(cursor, settingsButtonPos);
 
+	if (startHover && !prevStartHover)
+	{
+		SFX_Play(SFX_HOVER);
+	}
+
+	if (howToPlayHover && !prevHowToPlayHover)
+	{
+		SFX_Play(SFX_HOVER);
+	}
+
+	if (settingsHover && !prevSettingsHover)
+	{
+		SFX_Play(SFX_HOVER);
+	}
+
+	prevStartHover = startHover;
+	prevHowToPlayHover = howToPlayHover;
+	prevSettingsHover = settingsHover;
+
 	bool leftClick = AEInputCheckTriggered(AEVK_LBUTTON);
 	if (leftClick) {
+		prevState = GS_MENU;
 		if (startHover) {
 			nextState = GS_PLAYING;
-			AEAudioStopGroup(bgmGroup);
+			SFX_StopAll();
 		}
-		else if (howToPlayHover) {
-			nextState = GS_HOWTOPLAY;
-			AEAudioStopGroup(bgmGroup);
-		}
+		else if (howToPlayHover) nextState = GS_HOWTOPLAY;
 		else if (settingsHover) nextState = GS_SETTINGS;
 	}
 }

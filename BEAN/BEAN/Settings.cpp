@@ -12,8 +12,6 @@
 extern GameState nextState;
 extern GameState currentState;
 extern GameState prevState;
-extern AEAudioGroup bgmGroup;
-extern AEAudioGroup sfxGroup;
 
 // fonts
 static s8 gFont = -1;
@@ -27,8 +25,6 @@ static AEGfxVertexList* hoverButton = 0;
 static AEVec2 backButtonPos = { 0, -250.f };
 
 // slider
-extern float gBGMVolume;
-extern float gEffectsVolume;
 static float sliderWidth = 400.f;
 static float sliderHeight = 20.f;
 static AEVec2 sliderPosBGM = { 0, 200.f };
@@ -41,7 +37,7 @@ static unsigned int hoverCol = 0xFFF272DF;
 static float buttonWidth = 250.f;
 static float buttonHeight = 70.f;
 
-void printText(const char* text, float x, float y)
+static void printText(const char* text, float x, float y)
 {
     AEGfxPrint(gFont, text, x, y, 1, 1, 1, 1, 1);
 }
@@ -111,14 +107,14 @@ void Settings_Update()
 
     if (sliderHoverEffects && click)
     {
-        float t = (cursor.x - leftBGM) / sliderWidth;
+        float t = (cursor.x - leftEffects) / sliderWidth;
 
         if (t < 0) t = 0;
         if (t > 1) t = 1;
 
         gEffectsVolume = t;
 
-        SFX_Play(3);
+        SFX_Play(SFX_HOVER);
     }
 
     bool backHover = isHover(cursor, backButtonPos);
@@ -173,7 +169,7 @@ void Settings_Draw()
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
 
     printText("Background Music:", -0.26f, sliderPosBGM.y / 375 - 0.01f);
-    printText("Sound Effects:", -0.2f, (sliderPosBGM.y / 375 + 0.02f) - 0.25f);
+    printText("Sound Effects:", -0.2f, sliderPosEffects.y / 375 - 0.01f);
 
     //KIV might change it so that players can change the key bindings
     printText("Controls", -0.15f, 0.05f);

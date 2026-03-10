@@ -10,6 +10,7 @@
 #include "Start.hpp"
 #include <stdio.h>
 #include <math.h>
+#include "HowToPlay.hpp"
 
 // Primary Game States
 float g_dt;
@@ -32,6 +33,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     Settings_Load();
     Gameover_Load();
     SFX_Load();
+    HowToPlay_Load();
 
     // Default backdrop paint
     AEGfxSetBackgroundColor(0.2f, 0.8f, 1.0f);
@@ -41,9 +43,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         // --- Transition Check ---
         if (nextState != currentState || nextState == GS_RESTART)
         {
+            prevState = currentState;
             currentState = nextState;
 
-            if (currentState == GS_PLAYING || currentState == GS_RESTART) {
+            if ((currentState == GS_PLAYING || currentState == GS_RESTART) && prevState != GS_SETTINGS) {
                 Level1_Init();
 
                 // Snap viewport to hamster immediately to prevent sweeping motion
@@ -114,7 +117,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             break;
 
         case GS_HOWTOPLAY:
-            if (AEInputCheckTriggered(AEVK_ESCAPE)) nextState = GS_MENU;
+            AEGfxSetCamPosition(0, 0);
+            HowToPlay_Update();
+            HowToPlay_Draw();
             break;
 
         case GS_SETTINGS:
@@ -131,6 +136,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     Settings_Unload();
     Gameover_Unload();
     SFX_Unload();
+    HowToPlay_Unload();
 
     AESysExit();
     return 1;

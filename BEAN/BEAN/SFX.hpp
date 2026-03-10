@@ -13,6 +13,7 @@ enum SoundID
     SFX_HIT,            // Hit impact sound
     SFX_POWERUP,        // Collecting a helmet/speed boost
     SFX_DEATH,          // Hamster falling off screen or getting hit
+    SFX_HOVER,          // When user is hovering on a button
     BGM_GAMEPLAY,       // Background music
     SFX_MAX             // Automatically count how many items are in an enum list
 };

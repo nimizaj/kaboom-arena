@@ -59,7 +59,7 @@ void start_update() {
 		if (fadeAlpha >= 1.f) {
 			fadeAlpha = 1.f;
 
-			SFX_PlayBGM(7);
+			SFX_PlayBGM(BGM_GAMEPLAY);
 			nextState = GS_MENU;	
 		}
 	}
