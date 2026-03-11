@@ -352,7 +352,7 @@ void Player_Draw(Player* pPlayer)
         currentMesh = pPlayer->pMeshWalk; // Use the windowed mesh
         int column = pPlayer->currentFrame % 2;
         int row = pPlayer->currentFrame / 2;
-        AEGfxTextureSet(pPlayer->pTexWalk, column * 0.5f, row * 0.333f); // wlaking
+        AEGfxTextureSet(pPlayer->pTexWalk, column * 0.5f, row * 0.333f); // walking
         AEGfxTexture* activeTex = (pPlayer->speedMultiplier > 1.0f) ? pPlayer->pTexRun : pPlayer->pTexWalk; // running
         AEGfxTextureSet(activeTex, column * 0.5f, row * 0.333f); // runnning
     }
