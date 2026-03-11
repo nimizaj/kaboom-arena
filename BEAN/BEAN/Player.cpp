@@ -13,7 +13,7 @@
 #define PLAYER_FRICTION    1000.0f 
 #define PLAYER_JUMP_FORCE  650.0f  
 #define PLAYER_GRAVITY    -1500.0f 
-#define PLAYER_SIZE        50.0f   
+#define PLAYER_SIZE        70.0f   
 #define PLAYER_DASH_SPEED  1200.0f 
 #define PLAYER_MAX_FALL   -2500.0f 
 
@@ -42,7 +42,20 @@ void Player_Load(Player* pPlayer)
 
     //pPlayer->pMesh = AEGfxMeshEnd();
 
-    // Corrected Mesh with UV mapping
+    float u = 0.5f;
+    float v = 0.33f;
+
+    AEGfxMeshStart();
+    // Walking/running mesh
+    AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, v,
+        0.5f, -0.5f, 0xFFFFFFFF, u, v,
+        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
+    AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, u, v,
+        0.5f, 0.5f, 0xFFFFFFFF, u, 0.0f,
+        -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
+    pPlayer->pMeshWalk = AEGfxMeshEnd();
+
+    // standing mesh
     AEGfxMeshStart();
     AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 1.0f,
         0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
@@ -50,11 +63,13 @@ void Player_Load(Player* pPlayer)
     AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
         0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 0.0f,
         -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
-    pPlayer->pMesh = AEGfxMeshEnd();
+    pPlayer->pMeshStand = AEGfxMeshEnd();
+    //pPlayer->pMeshWalk = AEGfxMeshEnd();
 
     // Load Textures
     pPlayer->pTexWalk = AEGfxTextureLoad("Assets/walkright.png");
     pPlayer->pTexStand = AEGfxTextureLoad("Assets/stand.png");
+    pPlayer->pTexRun = AEGfxTextureLoad("Assets/run.png");
 }
 
 void Player_Init(Player* pPlayer, float startX, float startY)
@@ -324,47 +339,55 @@ void Player_Update(Player* pPlayer)
 
 void Player_Draw(Player* pPlayer)
 {
-    if (!pPlayer->pMesh) return;
+    if (!pPlayer->pMeshWalk || !pPlayer->pMeshStand) return;
 
-    // Set Render Mode for Textures
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
-    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
 
-    // 4. Determine which texture and offset to use
     bool isWalking = (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded);
+    AEGfxVertexList* currentMesh = nullptr;
 
     if (isWalking) {
-        // Spritesheet math: Calculate U-offset
-        // Since it's a 3x2 grid, we treat it as 6 linear frames
-        float uOffset = (pPlayer->currentFrame % 2) * 0.5f;
-        float vOffset = (pPlayer->currentFrame / 2) * 0.33f;
-        AEGfxTextureSet(pPlayer->pTexWalk, uOffset, vOffset);
+        currentMesh = pPlayer->pMeshWalk; // Use the windowed mesh
+        int column = pPlayer->currentFrame % 2;
+        int row = pPlayer->currentFrame / 2;
+        AEGfxTextureSet(pPlayer->pTexWalk, column * 0.5f, row * 0.333f); // wlaking
+        AEGfxTexture* activeTex = (pPlayer->speedMultiplier > 1.0f) ? pPlayer->pTexRun : pPlayer->pTexWalk; // running
+        AEGfxTextureSet(activeTex, column * 0.5f, row * 0.333f); // runnning
     }
     else {
-        AEGfxTextureSet(pPlayer->pTexStand, 0, 0);
+        currentMesh = pPlayer->pMeshStand; // Use the full-frame mesh
+        AEGfxTextureSet(pPlayer->pTexStand, 0.0f, 0.0f);
     }
 
-    // Handling Direction (Flip) and Procedural Animation
-    float drawWidth = PLAYER_SIZE;
+    // Set the transform (flip logic included)
     float drawHeight = PLAYER_SIZE;
+    float drawWidth = PLAYER_SIZE * (float)pPlayer->facingDirection;
 
     // Re-use squash/stretch logic here
     if (pPlayer->squashTimer > 0.0f) {
         drawWidth *= 1.5f; drawHeight *= 0.6f;
     }
 
+    //AEMtx33 scale, trans, result;
+    //// We multiply drawWidth by facingDirection (1 or -1) to flip the hamster
+    //AEMtx33Scale(&scale, drawWidth * (float)pPlayer->facingDirection, drawHeight);
+    //AEMtx33Trans(&trans, pPlayer->position.x, pPlayer->position.y);
+    //AEMtx33Concat(&result, &trans, &scale);
+
+    //AEGfxSetTransform(result.m);
+    //AEGfxMeshDraw(pPlayer->pMesh, AE_GFX_MDM_TRIANGLES);
+
     AEMtx33 scale, trans, result;
-    // We multiply drawWidth by facingDirection (1 or -1) to flip the hamster
-    AEMtx33Scale(&scale, drawWidth * (float)pPlayer->facingDirection, drawHeight);
+    AEMtx33Scale(&scale, drawWidth, drawHeight);
     AEMtx33Trans(&trans, pPlayer->position.x, pPlayer->position.y);
     AEMtx33Concat(&result, &trans, &scale);
 
     AEGfxSetTransform(result.m);
-    AEGfxMeshDraw(pPlayer->pMesh, AE_GFX_MDM_TRIANGLES);
+    AEGfxMeshDraw(currentMesh, AE_GFX_MDM_TRIANGLES);
 
-    if (!pPlayer->pMesh) return;
+    if (!pPlayer->pMeshWalk) return;
 
     if (pPlayer->invincibilityTimer > 0.0f) {
         int blinkCycle = (int)(pPlayer->invincibilityTimer * 15.0f);
@@ -378,11 +401,11 @@ void Player_Draw(Player* pPlayer)
         float dustRatio = pPlayer->squashTimer / 0.15f;
         AEGfxSetColorToAdd(1.0f, 1.0f, 1.0f, dustRatio);
         AEMtx33 dustScale, dustTrans, dustResult;
-        AEMtx33Scale(&dustScale, PLAYER_SIZE * 2.0f * (1.0f - dustRatio + 0.5f), PLAYER_SIZE * 0.2f);
+        AEMtx33Scale(&dustScale, PLAYER_SIZE * 1.0f * (1.0f - dustRatio + 0.5f), PLAYER_SIZE * 0.1f);
         AEMtx33Trans(&dustTrans, pPlayer->position.x, pPlayer->position.y - (PLAYER_SIZE / 2.0f));
         AEMtx33Concat(&dustResult, &dustTrans, &dustScale);
         AEGfxSetTransform(dustResult.m);
-        AEGfxMeshDraw(pPlayer->pMesh, AE_GFX_MDM_TRIANGLES);
+        AEGfxMeshDraw(pPlayer->pMeshWalk, AE_GFX_MDM_TRIANGLES);
     }
 
     // Draw Dash Afterimages with smooth tapering
@@ -399,7 +422,7 @@ void Player_Draw(Player* pPlayer)
             AEMtx33Concat(&ghostResult, &ghostTrans, &ghostScale);
 
             AEGfxSetTransform(ghostResult.m);
-            AEGfxMeshDraw(pPlayer->pMesh, AE_GFX_MDM_TRIANGLES);
+            AEGfxMeshDraw(pPlayer->pMeshStand, AE_GFX_MDM_TRIANGLES);
         }
     }
 
@@ -441,12 +464,25 @@ void Player_Draw(Player* pPlayer)
 
 void Player_Free(Player* pPlayer)
 {
-    if (pPlayer->pMesh) {
-        AEGfxMeshFree(pPlayer->pMesh);
-        pPlayer->pMesh = 0;
+    if (!pPlayer) return;
+
+    if (pPlayer->pMeshWalk) {
+        AEGfxMeshFree(pPlayer->pMeshWalk);
+        pPlayer->pMeshWalk = nullptr; 
     }
 
-    if (pPlayer->pMesh) AEGfxMeshFree(pPlayer->pMesh);
-    if (pPlayer->pTexWalk) AEGfxTextureUnload(pPlayer->pTexWalk);
-    if (pPlayer->pTexStand) AEGfxTextureUnload(pPlayer->pTexStand);
+    if (pPlayer->pMeshStand) {
+        AEGfxMeshFree(pPlayer->pMeshStand);
+        pPlayer->pMeshStand = nullptr;
+    }
+
+    if (pPlayer->pTexWalk) {
+        AEGfxTextureUnload(pPlayer->pTexWalk);
+        pPlayer->pTexWalk = nullptr;
+    }
+
+    if (pPlayer->pTexStand) {
+        AEGfxTextureUnload(pPlayer->pTexStand);
+        pPlayer->pTexStand = nullptr;
+    }
 }

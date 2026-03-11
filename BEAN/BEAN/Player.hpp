@@ -52,10 +52,13 @@ struct Player
     float speedMultiplier;    // 1.0 is normal speed, 1.5 makes the player 50% faster
 
     // --- Graphics ---
-    AEGfxVertexList* pMesh;   // The geometric shape drawn by the GPU
+    //AEGfxVertexList* pMesh;   // The geometric shape drawn by the GPU
     AEGfxTexture* pTexture;   // The image/spritesheet used for the player
     AEGfxTexture* pTexWalk;
     AEGfxTexture* pTexStand;
+    AEGfxTexture* pTexRun;
+    AEGfxVertexList* pMeshWalk;      // Renamed or used for Walk
+    AEGfxVertexList* pMeshStand; // New mesh for idle/standing
 
     // --- Animation Data ---
     int currentFrame;         // Current frame of the animation
