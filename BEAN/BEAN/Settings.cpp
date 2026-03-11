@@ -37,9 +37,9 @@ static unsigned int hoverCol = 0xFFF272DF;
 static float buttonWidth = 250.f;
 static float buttonHeight = 70.f;
 
-static void printText(const char* text, float x, float y)
+static void printText(const char* text, float x, float y, s8 font = gFont)
 {
-    AEGfxPrint(gFont, text, x, y, 1, 1, 1, 1, 1);
+    AEGfxPrint(font, text, x, y, 1, 1, 1, 1, 1);
 }
 
 void Settings_Load()
@@ -133,9 +133,7 @@ void Settings_Draw()
     // title
     if (titleFont >= 0)
     {
-        AEGfxPrint(titleFont, "SETTINGS",
-            -0.3f, 0.7f,
-            1, 1, 1, 1, 1);
+        printText("SETTINGS", -0.3f, 0.7f, titleFont);
     }
 
     s32 mx, my;
