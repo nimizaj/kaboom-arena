@@ -21,9 +21,16 @@ static AEGfxVertexList* start = 0;
 static AEVec2 position = { 0, 0 };
 AEGfxTexture* pTex;
 
+static s8 gFont = -1;
+
+static void printText(s8 font, const char* text, AEVec2 pos) {
+	AEGfxPrint(font, text, pos.x, pos.y, 1.f, 0.f, 0.f, 0.f, 1.f);
+}
+
 void start_init() {
 	start = sqrMesh(0xFFFFFFFF);
 	fadeMesh = sqrMesh(0xFF000000);
+	gFont = AEGfxCreateFont("Assets/liberation-mono.ttf", 15);
 
 	fadeAlpha = 1.f;
 	fadeIn = true;
@@ -35,6 +42,12 @@ void start_init() {
 }
 
 void start_update() {
+
+	if (AEInputCheckTriggered(AEVK_SPACE)) {
+		SFX_PlayBGM(BGM_GAMEPLAY);
+		nextState = GS_MENU;
+	}
+
 	if(fadeIn) {
 		fadeAlpha -= fadeSpeed * g_dt;
 
@@ -69,7 +82,6 @@ void start_draw() {
 	AEGfxSetCamPosition(0, 0);
 	AEGfxSetBackgroundColor(1.f, 1.f, 1.f);
 
-
 	// Draw DigiPen logo
 	if (pTex)
 	{
@@ -81,6 +93,8 @@ void start_draw() {
 
 		// Draw at center of screen, size 800x400
 		DrawMesh(start, { 0, 0 }, 800.f, 400.f);
+
+		printText(gFont, "Hit \"Space\" to enter mainmenu", { -0.15f, -0.85f });
 	}
 
 	// Draw fade overlay
