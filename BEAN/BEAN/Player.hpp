@@ -57,6 +57,8 @@ struct Player
     AEGfxTexture* pTexWalk;
     AEGfxTexture* pTexStand;
     AEGfxTexture* pTexRun;
+    AEGfxTexture* pTexHelmetRun;
+    AEGfxTexture* pTexHelmetWalk;
     AEGfxVertexList* pMeshWalk;      // Renamed or used for Walk
     AEGfxVertexList* pMeshStand; // New mesh for idle/standing
 

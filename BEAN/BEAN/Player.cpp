@@ -70,6 +70,8 @@ void Player_Load(Player* pPlayer)
     pPlayer->pTexWalk = AEGfxTextureLoad("Assets/walkright.png");
     pPlayer->pTexStand = AEGfxTextureLoad("Assets/stand.png");
     pPlayer->pTexRun = AEGfxTextureLoad("Assets/run.png");
+    pPlayer->pTexHelmetWalk = AEGfxTextureLoad("Assets/helmetwalk.png");
+    pPlayer->pTexHelmetRun = AEGfxTextureLoad("Assets/helmetrun.png");
 }
 
 void Player_Init(Player* pPlayer, float startX, float startY)
@@ -345,19 +347,41 @@ void Player_Draw(Player* pPlayer)
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
-    bool isWalking = (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded);
+    bool isMoving = (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded);
     AEGfxVertexList* currentMesh = nullptr;
 
-    if (isWalking) {
-        currentMesh = pPlayer->pMeshWalk; // Use the windowed mesh
+    if (isMoving) {
+        currentMesh = pPlayer->pMeshWalk;
+        AEGfxTexture* activeTex = nullptr;
+
+        // --- Texture Selection Logic ---
+        if (pPlayer->helmetLives > 0) {
+            // Player has a helmet
+            if (pPlayer->speedMultiplier > 1.0f) {
+                activeTex = pPlayer->pTexHelmetRun;  // Helmet + Shoe
+            }
+            else {
+                activeTex = pPlayer->pTexHelmetWalk; // Only Helmet
+            }
+        }
+        else {
+            // No helmet
+            if (pPlayer->speedMultiplier > 1.0f) {
+                activeTex = pPlayer->pTexRun;        // Only Shoe
+            }
+            else {
+                activeTex = pPlayer->pTexWalk;       // Default
+            }
+        }
+
+        // Apply animation frames (assuming 2x3 spritesheet layout based on your u/v math)
         int column = pPlayer->currentFrame % 2;
         int row = pPlayer->currentFrame / 2;
-        AEGfxTextureSet(pPlayer->pTexWalk, column * 0.5f, row * 0.333f); // walking
-        AEGfxTexture* activeTex = (pPlayer->speedMultiplier > 1.0f) ? pPlayer->pTexRun : pPlayer->pTexWalk; // running
-        AEGfxTextureSet(activeTex, column * 0.5f, row * 0.333f); // runnning
+        AEGfxTextureSet(activeTex, column * 0.5f, row * 0.333f);
     }
     else {
-        currentMesh = pPlayer->pMeshStand; // Use the full-frame mesh
+        // Idle logic
+        currentMesh = pPlayer->pMeshStand;
         AEGfxTextureSet(pPlayer->pTexStand, 0.0f, 0.0f);
     }
 
@@ -369,15 +393,6 @@ void Player_Draw(Player* pPlayer)
     if (pPlayer->squashTimer > 0.0f) {
         drawWidth *= 1.5f; drawHeight *= 0.6f;
     }
-
-    //AEMtx33 scale, trans, result;
-    //// We multiply drawWidth by facingDirection (1 or -1) to flip the hamster
-    //AEMtx33Scale(&scale, drawWidth * (float)pPlayer->facingDirection, drawHeight);
-    //AEMtx33Trans(&trans, pPlayer->position.x, pPlayer->position.y);
-    //AEMtx33Concat(&result, &trans, &scale);
-
-    //AEGfxSetTransform(result.m);
-    //AEGfxMeshDraw(pPlayer->pMesh, AE_GFX_MDM_TRIANGLES);
 
     AEMtx33 scale, trans, result;
     AEMtx33Scale(&scale, drawWidth, drawHeight);
@@ -484,5 +499,13 @@ void Player_Free(Player* pPlayer)
     if (pPlayer->pTexStand) {
         AEGfxTextureUnload(pPlayer->pTexStand);
         pPlayer->pTexStand = nullptr;
+    }
+
+    if (pPlayer->pTexHelmetWalk) {
+        AEGfxTextureUnload(pPlayer->pTexHelmetWalk);
+    }
+
+    if (pPlayer->pTexHelmetRun) {
+        AEGfxTextureUnload(pPlayer->pTexHelmetRun);
     }
 }
