@@ -8,6 +8,14 @@ struct Meteor {
     float size;
     float speed;
     bool active;
+    float flickerTimer; // Added for sprite effects
+};
+
+// NEW: Telegraph struct for the warning signs
+struct Telegraph {
+    float x;
+    float timer;
+    bool active;
 };
 
 // Lifecycle
