@@ -1,8 +1,7 @@
-void mainmenu_init();
-void mainmenu_update();
-void mainmenu_draw();
-void gameover_draw();
-void mainmenu_free();
+#pragma once
 
-bool isHover(AEVec2 p, AEVec2 c);
-void drawButton(AEVec2 pos, bool hover);
+// --- Lifecycle Functions ---
+void MainMenu_Load();
+void MainMenu_Update();
+void MainMenu_Draw();
+void MainMenu_Free();

@@ -6,6 +6,17 @@
 #include "AEInput.h"
 #include "AEMath.h"
 
+// --- UI Constants Definition ---
+extern const unsigned int normalCol = 0xFFBD4AA8;
+extern const unsigned int hoverCol = 0xFFF272DF;
+extern const float buttonWidth = 250.f;
+extern const float buttonHeight = 70.f;
+
+extern const float UITitleY = 0.70f;
+extern const float UIBackTextY = -0.60f;
+extern const float UILineSpacing = -0.07f;
+extern const float UIStartX = -0.15f;
+
 // --- MESH CREATION ---
 AEGfxVertexList* sqrMesh(unsigned int colour) {
     AEGfxMeshStart();
@@ -45,6 +56,74 @@ bool PointInRect(AEVec2 p, AEVec2 rectCenter, float w, float h) {
         && p.y > rectCenter.y - h * 0.5f && p.y < rectCenter.y + h * 0.5f);
 }
 
+AEVec2 GetCursorPosition() {
+    s32 mx, my;
+    AEInputGetCursorPosition(&mx, &my);
+    AEVec2 cursor;
+
+    cursor.x = (float)(mx - 800.f); // -800 is start of screen X
+    cursor.y = (float)(450.f - my); // 450 is start of screen Y
+
+    /*cursor.x = (float)(mx);
+    cursor.y = (float)(my);*/
+    return cursor;
+}
+
+void PrintText(s8 font, const char* text, float x, float y) {
+    if (font >= 0) {
+        AEGfxPrint(font, text, x, y, 1.f, 1.f, 1.f, 1.f, 1.f);
+    }
+}
+
+bool IsHover(AEVec2 cursor, AEVec2 pos, float width, float height) {
+    return PointInRect(cursor, pos, width, height);
+}
+
+void DrawButton(AEGfxVertexList* normalMesh, AEGfxVertexList* hoverMesh, AEVec2 pos, bool isHovered, float width, float height) {
+    if (isHovered && hoverMesh) {
+        DrawMesh(hoverMesh, pos, width, height);
+    }
+    else if (normalMesh) {
+        DrawMesh(normalMesh, pos, width, height);
+    }
+}
+
+void PrintTextGroup(s8 font, const char** textArray, int textCount, float startX, float startY, float lineSpacing) {
+    if (font < 0 || !textArray) return;
+
+    for (int i = 0; i < textCount; i++) {
+        // Multiply the spacing by 'i' so each line moves down automatically
+        PrintText(font, textArray[i], startX, startY + (i * lineSpacing));
+    }
+}
+
+bool UpdateSlider(AEVec2 cursor, bool click, AEVec2 sliderPos, float width, float height, float& currentValue)
+{
+    float left = sliderPos.x - width * 0.5f;
+    float right = sliderPos.x + width * 0.5f;
+    float top = sliderPos.y + height;
+    float bottom = sliderPos.y - height;
+
+    bool isHovering = (cursor.x > left && cursor.x < right && cursor.y > bottom && cursor.y < top);
+
+    if (isHovering && click)
+    {
+        // Calculate the percentage (0.0 to 1.0) based on mouse position
+        float t = (cursor.x - left) / width;
+
+        // Clamp the values so it doesn't go below 0 or above 1
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+
+        // Update the actual variable that was passed in
+        currentValue = t;
+
+        return true;
+    }
+
+    return false;
+}
+
 // --- SETTINGS STATE LOGIC ---
 
 // Define the global variable declared in Utils.hpp
@@ -53,24 +132,18 @@ bool PointInRect(AEVec2 p, AEVec2 rectCenter, float w, float h) {
 void goToSettings(GameState curr) {
     bool keyIsDown = AEInputCheckTriggered(AEVK_ESCAPE);
 
-    if (keyIsDown && /*!isEscPressed &&*/ (curr != GS_SETTINGS)) {
+    if (keyIsDown && (curr != GS_SETTINGS)) {
         prevState = curr;
         nextState = GS_SETTINGS;
         printf("Entered Settings\n");
-        //isEscPressed = true;
     }
-
-   // if (!keyIsDown) isEscPressed = false;
 }
 
 void outOfSettings() {
     bool keyIsDown = AEInputCheckTriggered(AEVK_ESCAPE);
 
-    if (keyIsDown && /*!isEscPressed &&*/ (currentState == GS_SETTINGS)) {
+    if (keyIsDown && (currentState == GS_SETTINGS)) {
         nextState = prevState;
         printf("Exited Settings\n");
-        //isEscPressed = true;
     }
-
-    //if (!keyIsDown) isEscPressed = false;
 }

@@ -29,7 +29,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
 
     start_init();
     Level1_Load();
-    mainmenu_init();
+    MainMenu_Load();
     Settings_Load();
     Gameover_Load();
     SFX_Load();
@@ -75,8 +75,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
 
         case GS_MENU:
             AEGfxSetCamPosition(0, 0);
-            mainmenu_update();
-            mainmenu_draw();
+            MainMenu_Update();
+            MainMenu_Draw();
             break;
 
         case GS_PLAYING:
@@ -132,7 +132,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     }
 
     Level1_Unload();
-    mainmenu_free();
+    MainMenu_Free();
     Settings_Unload();
     Gameover_Unload();
     SFX_Unload();
