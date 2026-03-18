@@ -60,53 +60,6 @@ void Settings_Update()
     AEVec2 cursor = GetCursorPosition();
     bool click = AEInputCheckCurr(AEVK_LBUTTON);
 
-    ////BGM volume slider
-    //float leftBGM = sliderPosBGM.x - sliderWidth * 0.5f;
-    //float rightBGM = sliderPosBGM.x + sliderWidth * 0.5f;
-    //float topBGM = sliderPosBGM.y + sliderHeight;
-    //float bottomBGM = sliderPosBGM.y - sliderHeight;
-
-    //bool sliderHoverBGM =
-    //    cursor.x > leftBGM &&
-    //    cursor.x < rightBGM &&
-    //    cursor.y > bottomBGM &&
-    //    cursor.y < topBGM;
-
-    //if (sliderHoverBGM && click)
-    //{
-    //    float t = (cursor.x - leftBGM) / sliderWidth;
-
-    //    if (t < 0) t = 0;
-    //    if (t > 1) t = 1;
-
-    //    gBGMVolume = t;
-    //    AEAudioSetGroupVolume(bgmGroup, gBGMVolume);
-    //}
-
-    ////effects volume slider
-    //float leftEffects = sliderPosEffects.x - sliderWidth * 0.5f;
-    //float rightEffects = sliderPosEffects.x + sliderWidth * 0.5f;
-    //float topEffects = sliderPosEffects.y + sliderHeight;
-    //float bottomEffects = sliderPosEffects.y - sliderHeight;
-
-    //bool sliderHoverEffects =
-    //    cursor.x > leftEffects &&
-    //    cursor.x < rightEffects &&
-    //    cursor.y > bottomEffects &&
-    //    cursor.y < topEffects;
-
-    //if (sliderHoverEffects && click)
-    //{
-    //    float t = (cursor.x - leftEffects) / sliderWidth;
-
-    //    if (t < 0) t = 0;
-    //    if (t > 1) t = 1;
-
-    //    gEffectsVolume = t;
-
-    //    SFX_Play(SFX_HOVER);
-    //}
-
     // BGM slider
     if (UpdateSlider(cursor, click, sliderPosBGM, sliderWidth, sliderHeight, gBGMVolume))
     {
