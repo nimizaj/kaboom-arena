@@ -4,16 +4,32 @@
 enum GameState {
 	GS_START,
 	GS_MENU,
-	GS_PLAYING,   // The Game / Level 1
+	GS_MODIFIERS,
+	GS_PLAYING,
 	GS_HOWTOPLAY,
-	GS_RESTART,   // Logic to reset the level
+	GS_RESTART,
 	GS_GAMEOVER,
 	GS_SETTINGS,
 	GS_QUIT
 };
 
+// Modifier System
+struct GameModifiers {
+	int moonGravity;      // 1 = On, 0 = Off
+	int shadowHamster;    // Invisible player model
+	int fragile;          // Start with 1 life
+	int slowMode;        // 0.5x speed
+	int noDash;           // Disables dash
+	int chonkMode;        // Double player size
+	int armageddon;       // Faster meteors
+	int itemDrought;      // No itmes spawn
+	int heavyweight;      // Player is heavier, falls faster
+	float scoreMultiplier; // Calculates final bonus
+};
+
 // Globals
-extern GameState currentState;	
+extern GameState currentState;
 extern GameState nextState;
 extern GameState prevState;
-extern float g_dt; // Global Delta Time
+extern float g_dt;
+extern GameModifiers activeMods; // Expose the modifiers to the whole game

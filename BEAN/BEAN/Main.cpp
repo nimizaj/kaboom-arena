@@ -11,6 +11,10 @@
 #include <stdio.h>
 #include <math.h>
 #include "HowToPlay.hpp"
+#include "Modifiers.hpp"
+
+// 9 zeroes for the 9 modifiers, and 1.0f for the starting multiplier
+GameModifiers activeMods = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0f };
 
 // Primary Game States
 float g_dt;
@@ -30,6 +34,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     start_init();
     Level1_Load();
     MainMenu_Load();
+    Modifiers_Load();
     Settings_Load();
     Gameover_Load();
     SFX_Load();
@@ -73,6 +78,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             start_draw();
             break;
 
+        case GS_MODIFIERS:
+            AEGfxSetCamPosition(0, 0);
+            Modifiers_Update();
+            Modifiers_Draw();
+            break;
+
         case GS_MENU:
             AEGfxSetCamPosition(0, 0);
             MainMenu_Update();
@@ -81,15 +92,15 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
 
         case GS_PLAYING:
         {
+            // 1. Logic Update
             Level1_Update();
 
-            // --- Viewport Smoothing ---
+			// Viewport Smoothing and Boundary Clamping
             float followSpeed = 0.1f;
             camX += (hamster.position.x - camX) * followSpeed;
             camY += (hamster.position.y - camY) * followSpeed;
 
-            // --- Strict Boundary Box ---
-            // Kept very tight on the Y-axis so the player can jump without pulling the background down
+            // Strict Boundary Box (Prevents camera from showing out-of-bounds areas)
             float limitX = 800.0f;
             float limitY = 150.0f;
 
@@ -98,15 +109,43 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             if (camY > limitY) camY = limitY;
             if (camY < -limitY) camY = -limitY;
 
-            // Rounding coordinates to kill sub-pixel tearing
+            // Snap to integer coordinates to prevent sub-pixel sprite tearing
             float finalX = (float)((int)(camX + 0.5f));
             float finalY = (float)((int)(camY + 0.5f));
 
-            // Apply camera matrix ONCE for the whole frame
-            AEGfxSetCamPosition(finalX, finalY);
 
-            // Execute rendering pipeline
+            // Set Camera to follow the player for the World Draw
+            AEGfxSetCamPosition(finalX, finalY);
             Level1_Draw();
+
+			// Full Screen Damage Flash Overlay
+            if (hamster.justTookDamage > 0)
+            {
+                // 1. Reset Camera State specifically for this draw
+                AEGfxSetCamPosition(0.0f, 0.0f);
+
+                AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+                AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+
+                // 2. Clear all World/Camera math using an Identity Matrix
+                AEMtx33 identity;
+                AEMtx33Identity(&identity);
+
+                // In Raw Screen Space:
+                // -1 is left/bottom edge, 1 is right/top edge. 
+                // Scaling by 2.0 covers the entire viewport perfectly.
+                AEMtx33Scale(&identity, 2.0f, 2.0f);
+                AEGfxSetTransform(identity.m);
+
+                // 3. Set Color: Red with 40% transparency
+                AEGfxSetColorToAdd(1.0f, 0.0f, 0.0f, 0.4f);
+
+                // 4. Draw using your standard player mesh for the shape
+                AEGfxMeshDraw(hamster.pMeshStand, AE_GFX_MDM_TRIANGLES);
+
+                // 5. Cleanup: Reset color so the rest of the game isn't red
+                AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+            }
         }
         break;
 
@@ -133,6 +172,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
 
     Level1_Unload();
     MainMenu_Free();
+    Modifiers_Free();
     Settings_Unload();
     Gameover_Unload();
     SFX_Unload();

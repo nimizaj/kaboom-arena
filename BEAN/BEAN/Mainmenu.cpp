@@ -79,8 +79,9 @@ void MainMenu_Update() {
     if (leftClick) {
         prevState = GS_MENU;
         if (startHover) {
-            nextState = GS_PLAYING;
-            SFX_StopAll();
+            // --- CHANGED: Go to Modifiers screen first! ---
+            nextState = GS_MODIFIERS;
+            SFX_Play(SFX_HOVER); // Play a click sound if you have one
         }
         else if (howToPlayHover) nextState = GS_HOWTOPLAY;
         else if (settingsHover) nextState = GS_SETTINGS;

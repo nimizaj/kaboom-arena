@@ -1,9 +1,12 @@
 #include "UI.hpp"
 #include <stdio.h>
+#include "Main.hpp"
 
 static s8 fontId = -1;
 static char strBuffer[256];
 static char itemBuffer[256]; // Separate buffer for items
+
+extern GameModifiers activeMods;
 
 void UI_Load()
 {
@@ -14,50 +17,81 @@ void UI_Draw(Player* pPlayer, bool isDebugMode, bool isFlying, float timeScale, 
 {
     if (fontId < 0 || !pPlayer) return;
 
-    // 1. Lock UI to Screen
+	// Camara Reset for UI
+    // Lock the camera to (0,0) so UI and overlays draw relative 
+    // to the monitor, ignoring the player's world coordinates.
     AEGfxSetCamPosition(0.0f, 0.0f);
 
-    // Setup Text Rendering
+	// Damage Feedback Overlay (Red Flash)
+    if (pPlayer->justTookDamage > 0)
+    {
+        // 1. Tell the engine to stop using the Camera for a moment
+        AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+        AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+
+        // 2. Clear the Transform (Identity Matrix) 
+        // This forces the mesh to use raw screen coordinates (-1 to 1)
+        AEMtx33 identity;
+        AEMtx33Identity(&identity);
+        AEGfxSetTransform(identity.m);
+
+        // 3. Set color (Red with 40% Alpha)
+        AEGfxSetColorToAdd(1.0f, 0.0f, 0.0f, 0.4f);
+
+        // 4. Draw a massive mesh. 
+        // Since we are in "Raw Screen Space," a scale of 2.0f 
+        // covers the entire monitor from edge to edge.
+        AEMtx33 scale;
+        AEMtx33Scale(&scale, 2.0f, 2.0f);
+        AEGfxSetTransform(scale.m);
+
+        AEGfxMeshDraw(pPlayer->pMeshStand, AE_GFX_MDM_TRIANGLES);
+
+        // 5. Reset the color so it doesn't leak into other UI elements
+        AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+
+	// UI and Debug Text
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-    // --- DRAW MAIN STATS ---
+    // Reset the additive color so the UI text doesn't turn red
+    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+
+	// Main HUD (Lives, Score, Multiplier)
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); // White
-    sprintf_s(strBuffer, "Lives: %d   Score: %d", pPlayer->lives, (int)pPlayer->score);
+
+    sprintf_s(strBuffer, "Lives: %d   Score: %d   [Bonus: %.1fx]", pPlayer->lives, (int)pPlayer->score, activeMods.scoreMultiplier);
     AEGfxPrint(fontId, strBuffer, -0.95f, 0.90f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
 
-    // --- DRAW POWER-UP LIST ---
-    // Moved Left to avoid Cut-off: 
-    // -0.10f places it slightly left of center-right, ensuring room for text.
-    float textX = -0.10f;
+    // Power-up Tracker
+    float textX = -0.10f; // Slightly left of center-right
     float textY = 0.80f;
 
-    // 1. Check for Helmet
+    // 1. Helmet Buff
     if (pPlayer->helmetLives > 0) {
         AEGfxSetColorToMultiply(1.0f, 0.8f, 0.0f, 1.0f); // Gold
 
-        // Dynamic Text: Shows number of shields
         sprintf_s(itemBuffer, "Shields: %d (Absorbs Hits)", pPlayer->helmetLives);
         AEGfxPrint(fontId, itemBuffer, textX, textY, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
 
         textY -= 0.10f;
     }
 
-    // 2. Check for Sneakers
+    // 2. Speed Buff
     if (pPlayer->speedMultiplier > 1.0f) {
         AEGfxSetColorToMultiply(0.0f, 0.5f, 1.0f, 1.0f); // Blue
 
-        // Dynamic Text: Shows current speed multiplier
         sprintf_s(itemBuffer, "Speed: %.1fx Boost", pPlayer->speedMultiplier);
         AEGfxPrint(fontId, itemBuffer, textX, textY, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
 
         textY -= 0.10f;
     }
 
-    // --- NEW: DRAW DEBUG STATS (Bottom-Left) ---
+	// Debug Overlay (Position, Meteor Speed, Modifiers)
     if (isDebugMode) {
         float debugY = -0.45f;
-        AEGfxSetColorToMultiply(0.0f, 1.0f, 0.0f, 1.0f); // Bright Green text
+        AEGfxSetColorToMultiply(0.0f, 1.0f, 0.0f, 1.0f); // Bright Green
 
         sprintf_s(strBuffer, "POS: X:%.0f  Y:%.0f", pPlayer->position.x, pPlayer->position.y);
         AEGfxPrint(fontId, strBuffer, -0.95f, debugY, 0.8f, 1.0f, 1.0f, 1.0f, 1.0f);
