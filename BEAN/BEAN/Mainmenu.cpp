@@ -1,4 +1,4 @@
-#include <crtdbg.h> // To check for memory leaks
+#include <crtdbg.h> 
 #include "AEEngine.h"
 #include "AEInput.h"
 #include "AEGraphics.h"
@@ -7,11 +7,31 @@
 #include "SFX.hpp"
 #include "Mainmenu.hpp"
 
-// UI layout constants
-const float titleTextY = 0.45f;
-const float playTextY = 0.20f;  
-const float htpTextY = -0.025f;
-const float settingsTextY = -0.25f;
+// ========================================================
+//                 GLOBAL UI CONSTANTS
+// ========================================================
+
+// --- Colors (Cyan) ---
+const float BG_R = 0.18f, BG_G = 0.97f, BG_B = 1.0f;
+
+// --- Fonts ---
+const int FONT_SIZE_BODY = 20;       // --- CHANGED: Was 23, now 20 for better fit ---
+const int FONT_SIZE_TITLE = 70;
+const float TEXT_Y_ADJUST = -0.025f;
+
+// --- Button Positions (Y-Axis) ---
+const float START_BTN_Y = 100.0f;
+const float HTP_BTN_Y = 0.0f;
+const float SETTINGS_BTN_Y = -100.0f;
+
+// --- Text Layout (X/Y Offsets) ---
+const float TITLE_TEXT_X = -0.53f;
+const float TITLE_TEXT_Y = 0.45f;
+
+// --- ADJUSTED: X-offsets shifted slightly for the smaller font size ---
+const float PLAY_TEXT_X = -0.045f;
+const float HTP_TEXT_X = -0.135f;
+const float SETTINGS_TEXT_X = -0.095f;
 
 // --- Global Variables ---
 extern GameState currentState;
@@ -22,36 +42,31 @@ extern int gGameRunning;
 static s8 gFont = -1;
 static s8 titleFont = -1;
 
-// Hover state tracking
 static bool prevStartHover = false;
 static bool prevHowToPlayHover = false;
 static bool prevSettingsHover = false;
 
-// Meshes (pointers to shapes drawn)
 static AEGfxVertexList* normalButton = nullptr;
 static AEGfxVertexList* hoverButton = nullptr;
 
-// Size and positionings for buttons
 static AEVec2 startButtonPos;
 static AEVec2 howToPlayButtonPos;
 static AEVec2 settingsButtonPos;
 
-// --- Lifecycle Functions ---
 void MainMenu_Load() {
     normalButton = sqrMesh(normalCol);
     hoverButton = sqrMesh(hoverCol);
 
-    gFont = AEGfxCreateFont("Assets/buggy-font.ttf", 23);
-    titleFont = AEGfxCreateFont("Assets/buggy-font.ttf", 70);
+    gFont = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_BODY);
+    titleFont = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_TITLE);
 
     if (!normalButton || !hoverButton || gFont < 0) {
-        printf("Failed to create mesh");
         gGameRunning = 0;
     }
 
-    startButtonPos = { 0, 100.f };
-    howToPlayButtonPos = { 0, 0.f };
-    settingsButtonPos = { 0, -100.f };
+    startButtonPos = { 0, START_BTN_Y };
+    howToPlayButtonPos = { 0, HTP_BTN_Y };
+    settingsButtonPos = { 0, SETTINGS_BTN_Y };
 
     prevStartHover = false;
     prevHowToPlayHover = false;
@@ -66,22 +81,18 @@ void MainMenu_Update() {
     bool settingsHover = IsHover(cursor, settingsButtonPos);
 
     if (startHover && !prevStartHover) SFX_Play(SFX_HOVER);
-    
     if (howToPlayHover && !prevHowToPlayHover) SFX_Play(SFX_HOVER);
-
     if (settingsHover && !prevSettingsHover) SFX_Play(SFX_HOVER);
 
     prevStartHover = startHover;
     prevHowToPlayHover = howToPlayHover;
     prevSettingsHover = settingsHover;
 
-    bool leftClick = AEInputCheckTriggered(AEVK_LBUTTON);
-    if (leftClick) {
+    if (AEInputCheckTriggered(AEVK_LBUTTON)) {
         prevState = GS_MENU;
         if (startHover) {
-            // --- CHANGED: Go to Modifiers screen first! ---
             nextState = GS_MODIFIERS;
-            SFX_Play(SFX_HOVER); // Play a click sound if you have one
+            SFX_Play(SFX_HOVER);
         }
         else if (howToPlayHover) nextState = GS_HOWTOPLAY;
         else if (settingsHover) nextState = GS_SETTINGS;
@@ -89,11 +100,11 @@ void MainMenu_Update() {
 }
 
 void MainMenu_Draw() {
-    AEGfxSetBackgroundColor(0.18f, 0.97f, 1.f);
+    AEGfxSetBackgroundColor(BG_R, BG_G, BG_B);
 
     if (titleFont >= 0) {
-        const char* title = "KABOOM ARENA";
-        AEGfxPrint(titleFont, title, -0.53f, 0.45f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
+        AEGfxPrint(titleFont, "KABOOM ARENA", TITLE_TEXT_X, TITLE_TEXT_Y, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
+        AEGfxTextureSet(nullptr, 0, 0);
     }
 
     AEVec2 cursor = GetCursorPosition();
@@ -104,15 +115,16 @@ void MainMenu_Draw() {
     DrawButton(normalButton, hoverButton, settingsButtonPos, IsHover(cursor, settingsButtonPos));
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    PrintText(gFont, "Play", -0.05f, playTextY);
-    PrintText(gFont, "How To Play", -0.155f, htpTextY);
-    PrintText(gFont, "Settings", -0.114f, settingsTextY);
+    PrintText(gFont, "Play", PLAY_TEXT_X, (startButtonPos.y / 450.0f) + TEXT_Y_ADJUST);
+    PrintText(gFont, "How To Play", HTP_TEXT_X, (howToPlayButtonPos.y / 450.0f) + TEXT_Y_ADJUST);
+    PrintText(gFont, "Settings", SETTINGS_TEXT_X, (settingsButtonPos.y / 450.0f) + TEXT_Y_ADJUST);
+
+    AEGfxTextureSet(nullptr, 0, 0);
 }
 
 void MainMenu_Free() {
     if (normalButton) AEGfxMeshFree(normalButton);
     if (hoverButton) AEGfxMeshFree(hoverButton);
-
     if (gFont >= 0) AEGfxDestroyFont(gFont);
     if (titleFont >= 0) AEGfxDestroyFont(titleFont);
 }

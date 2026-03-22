@@ -1,46 +1,68 @@
 #include "Gameover.hpp"
 #include "AEEngine.h"
-#include "Main.hpp"   // Required to access 'nextState' and 'GS_RESTART'/'GS_MENU'
-#include "Utils.hpp"  // Required for 'sqrMesh', 'DrawMesh', 'PointInRect'
+#include "Main.hpp"   
+#include "Utils.hpp"  
 #include "Player.hpp"
 #include "SFX.hpp"
 #include <stdio.h>
 
 extern Player hamster;
-static char scoreBuffer[50]; // Buffer for score text
+static char scoreBuffer[50];
 
-// --- INTERNAL VARIABLES ---
-// Mesh and Fonts
-static AEGfxVertexList* pMeshButton = nullptr;
-static s8 fontTitle = -1;  // Big font for "GAME OVER"
-static s8 fontButton = -1; // Small font for button text
+// ========================================================
+//                 GLOBAL UI CONSTANTS
+// ========================================================
 
-// Button Positions & Dimensions
+// --- Screen & Math ---
+const float SCREEN_HALF_W = 800.0f;
+const float SCREEN_HALF_H = 450.0f;
+
+// --- Colors (Cyan Background matched to Main Menu) ---
+const float BG_R = 0.18f, BG_G = 0.97f, BG_B = 1.0f;
+
+// --- Fonts ---
+const int FONT_SIZE_BODY = 23;
+const int FONT_SIZE_TITLE = 70;
+const float TEXT_Y_ADJUST = -0.025f;
+
+// --- Layout Offsets ---
+const float TITLE_X = -0.35f;
+const float TITLE_Y = 0.45f;
+const float SCORE_X = -0.32f; // Adjusted for perfect centering
+const float SCORE_Y = 0.25f;
+
+// --- Button Settings ---
+const float RESTART_BTN_Y = -50.0f;
+const float MENU_BTN_Y = -150.0f;
+const float RESTART_TEXT_X = -0.09f;
+const float MENU_TEXT_X = -0.06f;
+
+// ========================================================
+//                 INTERNAL VARIABLES
+// ========================================================
+
+static AEGfxVertexList* normalButton = nullptr;
+static AEGfxVertexList* hoverButton = nullptr;
+
+static s8 fontTitle = -1;
+static s8 fontButton = -1;
+
 static AEVec2 restartBtnPos;
 static AEVec2 menuBtnPos;
-static float btnWidth = 200.0f;
-static float btnHeight = 60.0f;
 
-
-// Colors (ARGB)
-static u32 colorNormal = 0xFF888888; // Grey
-static u32 colorHover = 0xFFDDDDDD; // White/Bright Grey
-
+static bool prevHoverRestart = false;
+static bool prevHoverMenu = false;
 
 // ---------------------------------------------------------------------------
 // Function: Gameover_Load
 // ---------------------------------------------------------------------------
 void Gameover_Load()
 {
-    // 1. Create the button shape (reuse the square mesh logic from Utils)
-    // We use white (0xFFFFFFFF) so we can tint it any color later.
-    pMeshButton = sqrMesh(0xFFFFFFFF);
+    normalButton = sqrMesh(normalCol);
+    hoverButton = sqrMesh(hoverCol);
 
-    // 2. Load Fonts
-    // Ensure "Assets/buggy-font.ttf" exists. 
-    // If you don't have it, replace the path or remove the font loading code to prevent crashes.
-    fontTitle = AEGfxCreateFont("Assets/buggy-font.ttf", 70); // Size 70 for Title
-    fontButton = AEGfxCreateFont("Assets/buggy-font.ttf", 25); // Size 25 for Buttons
+    fontTitle = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_TITLE);
+    fontButton = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_BODY);
 }
 
 // ---------------------------------------------------------------------------
@@ -48,18 +70,11 @@ void Gameover_Load()
 // ---------------------------------------------------------------------------
 void Gameover_Init()
 {
-    // 1. Setup Button Positions (Centered horizontally)
-    // Restart Button: Slightly below the center of the screen
-    restartBtnPos.x = 0.0f;
-    restartBtnPos.y = -50.0f;
+    restartBtnPos = { 0.0f, RESTART_BTN_Y };
+    menuBtnPos = { 0.0f, MENU_BTN_Y };
 
-    // Menu Button: Below the Restart button
-    menuBtnPos.x = 0.0f;
-    menuBtnPos.y = -150.0f;
-
-    // 2. Set Background Color
-    // Dark Red (R=0.1, G=0, B=0) to signify failure/death
-    AEGfxSetBackgroundColor(0.1f, 0.0f, 0.0f);
+    prevHoverRestart = false;
+    prevHoverMenu = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -67,31 +82,26 @@ void Gameover_Init()
 // ---------------------------------------------------------------------------
 void Gameover_Update()
 {
-    // 1. Get Mouse Position & Convert to World Coordinates
-    s32 mouseX, mouseY;
-    AEInputGetCursorPosition(&mouseX, &mouseY);
+    AEVec2 cursor = GetCursorPosition();
 
-    // Convert pixels (Screen) to World Space
-    // Assuming 1600x900 window, center is (800, 450).
-    // Y is flipped because Screen Y goes DOWN, World Y goes UP.
-    AEVec2 mouseWorld;
-    mouseWorld.x = (float)(mouseX - 800);
-    mouseWorld.y = (float)((900 - mouseY) - 450);
+    bool hoverRestart = IsHover(cursor, restartBtnPos);
+    bool hoverMenu = IsHover(cursor, menuBtnPos);
 
-    // 2. Check Hover logic using Utils helper
-    bool hoverRestart = PointInRect(mouseWorld, restartBtnPos, btnWidth, btnHeight);
-    bool hoverMenu = PointInRect(mouseWorld, menuBtnPos, btnWidth, btnHeight);
+    if (hoverRestart && !prevHoverRestart) SFX_Play(SFX_HOVER);
+    if (hoverMenu && !prevHoverMenu) SFX_Play(SFX_HOVER);
 
-    // 3. Handle Clicks (Left Mouse Button)
+    prevHoverRestart = hoverRestart;
+    prevHoverMenu = hoverMenu;
+
     if (AEInputCheckTriggered(AEVK_LBUTTON))
     {
         if (hoverRestart) {
-            printf("Game Over: Restart Clicked\n");
-            nextState = GS_RESTART; // Triggers Level Reset in Main.cpp
+            SFX_Play(SFX_HOVER);
+            nextState = GS_RESTART;
         }
         else if (hoverMenu) {
-            printf("Game Over: Menu Clicked\n");
-            nextState = GS_MENU;    // Returns to Main Menu
+            SFX_Play(SFX_HOVER);
+            nextState = GS_MENU;
         }
     }
 }
@@ -101,84 +111,56 @@ void Gameover_Update()
 // ---------------------------------------------------------------------------
 void Gameover_Draw()
 {
-    // 1. Prepare for Text Drawing
-    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+    // 1. Clear Background
+    AEGfxSetBackgroundColor(BG_R, BG_G, BG_B);
+
+    // 2. Forced State Reset
+    AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+    AEGfxTextureSet(nullptr, 0, 0);
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-    // Draw "GAME OVER" Title
-    // Coordinates are Normalized Device Coordinates (-1.0 to 1.0)
+    AEVec2 cursor = GetCursorPosition();
+    bool hoverRestart = IsHover(cursor, restartBtnPos);
+    bool hoverMenu = IsHover(cursor, menuBtnPos);
+
+    // 3. Draw Shapes First
+    DrawButton(normalButton, hoverButton, restartBtnPos, hoverRestart);
+    DrawButton(normalButton, hoverButton, menuBtnPos, hoverMenu);
+
+    // 4. Switch to Text Mode
+    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+
     if (fontTitle >= 0) {
-        const char* title = "GAME OVER";
-        // (-0.4f, 0.4f) places it roughly Top-Center
-        AEGfxPrint(fontTitle, title, -0.4f, 0.4f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
+        PrintText(fontTitle, "GAME OVER", TITLE_X, TITLE_Y);
     }
 
-    // Draw Final Score 
     if (fontButton >= 0) {
         sprintf_s(scoreBuffer, "Final Score: %d", (int)hamster.score);
-        // Draw slightly below title
-        AEGfxPrint(fontButton, scoreBuffer, -0.25f, 0.25f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
+        PrintText(fontButton, scoreBuffer, SCORE_X, SCORE_Y);
     }
 
+    // 5. Draw Labels
+    float restartTextY = (restartBtnPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
+    float menuTextY = (menuBtnPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
 
-    // 2. Prepare for Button Drawing
-    // We need to check mouse hover again for coloring (Visuals only)
-    s32 mouseX, mouseY;
-    AEInputGetCursorPosition(&mouseX, &mouseY);
-    AEVec2 mouseWorld;
-    mouseWorld.x = (float)(mouseX - 800);
-    mouseWorld.y = (float)((900 - mouseY) - 450);
+    PrintText(fontButton, "Restart", RESTART_TEXT_X, restartTextY);
+    PrintText(fontButton, "Menu", MENU_TEXT_X, menuTextY);
 
-    bool hoverRestart = PointInRect(mouseWorld, restartBtnPos, btnWidth, btnHeight);
-    bool hoverMenu = PointInRect(mouseWorld, menuBtnPos, btnWidth, btnHeight);
-
-    // Switch to Color Mode for Shapes
+    // Cleanup
+    AEGfxTextureSet(nullptr, 0, 0);
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-
-    // --- Draw Restart Button ---
-    // Tint White if hovered, Grey if idle
-    if (hoverRestart) AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
-    else              AEGfxSetColorToMultiply(0.6f, 0.6f, 0.6f, 1.0f);
-
-    DrawMesh(pMeshButton, restartBtnPos, btnWidth, btnHeight);
-
-    // --- Draw Menu Button ---
-    if (hoverMenu)    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
-    else              AEGfxSetColorToMultiply(0.6f, 0.6f, 0.6f, 1.0f);
-
-    DrawMesh(pMeshButton, menuBtnPos, btnWidth, btnHeight);
-
-    // 3. Draw Button Text
-    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); // Reset tint to pure white for text
-
-    // Convert World Y to Screen Y roughly for text placement: Y / 450.0f
-    if (fontButton >= 0) {
-        // Offset Y slightly (-0.02f) to center text vertically in the button
-        AEGfxPrint(fontButton, "RESTART", -0.1f, (restartBtnPos.y / 450.0f) - 0.02f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f);
-        AEGfxPrint(fontButton, "MENU", -0.08f, (menuBtnPos.y / 450.0f) - 0.02f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f);
-    }
 }
 
-// ---------------------------------------------------------------------------
-// Function: Gameover_Free
-// ---------------------------------------------------------------------------
-void Gameover_Free()
-{
-    // No per-level data to free
-}
+void Gameover_Free() {}
 
-// ---------------------------------------------------------------------------
-// Function: Gameover_Unload
-// ---------------------------------------------------------------------------
 void Gameover_Unload()
 {
-    // Free Mesh
-    if (pMeshButton) {
-        AEGfxMeshFree(pMeshButton);
-        pMeshButton = nullptr;
-    }
-    // Free Fonts
+    if (normalButton) AEGfxMeshFree(normalButton);
+    if (hoverButton) AEGfxMeshFree(hoverButton);
+
     if (fontTitle >= 0)  AEGfxDestroyFont(fontTitle);
     if (fontButton >= 0) AEGfxDestroyFont(fontButton);
 }

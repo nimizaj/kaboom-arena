@@ -8,134 +8,130 @@
 #include "SFX.hpp"
 #include "Settings.hpp"
 
-// screen-specific UI constants
-static float sliderWidth = 400.f;
-static float sliderHeight = 20.f;
+// ========================================================
+//                 GLOBAL UI CONSTANTS
+// ========================================================
 
-const float bgmTextY = 0.52f;
-const float effectsTextY = 0.30f;
-const float controlsStartY = 0.05f;
+// --- Screen & Math ---
+const float SCREEN_HALF_H = 450.0f;
 
-// text data arrays
-static const int textCountControls = 4;
-static const char* controlTexts[textCountControls] = {
-    "Controls",
-    "  Move Left  : A",
-    "  Move Right : D",
-    "  Jump       : SPACE"
-};
+// --- Colors (Cyan Background) ---
+const float BG_R = 0.18f, BG_G = 0.97f, BG_B = 1.0f;
 
-extern GameState nextState;
-extern GameState currentState;
-extern GameState prevState;
+// --- Fonts ---
+const int FONT_SIZE_BODY = 23;
+const int FONT_SIZE_TITLE = 70;
+const float TEXT_Y_ADJUST = -0.025f;
+const float LABEL_OFFSET_Y = 0.15f;  // Space between slider and its label
 
-// fonts
-static s8 gFont = -1;
-static s8 titleFont = -1;
+// --- Layout Offsets ---
+const float TITLE_X = -0.34f;
+const float TITLE_Y = 0.60f;
 
-// meshes
+const float BGM_TEXT_X = -0.28f;
+const float EFFECTS_TEXT_X = -0.22f;
+const float BACK_TEXT_X = -0.06f;
+
+// --- Sliders & Buttons ---
+const float SLIDER_WIDTH = 400.0f;
+const float SLIDER_HEIGHT = 20.0f;
+const float KNOB_WIDTH = 20.0f;
+const float KNOB_HEIGHT = 40.0f;
+
+const float BGM_SLIDER_Y = 50.0f;
+const float EFFECTS_SLIDER_Y = -100.0f;
+const float BACK_BTN_Y = -280.0f;
+
+// --- Dynamic Text Positioning ---
+const float BGM_LABEL_Y = (BGM_SLIDER_Y / SCREEN_HALF_H) + LABEL_OFFSET_Y;
+const float EFFECTS_LABEL_Y = (EFFECTS_SLIDER_Y / SCREEN_HALF_H) + LABEL_OFFSET_Y;
+
+// ========================================================
+//                 INTERNAL VARIABLES
+// ========================================================
+
+extern GameState nextState, currentState, prevState;
+static s8 fontBody = -1, fontTitle = -1;
 static AEGfxVertexList* normalButton = nullptr;
 static AEGfxVertexList* hoverButton = nullptr;
 
-// button positions
-static AEVec2 backButtonPos = { 0, -250.f };
+static AEVec2 sliderPosBGM = { 0.0f, BGM_SLIDER_Y };
+static AEVec2 sliderPosEffects = { 0.0f, EFFECTS_SLIDER_Y };
+static AEVec2 backButtonPos = { 0.0f, BACK_BTN_Y };
+static bool prevHoverBack = false;
 
-// slider positions
-static AEVec2 sliderPosBGM = { 0, 200.f };
-static AEVec2 sliderPosEffects = { 0, 100.f };
+// ---------------------------------------------------------------------------
 
-void Settings_Load()
-{
+void Settings_Load() {
     normalButton = sqrMesh(normalCol);
     hoverButton = sqrMesh(hoverCol);
-
-    gFont = AEGfxCreateFont("Assets/buggy-font.ttf", 25);
-    titleFont = AEGfxCreateFont("Assets/buggy-font.ttf", 60);
+    fontBody = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_BODY);
+    fontTitle = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_TITLE);
 }
 
-void Settings_Update()
-{
+void Settings_Update() {
     outOfSettings();
-
     AEVec2 cursor = GetCursorPosition();
     bool click = AEInputCheckCurr(AEVK_LBUTTON);
 
-    // BGM slider
-    if (UpdateSlider(cursor, click, sliderPosBGM, sliderWidth, sliderHeight, gBGMVolume))
-    {
+    if (UpdateSlider(cursor, click, sliderPosBGM, SLIDER_WIDTH, SLIDER_HEIGHT, gBGMVolume)) {
         AEAudioSetGroupVolume(bgmGroup, gBGMVolume);
     }
+    UpdateSlider(cursor, click, sliderPosEffects, SLIDER_WIDTH, SLIDER_HEIGHT, gEffectsVolume);
 
-    // effects slider
-
-    UpdateSlider(cursor, click, sliderPosEffects, sliderWidth, sliderHeight, gEffectsVolume);
-
-    if (AEInputCheckReleased(AEVK_LBUTTON))
-    {
-        if (IsHover(cursor, sliderPosEffects, sliderWidth, sliderHeight))
-        {
-            SFX_Play(SFX_HOVER);
-        }
+    if (AEInputCheckReleased(AEVK_LBUTTON) && IsHover(cursor, sliderPosEffects, SLIDER_WIDTH, SLIDER_HEIGHT)) {
+        SFX_Play(SFX_HOVER);
     }
 
-    bool backHover = IsHover(cursor, backButtonPos);
+    bool hoverBack = IsHover(cursor, backButtonPos);
+    if (hoverBack && !prevHoverBack) SFX_Play(SFX_HOVER);
+    prevHoverBack = hoverBack;
 
-    if (backHover && click)
-    {
+    if (hoverBack && AEInputCheckTriggered(AEVK_LBUTTON)) {
+        SFX_Play(SFX_HOVER);
         nextState = prevState;
     }
 }
 
+void Settings_Draw() {
+    AEGfxSetBackgroundColor(BG_R, BG_G, BG_B);
 
-void Settings_Draw()
-{
-    AEGfxSetBackgroundColor(0.1f, 0.1f, 0.15f);
+    // Ensure transparency works even on first launch
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-    // title
-    if (titleFont >= 0)
-    {
-        PrintText(titleFont, "SETTINGS", -0.3f, UITitleY);
-    }
-
-    AEVec2 cursor = GetCursorPosition();;
-
-    AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-
-    DrawMesh(normalButton, sliderPosBGM, sliderWidth, sliderHeight);
-
-    DrawMesh(normalButton, sliderPosEffects, sliderWidth, sliderHeight);
-
-
-    AEVec2 knobBGM;
-    knobBGM.x = sliderPosBGM.x - sliderWidth / 2 + gBGMVolume * sliderWidth;
-    knobBGM.y = sliderPosBGM.y;
-
-    DrawMesh(hoverButton, knobBGM, 20, 40);
-
-    AEVec2 knobEffects;
-    knobEffects.x = sliderPosEffects.x - sliderWidth / 2 + gEffectsVolume * sliderWidth;
-    knobEffects.y = sliderPosEffects.y;
-
-    DrawMesh(hoverButton, knobEffects, 20, 40);
-
-    DrawButton(normalButton, hoverButton, backButtonPos, IsHover(cursor, backButtonPos, buttonWidth, buttonHeight), buttonWidth, buttonHeight);
-
+    // 1. Draw Title
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+    if (fontTitle >= 0) PrintText(fontTitle, "SETTINGS", TITLE_X, TITLE_Y);
 
-    PrintText(gFont, "Background Music:", -0.26f, bgmTextY);
-    PrintText(gFont, "Sound Effects:", -0.2f, effectsTextY);
+    AEVec2 cursor = GetCursorPosition();
 
-    //KIV might change it so that players can change the key bindings
-    PrintTextGroup(gFont, controlTexts, textCountControls, -0.15f, controlsStartY, UILineSpacing);
+    // 2. Draw Sliders and Buttons (Shapes)
+    AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+    DrawMesh(normalButton, sliderPosBGM, SLIDER_WIDTH, SLIDER_HEIGHT);
+    DrawMesh(normalButton, sliderPosEffects, SLIDER_WIDTH, SLIDER_HEIGHT);
 
-    PrintText(gFont, "Back", -0.05f, UIBackTextY);
+    // BGM Knob
+    AEVec2 knobBGM = { sliderPosBGM.x - SLIDER_WIDTH / 2.0f + gBGMVolume * SLIDER_WIDTH, sliderPosBGM.y };
+    DrawMesh(hoverButton, knobBGM, KNOB_WIDTH, KNOB_HEIGHT);
+
+    // Effects Knob
+    AEVec2 knobEffects = { sliderPosEffects.x - SLIDER_WIDTH / 2.0f + gEffectsVolume * SLIDER_WIDTH, sliderPosEffects.y };
+    DrawMesh(hoverButton, knobEffects, KNOB_WIDTH, KNOB_HEIGHT);
+
+    DrawButton(normalButton, hoverButton, backButtonPos, IsHover(cursor, backButtonPos));
+
+    // 3. Draw Text Overlay
+    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+    PrintText(fontBody, "Background Music:", BGM_TEXT_X, BGM_LABEL_Y);
+    PrintText(fontBody, "Sound Effects:", EFFECTS_TEXT_X, EFFECTS_LABEL_Y);
+
+    float backTextY = (backButtonPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
+    PrintText(fontBody, "Back", BACK_TEXT_X, backTextY);
 }
 
-void Settings_Unload()
-{
+void Settings_Unload() {
     if (normalButton) AEGfxMeshFree(normalButton);
     if (hoverButton) AEGfxMeshFree(hoverButton);
-
-    if (gFont >= 0) AEGfxDestroyFont(gFont);
-    if (titleFont >= 0) AEGfxDestroyFont(titleFont);
+    if (fontBody >= 0) AEGfxDestroyFont(fontBody);
+    if (fontTitle >= 0) AEGfxDestroyFont(fontTitle);
 }
