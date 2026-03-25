@@ -168,6 +168,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             break;
 
         case GS_SETTINGS:
+            AEGfxSetCamPosition(0.0f, 0.0f);
             Settings_Update();
             Settings_Draw();
             break;

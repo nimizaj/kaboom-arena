@@ -135,13 +135,13 @@ static void DrawHoverSpriteSheet(AEVec2 worldPos, float width, float height, AEG
     AEVec2 cursor = GetCursorPosition();
     bool isHovered = IsHover(cursor, worldPos, width, height);
 
-    // 1. Reset state and flush pipeline
-    AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+    // reset state and flush pipeline
+    /*AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     AEGfxTextureSet(nullptr, 0, 0);
     AEGfxSetColorToMultiply(0.0f, 0.0f, 0.0f, 0.0f);
-    DrawMesh(whiteMesh, worldPos, 0.0f, 0.0f);
+    DrawMesh(whiteMesh, worldPos, 0.0f, 0.0f);*/
 
-    // 2. Prepare for Texture Drawing
+    // prepare for Texture Drawing
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE); 
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);   
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
@@ -160,7 +160,6 @@ static void DrawHoverSpriteSheet(AEVec2 worldPos, float width, float height, AEG
     }
     else if (staticIcon != nullptr && whiteMesh != nullptr)
     {
-        // Now correctly draws because the RenderMode was set to TEXTURE above
         AEGfxTextureSet(staticIcon, 0, 0);
         DrawMesh(whiteMesh, worldPos, width, height);
     }
@@ -254,6 +253,7 @@ void HowToPlay_Draw()
 {
     AEGfxSetBackgroundColor(BG_R, BG_G, BG_B);
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
     if (titleFont >= 0)
     {
@@ -275,13 +275,13 @@ void HowToPlay_Draw()
     // WASD visual keys
     //DrawInteractiveKey("W", { WASD_CLUSTER_X, keysBaseY + KEY_GAP }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_W), CHAR_OFFSET_X);
     DrawInteractiveKey("A", { WASD_CLUSTER_X - KEY_GAP, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_A), CHAR_OFFSET_X);
-    //DrawInteractiveKey("S", { WASD_CLUSTER_X, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_S), CHAR_OFFSET_X);
+    DrawInteractiveKey("S", { WASD_CLUSTER_X, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_S), CHAR_OFFSET_X);
     DrawInteractiveKey("D", { WASD_CLUSTER_X + KEY_GAP, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_D), CHAR_OFFSET_X);
 
     // Arrows visual keys
     //DrawInteractiveKey("^", { ARROW_CLUSTER_X, keysBaseY + KEY_GAP }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_UP), CHAR_OFFSET_X);
     DrawInteractiveKey("<", { ARROW_CLUSTER_X - KEY_GAP, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_LEFT), CHAR_OFFSET_X);
-    //DrawInteractiveKey("v", { ARROW_CLUSTER_X, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_DOWN), CHAR_OFFSET_X);
+    DrawInteractiveKey("v", { ARROW_CLUSTER_X, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_DOWN), CHAR_OFFSET_X);
     DrawInteractiveKey(">", { ARROW_CLUSTER_X + KEY_GAP, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_RIGHT), CHAR_OFFSET_X);
 
     // Spacebar visual keys
@@ -307,7 +307,7 @@ void HowToPlay_Draw()
     PrintText(gFont, "Speed Boost", GRID_COL_1_TEXT, (row1Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
     PrintText(gFont, "Extra Hit", GRID_COL_1_TEXT, (row2Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
     PrintText(gFont, "Reset Difficulty", GRID_COL_2_TEXT, (row1Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
-    PrintText(gFont, "Meteor (Avoid!)", GRID_COL_2_TEXT, (row2Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
+    PrintText(gFont, "Hazards (Avoid!)", GRID_COL_2_TEXT, (row2Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
 
     // --- Back Button ---
     AEVec2 scrolledBackBtn = { 0.f, BACK_BTN_BASE_Y + scrollWorld };
