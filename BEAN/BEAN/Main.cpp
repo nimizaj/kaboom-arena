@@ -48,6 +48,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         // --- Transition Check ---
         if (nextState != currentState || nextState == GS_RESTART)
         {
+            AEGfxTextureSet(nullptr, 0, 0);
+            AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+            AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+            AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+            AEGfxSetBlendMode(AE_GFX_BM_NONE);
+
             prevState = currentState;
             currentState = nextState;
 

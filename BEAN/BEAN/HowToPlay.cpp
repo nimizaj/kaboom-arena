@@ -16,7 +16,7 @@ const float SCREEN_HALF_W = 800.0f;
 const float SCREEN_HALF_H = 450.0f;
 
 // --- Colors ---
-const float BG_R = 0.18f, BG_G = 0.97f, BG_B = 1.0f;
+const float BG_R = 0.1f, BG_G = 0.1f, BG_B = 0.2f;
 const float TRACK_COLOR[4] = { 0.15f, 0.15f, 0.20f, 0.8f };
 const float THUMB_COLOR[4] = { 0.95f, 0.45f, 0.87f, 1.0f };
 

@@ -11,8 +11,8 @@
 //                 GLOBAL UI CONSTANTS
 // ========================================================
 
-// --- Colors (Cyan) ---
-const float BG_R = 0.18f, BG_G = 0.97f, BG_B = 1.0f;
+// --- Colors (Dark Blue) ---
+const float BG_R = 0.1f, BG_G = 0.1f, BG_B = 0.2f;
 
 // --- Fonts ---
 const int FONT_SIZE_BODY = 20;       // --- CHANGED: Was 23, now 20 for better fit ---

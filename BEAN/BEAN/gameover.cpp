@@ -17,8 +17,8 @@ static char scoreBuffer[50];
 const float SCREEN_HALF_W = 800.0f;
 const float SCREEN_HALF_H = 450.0f;
 
-// --- Colors (Cyan Background matched to Main Menu) ---
-const float BG_R = 0.18f, BG_G = 0.97f, BG_B = 1.0f;
+// --- Colors (Dark Blue Background) ---
+const float BG_R = 0.1f, BG_G = 0.1f, BG_B = 0.2f;
 
 // --- Fonts ---
 const int FONT_SIZE_BODY = 23;
