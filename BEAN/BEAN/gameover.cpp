@@ -26,16 +26,16 @@ const int FONT_SIZE_TITLE = 70;
 const float TEXT_Y_ADJUST = -0.025f;
 
 // --- Layout Offsets ---
-const float TITLE_X = -0.35f;
+const float TITLE_X = -0.38f;
 const float TITLE_Y = 0.45f;
-const float SCORE_X = -0.32f; // Adjusted for perfect centering
+const float SCORE_X = -0.20f;
 const float SCORE_Y = 0.25f;
 
 // --- Button Settings ---
 const float RESTART_BTN_Y = -50.0f;
 const float MENU_BTN_Y = -150.0f;
-const float RESTART_TEXT_X = -0.09f;
-const float MENU_TEXT_X = -0.06f;
+const float RESTART_TEXT_X = -0.095f;
+const float MENU_TEXT_X = -0.05f;
 
 // ========================================================
 //                 INTERNAL VARIABLES

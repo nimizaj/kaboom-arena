@@ -28,9 +28,9 @@ const float LABEL_OFFSET_Y = 0.15f;  // Space between slider and its label
 const float TITLE_X = -0.34f;
 const float TITLE_Y = 0.60f;
 
-const float BGM_TEXT_X = -0.28f;
-const float EFFECTS_TEXT_X = -0.22f;
-const float BACK_TEXT_X = -0.06f;
+const float BGM_TEXT_X = -0.23f;
+const float EFFECTS_TEXT_X = -0.19f;
+const float BACK_TEXT_X = -0.05f;
 
 // --- Sliders & Buttons ---
 const float SLIDER_WIDTH = 400.0f;

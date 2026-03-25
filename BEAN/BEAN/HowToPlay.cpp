@@ -32,22 +32,22 @@ const float MAX_SCROLL = 1.0f;
 // --- Section Anchors (Y-Axis) ---
 const float TITLE_Y = 0.70f;
 const float GOAL_START_Y = 0.4f;
-const float CONTROLS_START_Y = 0.1f;
-const float CONTROLS_BASE_Y = -120.0f;
+const float CONTROLS_START_Y = 0.f;
+const float CONTROLS_BASE_Y = -110.0f;
 const float ITEMS_TITLE_OFFSET = 200.0f;
 const float BACK_BTN_BASE_Y = -700.0f;
 
 // --- Layout Offsets (X-Axis) ---
-const float TITLE_X = -0.42f;
+const float TITLE_X = -0.45f;
 const float GOAL_X = -0.4f;
 const float CONTROLS_X = -0.12f;
 const float ITEMS_X = -0.21f;
-const float BACK_TEXT_X = -0.06f;
+const float BACK_TEXT_X = -0.05f;
 
 // --- Interactive Keys Visuals ---
 const float KEY_SIZE = 60.0f;
 const float KEY_GAP = 70.0f;
-const float SPACEBAR_W = 380.0f;
+const float SPACEBAR_W = 450.0f;
 const float SPACEBAR_H = 50.0f;
 const float WASD_CLUSTER_X = -120.0f;
 const float ARROW_CLUSTER_X = 120.0f;
@@ -60,10 +60,10 @@ const float ITEM_ICON_SIZE = 60.0f;
 const float GRID_ROW_1_OFFSET = 80.0f;
 const float GRID_ROW_2_OFFSET = 160.0f;
 
-const float GRID_COL_1_X = -300.0f;
-const float GRID_COL_1_TEXT = -0.33f;
-const float GRID_COL_2_X = 200.0f;
-const float GRID_COL_2_TEXT = 0.28f;
+const float GRID_COL_1_X = -420.0f;
+const float GRID_COL_1_TEXT = -0.43f;
+const float GRID_COL_2_X = 100.0f;
+const float GRID_COL_2_TEXT = 0.18f;
 
 // --- Scrollbar UI ---
 const float SCROLLBAR_X = 770.0f;
@@ -82,11 +82,12 @@ const float ANIM_MESH_ROWS = 3.0f;
 //                 VARIABLES & ARRAYS
 // ========================================================
 
-static const int textCountGoal = 3;
+static const int textCountGoal = 4;
 static const char* goalTexts[textCountGoal] = {
     "Goal:",
-    "Reach the end of the level!",
-    "Avoid hazards and enemies."
+    "Survive as long as you can!",
+    "Avoid hazards and enemies,",
+    "collect powerups to help you!"
 };
 
 static s8 gFont = -1;
@@ -141,8 +142,8 @@ static void DrawHoverSpriteSheet(AEVec2 worldPos, float width, float height, AEG
     DrawMesh(whiteMesh, worldPos, 0.0f, 0.0f);
 
     // 2. Prepare for Texture Drawing
-    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE); // --- FIXED: Moved this here to cover both cases ---
-    AEGfxSetBlendMode(AE_GFX_BM_BLEND);    // --- FIXED: Ensures transparency works on cold boot ---
+    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE); 
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND);   
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
     AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
 
@@ -272,15 +273,15 @@ void HowToPlay_Draw()
     float keysBaseY = CONTROLS_BASE_Y + scrollWorld;
 
     // WASD visual keys
-    DrawInteractiveKey("W", { WASD_CLUSTER_X, keysBaseY + KEY_GAP }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_W), CHAR_OFFSET_X);
+    //DrawInteractiveKey("W", { WASD_CLUSTER_X, keysBaseY + KEY_GAP }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_W), CHAR_OFFSET_X);
     DrawInteractiveKey("A", { WASD_CLUSTER_X - KEY_GAP, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_A), CHAR_OFFSET_X);
-    DrawInteractiveKey("S", { WASD_CLUSTER_X, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_S), CHAR_OFFSET_X);
+    //DrawInteractiveKey("S", { WASD_CLUSTER_X, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_S), CHAR_OFFSET_X);
     DrawInteractiveKey("D", { WASD_CLUSTER_X + KEY_GAP, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_D), CHAR_OFFSET_X);
 
     // Arrows visual keys
-    DrawInteractiveKey("^", { ARROW_CLUSTER_X, keysBaseY + KEY_GAP }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_UP), CHAR_OFFSET_X);
+    //DrawInteractiveKey("^", { ARROW_CLUSTER_X, keysBaseY + KEY_GAP }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_UP), CHAR_OFFSET_X);
     DrawInteractiveKey("<", { ARROW_CLUSTER_X - KEY_GAP, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_LEFT), CHAR_OFFSET_X);
-    DrawInteractiveKey("v", { ARROW_CLUSTER_X, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_DOWN), CHAR_OFFSET_X);
+    //DrawInteractiveKey("v", { ARROW_CLUSTER_X, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_DOWN), CHAR_OFFSET_X);
     DrawInteractiveKey(">", { ARROW_CLUSTER_X + KEY_GAP, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_RIGHT), CHAR_OFFSET_X);
 
     // Spacebar visual keys
@@ -290,7 +291,7 @@ void HowToPlay_Draw()
     float itemsTitleY = keysBaseY - ITEMS_TITLE_OFFSET;
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    PrintText(gFont, "Items & Hazards", ITEMS_X, itemsTitleY / SCREEN_HALF_H);
+    PrintText(gFont, "Items & Hazards:", ITEMS_X, itemsTitleY / SCREEN_HALF_H);
 
     float row1Y = itemsTitleY - GRID_ROW_1_OFFSET;
     float row2Y = itemsTitleY - GRID_ROW_2_OFFSET;
