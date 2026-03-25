@@ -75,8 +75,8 @@ const float THUMB_TRAVEL_DIST = 500.0f;
 
 // --- Animation Settings ---
 const float ANIM_FRAME_TIME = 0.1f;
-const float ANIM_MESH_COLS = 2.0f;
-const float ANIM_MESH_ROWS = 3.0f;
+const float ANIM_MESH_COLS = 4.0f;
+const float ANIM_MESH_ROWS = 1.0f;
 
 // ========================================================
 //                 VARIABLES & ARRAYS
@@ -106,7 +106,6 @@ static AEGfxTexture* pTexSneaker = nullptr;
 static AEGfxTexture* pTexHourglass = nullptr;
 //static AEGfxTexture* pTexMeteor = nullptr;
 static AEGfxTexture* pTexHazardCycle = nullptr;
-
 static AEGfxVertexList* pMeshAnim = nullptr;
 
 static float globalAnimTimer = 0.0f;
