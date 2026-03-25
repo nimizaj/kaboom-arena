@@ -104,7 +104,8 @@ static AEGfxTexture* pTexShieldIcon = nullptr;
 static AEGfxTexture* pTexShieldAnim = nullptr;
 static AEGfxTexture* pTexSneaker = nullptr;
 static AEGfxTexture* pTexHourglass = nullptr;
-static AEGfxTexture* pTexMeteor = nullptr;
+//static AEGfxTexture* pTexMeteor = nullptr;
+static AEGfxTexture* pTexHazardCycle = nullptr;
 
 static AEGfxVertexList* pMeshAnim = nullptr;
 
@@ -116,7 +117,6 @@ static int globalAnimFrame = 0;
 // ========================================================
 
 static void DrawInteractiveKey(const char* label, AEVec2 worldPos, float width, float height, bool isPressed, float textOffsetX) {
-    // FIX: Forcefully clear texture and reset color so the button is fully visible!
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     AEGfxTextureSet(nullptr, 0, 0);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
@@ -136,10 +136,10 @@ static void DrawHoverSpriteSheet(AEVec2 worldPos, float width, float height, AEG
     bool isHovered = IsHover(cursor, worldPos, width, height);
 
     // reset state and flush pipeline
-    /*AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+    AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     AEGfxTextureSet(nullptr, 0, 0);
     AEGfxSetColorToMultiply(0.0f, 0.0f, 0.0f, 0.0f);
-    DrawMesh(whiteMesh, worldPos, 0.0f, 0.0f);*/
+    DrawMesh(whiteMesh, worldPos, 0.0f, 0.0f);
 
     // prepare for Texture Drawing
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE); 
@@ -173,6 +173,29 @@ static void DrawHoverSpriteSheet(AEVec2 worldPos, float width, float height, AEG
     AEGfxTextureSet(nullptr, 0, 0);
 }
 
+static void DrawCyclingHazard(AEVec2 worldPos, float width, float height, AEGfxTexture* hazardSpriteSheet, int totalHazards)
+{
+    // 1. Setup GPU for Texture Mode
+    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+
+    if (hazardSpriteSheet != nullptr && pMeshAnim != nullptr)
+    {
+        // Calculate which hazard to show
+        // use a slower speed than the player animation so players can actually read the hazard
+        int currentHazard = (globalAnimFrame / 10) % totalHazards;
+
+        float uStep = 1.0f / (float)totalHazards;
+
+        // 3. Bind the specific hazard frame from your sheet
+        AEGfxTextureSet(hazardSpriteSheet, (float)currentHazard * uStep, 1.0f);
+        DrawMesh(pMeshAnim, worldPos, width, height);
+    }
+
+    AEGfxTextureSet(nullptr, 0, 0);
+}
+
 // ========================================================
 //                 CORE SYSTEM LOGIC
 // ========================================================
@@ -197,7 +220,8 @@ void HowToPlay_Load()
     pTexShieldAnim = AEGfxTextureLoad("Assets/helmetrun.png");
     pTexSneaker = AEGfxTextureLoad("Assets/speed.png");
     pTexHourglass = AEGfxTextureLoad("Assets/PNG/Items/hourglass.png");
-    pTexMeteor = AEGfxTextureLoad("Assets/meteor.png");
+    //pTexMeteor = AEGfxTextureLoad("Assets/meteor.png");
+    pTexHazardCycle = AEGfxTextureLoad("Assets/Untitled.png");
 
     float u = 1.0f / ANIM_MESH_COLS;
     float v = 1.0f / ANIM_MESH_ROWS;
@@ -300,7 +324,8 @@ void HowToPlay_Draw()
     DrawHoverSpriteSheet({ GRID_COL_1_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexSneaker, nullptr, 1, 1);
     DrawHoverSpriteSheet({ GRID_COL_1_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexShieldIcon, pTexShieldAnim, 2, 6);
     DrawHoverSpriteSheet({ GRID_COL_2_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHourglass, nullptr, 1, 1);
-    DrawHoverSpriteSheet({ GRID_COL_2_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexMeteor, nullptr, 1, 1);
+    //DrawHoverSpriteSheet({ GRID_COL_2_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexMeteor, nullptr, 1, 1);
+    DrawCyclingHazard({ GRID_COL_2_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHazardCycle, 4);
 
     // 2. Batch Draw All Text Labels
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
@@ -357,5 +382,6 @@ void HowToPlay_Unload()
     if (pTexShieldAnim) AEGfxTextureUnload(pTexShieldAnim);
     if (pTexSneaker) AEGfxTextureUnload(pTexSneaker);
     if (pTexHourglass) AEGfxTextureUnload(pTexHourglass);
-    if (pTexMeteor) AEGfxTextureUnload(pTexMeteor);
+    //if (pTexMeteor) AEGfxTextureUnload(pTexMeteor);
+
 }
