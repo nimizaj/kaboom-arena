@@ -23,7 +23,7 @@ static float currentTimeScale = 1.0f;
 // Function: HandlePlayerDeath
 // ---------------------------------------------------------------------------
 void HandlePlayerDeath() {
-    // --- UPDATED: Check Helmet Stack ---
+    // --- Check Helmet Stack ---
     if (hamster.helmetLives > 0) {
         printf("Helmet Used! Remaining: %d\n", hamster.helmetLives - 1);
         hamster.helmetLives--; // Reduce stack by 1
@@ -46,6 +46,7 @@ void HandlePlayerDeath() {
         // Reset Powerups on Death (Reset to base values)
         hamster.speedMultiplier = 1.0f;
         hamster.helmetLives = 0;
+        hamster.tripleJumpTimer = 0.0f; // <-- Reset Triple Jump
 
         hamster.invincibilityTimer = 2.0f;
     }
@@ -102,7 +103,6 @@ void Level1_Init()
             { 200, 100},  // Platform 6
             { 300, 150}, // Platform 7
             { 550, 0},  // Platform 8 (Right-most)
-
     };
 
     for (int i = 0; i < 14; ++i) {
@@ -126,7 +126,7 @@ void Level1_Update()
         if (!showDebugHitboxes) hamster.isFlying = false; // Turn off fly when exiting debug
     }
 
-    // --- NEW: TIME DILATION (SLOW-MO) ---
+    // --- TIME DILATION (SLOW-MO) ---
     currentTimeScale = 1.0f;
     if (showDebugHitboxes && AEInputCheckCurr(AEVK_LSHIFT)) {
         currentTimeScale = 0.1f; // 10% speed
@@ -137,7 +137,7 @@ void Level1_Update()
     float original_dt = g_dt;
     g_dt *= currentTimeScale;
 
-    // --- NEW: DEBUG CONTROLS ---
+    // --- DEBUG CONTROLS ---
     if (showDebugHitboxes) {
         // Toggle Fly Mode
         if (AEInputCheckTriggered(AEVK_F)) hamster.isFlying = !hamster.isFlying;
@@ -185,22 +185,24 @@ void Level1_Update()
 
         if (CollisionIntersection_RectRect(playerAABB, puAABB)) {
 
-            // --- UPDATED LOGIC: Stacking Enabled ---
+            // Position the text slightly above the player's screen center
+            float textSpawnX = 0.0f;
+            float textSpawnY = 0.2f;
+
             if (powerUps[i].type == PU_SNEAKER) {
-                printf("Got Sneakers!\n");
-                // Add 0.5 to multiplier (Stacking)
-                hamster.speedMultiplier += 0.5f;
+                // VIBRANT GREEN
+                UI_SpawnFloatingText(0.0f, 0.2f, "Triple Jump!", 0.0f, 1.0f, 0.2f);
+                hamster.tripleJumpTimer = 8.0f; // Give 8 seconds of Triple Jump
             }
             else if (powerUps[i].type == PU_HELMET) {
-                printf("Got Helmet!\n");
-                // Add 1 to lives (Stacking)
-                hamster.helmetLives++;
+                // ELECTRIC BLUE
+                UI_SpawnFloatingText(0.0f, 0.2f, "Shielded!", 0.2f, 0.6f, 1.0f);
             }
-            // Check for Hourglass
             else if (powerUps[i].type == PU_HOURGLASS) {
-                printf("Got Hourglass! Difficulty Reset!\n");
-                Hazard_ResetDifficulty(); // Slows meteors back down
-                hamster.score += 500.0f;
+                // BRIGHT GOLD
+                UI_SpawnFloatingText(0.0f, 0.2f, "Meteors Slowed!", 1.0f, 0.9f, 0.0f);
+                const float SLOW_DURATION = 5.0f;
+                const float SLOW_FACTOR = 0.5f; // 50% speed
             }
 
             powerUps[i].active = false;
@@ -218,7 +220,7 @@ void Level1_Update()
         meteorAABB.max.y = meteors[i].y + (meteors[i].size / 2.0f);
 
         if (CollisionIntersection_RectRect(playerAABB, meteorAABB)) {
-            // --- UPDATED: GOD MODE (Only take damage if debug hitboxes are OFF) ---
+            // --- GOD MODE (Only take damage if debug hitboxes are OFF) ---
             if (hamster.invincibilityTimer <= 0.0f && !showDebugHitboxes) {
                 HandlePlayerDeath();
             }
@@ -226,7 +228,7 @@ void Level1_Update()
     }
 
     // Platform Collisions
-    // --- UPDATED: Skip gravity and platforms if flying ---
+    // --- Skip gravity and platforms if flying ---
     if (!hamster.isFlying) {
         hamster.isGrounded = 0;
         for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
@@ -244,6 +246,9 @@ void Level1_Update()
                     hamster.position.y = platformTop + playerHalfHeight;
                     hamster.velocity.y = 0;
                     hamster.isGrounded = 1;
+
+                    // Reset jump charges dynamically based on powerup!
+                    hamster.jumpsRemaining = (hamster.tripleJumpTimer > 0.0f) ? 2 : 1;
                 }
             }
         }
@@ -355,7 +360,6 @@ void Level1_Draw()
         }
     }
 
-    // --- UPDATED: Get the speed and pass it to UI_Draw ---
     float currentMeteorSpeed = Hazard_GetMeteorSpeed();
     UI_Draw(&hamster, showDebugHitboxes, hamster.isFlying, currentTimeScale, currentMeteorSpeed);
 }

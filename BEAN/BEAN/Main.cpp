@@ -12,15 +12,20 @@
 #include <math.h>
 #include "HowToPlay.hpp"
 #include "Modifiers.hpp"
+#include "UI.hpp" 
+#include "Environment.hpp"
 
 // 9 zeroes for the 9 modifiers, and 1.0f for the starting multiplier
 GameModifiers activeMods = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0f };
 
 // Primary Game States
 float g_dt;
+
+// Starting States
 GameState currentState = GS_START;
 GameState nextState = GS_START;
 GameState prevState;
+
 int gGameRunning = 1;
 
 // Viewport Coordinates
@@ -40,11 +45,20 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     SFX_Load();
     HowToPlay_Load();
 
-    // Default backdrop paint
+    // Force Environment (mountains/trees) to initialize before the window opens
+    Level1_Init();
+
+    // Default backdrop paint (Sky Blue)
     AEGfxSetBackgroundColor(0.2f, 0.8f, 1.0f);
 
     while (gGameRunning)
     {
+        AEFrameRateControllerReset();
+        g_dt = (float)AEFrameRateControllerGetFrameTime();
+
+        // Always update UI texts so they float smoothly
+        UI_UpdateFloatingTexts(g_dt);
+
         // --- Transition Check ---
         if (nextState != currentState || nextState == GS_RESTART)
         {
@@ -73,26 +87,28 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             else if (currentState == GS_QUIT) gGameRunning = 0;
         }
 
-        AEFrameRateControllerReset();
-        g_dt = (float)AEFrameRateControllerGetFrameTime();
         AESysFrameStart();
 
         switch (currentState)
         {
         case GS_START:
+            AEGfxSetCamPosition(0, 0);
             start_update();
+            // Left blank intentionally so the DigiPen logo is clean
             start_draw();
             break;
 
         case GS_MODIFIERS:
             AEGfxSetCamPosition(0, 0);
             Modifiers_Update();
+            Environment_Draw(); // <-- Draws ONLY mountains/sky
             Modifiers_Draw();
             break;
 
         case GS_MENU:
             AEGfxSetCamPosition(0, 0);
             MainMenu_Update();
+            Environment_Draw(); // <-- Draws ONLY mountains/sky
             MainMenu_Draw();
             break;
 
@@ -101,12 +117,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             // 1. Logic Update
             Level1_Update();
 
-			// Viewport Smoothing and Boundary Clamping
+            // Viewport Smoothing and Boundary Clamping
             float followSpeed = 0.1f;
             camX += (hamster.position.x - camX) * followSpeed;
             camY += (hamster.position.y - camY) * followSpeed;
 
-            // Strict Boundary Box (Prevents camera from showing out-of-bounds areas)
+            // Strict Boundary Box 
             float limitX = 800.0f;
             float limitY = 150.0f;
 
@@ -119,37 +135,27 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             float finalX = (float)((int)(camX + 0.5f));
             float finalY = (float)((int)(camY + 0.5f));
 
-
             // Set Camera to follow the player for the World Draw
             AEGfxSetCamPosition(finalX, finalY);
+
+            // <-- THIS draws the whole game (Background + Player + Meteors + HUD)
             Level1_Draw();
 
-			// Full Screen Damage Flash Overlay
+            // Full Screen Damage Flash Overlay
             if (hamster.justTookDamage > 0)
             {
-                // 1. Reset Camera State specifically for this draw
                 AEGfxSetCamPosition(0.0f, 0.0f);
-
                 AEGfxSetRenderMode(AE_GFX_RM_COLOR);
                 AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-                // 2. Clear all World/Camera math using an Identity Matrix
                 AEMtx33 identity;
                 AEMtx33Identity(&identity);
 
-                // In Raw Screen Space:
-                // -1 is left/bottom edge, 1 is right/top edge. 
-                // Scaling by 2.0 covers the entire viewport perfectly.
                 AEMtx33Scale(&identity, 2.0f, 2.0f);
                 AEGfxSetTransform(identity.m);
 
-                // 3. Set Color: Red with 40% transparency
                 AEGfxSetColorToAdd(1.0f, 0.0f, 0.0f, 0.4f);
-
-                // 4. Draw using your standard player mesh for the shape
                 AEGfxMeshDraw(hamster.pMeshStand, AE_GFX_MDM_TRIANGLES);
-
-                // 5. Cleanup: Reset color so the rest of the game isn't red
                 AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
             }
         }
@@ -158,18 +164,21 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         case GS_GAMEOVER:
             AEGfxSetCamPosition(0, 0);
             Gameover_Update();
+            Environment_Draw(); // <-- Draws ONLY mountains/sky
             Gameover_Draw();
             break;
 
         case GS_HOWTOPLAY:
             AEGfxSetCamPosition(0, 0);
             HowToPlay_Update();
+            Environment_Draw(); // <-- Draws ONLY mountains/sky
             HowToPlay_Draw();
             break;
 
         case GS_SETTINGS:
             AEGfxSetCamPosition(0.0f, 0.0f);
             Settings_Update();
+            Environment_Draw(); // <-- Draws ONLY mountains/sky
             Settings_Draw();
             break;
         }

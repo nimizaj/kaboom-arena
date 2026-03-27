@@ -1,7 +1,6 @@
 #pragma once
 #include "AEEngine.h"
 
-
 // A simple 2D vector struct to hold X and Y coordinates.
 struct Vec2 { float x, y; };
 
@@ -31,7 +30,7 @@ struct Player
     PlayerState currentState; // Current state tracker
     int lives;          // How many times the player can die
     int isGrounded;     // 1 if touching the floor, 0 if in the air
-    int jumpsRemaining; // Used for double jumping (2 = full, 1 = one jump left, 0 = empty)
+    int jumpsRemaining; // Used for double/triple jumping
     float score;        // Current player score
 
     // --- Advanced Mobility Timers ---
@@ -42,6 +41,7 @@ struct Player
     float dashCooldown;       // How long until the player can dash again
     float squashTimer;        // How long the landing "squash" animation lasts
     float hitstunTimer;       // Freezes input during knockback
+    float tripleJumpTimer;    // How long the Triple Jump power-up lasts
 
     // Double-Tap Timers
     float doubleTapLeft;      // Window to press 'A' or 'LEFT' a second time
@@ -52,7 +52,6 @@ struct Player
     float speedMultiplier;    // 1.0 is normal speed, 1.5 makes the player 50% faster
 
     // --- Graphics ---
-    //AEGfxVertexList* pMesh;   // The geometric shape drawn by the GPU
     AEGfxTexture* pTexture;   // The image/spritesheet used for the player
     AEGfxTexture* pTexWalk;
     AEGfxTexture* pTexStand;

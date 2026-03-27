@@ -18,6 +18,7 @@
 #define PLAYER_SIZE        70.0f   
 #define PLAYER_DASH_SPEED  1200.0f 
 #define PLAYER_MAX_FALL   -2500.0f 
+#define PLAYER_TERMINAL_VEL -1000.0f
 
 Player hamster;
 
@@ -76,7 +77,10 @@ void Player_Init(Player* pPlayer, float startX, float startY)
 
     pPlayer->facingDirection = 1;
     pPlayer->isGrounded = 0;
-    pPlayer->jumpsRemaining = 2;
+
+    // Base jump gives exactly 1 air jump (Double Jump total)
+    pPlayer->jumpsRemaining = 1;
+
     pPlayer->score = 0.0f;
 
     // [MODIFIER: FRAGILE] Start with 1 life instead of 3
@@ -85,6 +89,7 @@ void Player_Init(Player* pPlayer, float startX, float startY)
     // Reset all power-ups and timers
     pPlayer->helmetLives = 0;
     pPlayer->speedMultiplier = 1.0f;
+    pPlayer->tripleJumpTimer = 0.0f; // Initialize new timer
 
     pPlayer->invincibilityTimer = 0.0f;
     pPlayer->coyoteTimer = 0.0f;
@@ -128,6 +133,15 @@ void Player_Update(Player* pPlayer)
     if (pPlayer->doubleTapLeft > 0.0f) pPlayer->doubleTapLeft -= dt;
     if (pPlayer->doubleTapRight > 0.0f) pPlayer->doubleTapRight -= dt;
     if (pPlayer->footstepTimer > 0.0f) pPlayer->footstepTimer -= dt;
+
+    // --- NEW: Triple Jump Timer Tick ---
+    if (pPlayer->tripleJumpTimer > 0.0f) {
+        pPlayer->tripleJumpTimer -= dt;
+        // If power-up expires mid-air, take away the extra air jump instantly!
+        if (pPlayer->tripleJumpTimer <= 0.0f && pPlayer->jumpsRemaining > 1) {
+            pPlayer->jumpsRemaining = 1;
+        }
+    }
 
     // --- Input Processing ---
     bool moveLeft = AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT);
@@ -322,7 +336,10 @@ void Player_Update(Player* pPlayer)
                 pPlayer->position.y += overlapBottom;
                 pPlayer->velocity.y = 0;
                 pPlayer->isGrounded = 1;
-                pPlayer->jumpsRemaining = 2;
+
+                // --- UPDATED JUMP RESET LOGIC ---
+                // If the power-up is active, you get 2 air jumps. Otherwise, just 1.
+                pPlayer->jumpsRemaining = (pPlayer->tripleJumpTimer > 0.0f) ? 2 : 1;
             }
 
             // Re-sync AABB for the next platform check
@@ -460,10 +477,10 @@ void Player_Draw(Player* pPlayer)
         if (blinkCycle % 2 == 0) return;
     }
 
-    // Power-Up Color Tints
-    if (pPlayer->helmetLives > 0 && pPlayer->speedMultiplier > 1.0f) AEGfxSetColorToAdd(0.8f, 0.0f, 1.0f, 0.0f);
+    // Use TripleJumpTimer to trigger the visual blue tint
+    if (pPlayer->helmetLives > 0 && pPlayer->tripleJumpTimer > 0.0f) AEGfxSetColorToAdd(0.8f, 0.0f, 1.0f, 0.0f);
     else if (pPlayer->helmetLives > 0) AEGfxSetColorToAdd(0.8f, 0.7f, 0.0f, 0.0f);
-    else if (pPlayer->speedMultiplier > 1.0f) AEGfxSetColorToAdd(0.0f, 0.5f, 1.0f, 0.0f);
+    else if (pPlayer->tripleJumpTimer > 0.0f) AEGfxSetColorToAdd(0.0f, 0.5f, 1.0f, 0.0f);
     else AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
 
     bool isMoving = (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded);
@@ -473,13 +490,13 @@ void Player_Draw(Player* pPlayer)
         currentMesh = pPlayer->pMeshWalk;
         AEGfxTexture* activeTex = nullptr;
 
-        // Smart Texture Selection (Checks buffs)
+        // Smart Texture Selection uses TripleJumpTimer now
         if (pPlayer->helmetLives > 0) {
-            if (pPlayer->speedMultiplier > 1.0f) activeTex = pPlayer->pTexHelmetRun;
+            if (pPlayer->tripleJumpTimer > 0.0f) activeTex = pPlayer->pTexHelmetRun;
             else activeTex = pPlayer->pTexHelmetWalk;
         }
         else {
-            if (pPlayer->speedMultiplier > 1.0f) activeTex = pPlayer->pTexRun;
+            if (pPlayer->tripleJumpTimer > 0.0f) activeTex = pPlayer->pTexRun;
             else activeTex = pPlayer->pTexWalk;
         }
 
