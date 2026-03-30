@@ -15,7 +15,8 @@ enum SoundID
     SFX_DEATH,          // Hamster falling off screen or getting hit
     SFX_HOVER,          // When user is hovering on a button
     BGM_GAMEPLAY,       // Background music
-    SFX_MAX             // Automatically count how many items are in an enum list
+    SFX_WIN,             // When user makes it onto the leaderboard
+    SFX_MAX            // Automatically count how many items are in an enum list
 };
 
 extern AEAudioGroup bgmGroup;

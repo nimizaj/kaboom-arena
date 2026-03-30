@@ -162,20 +162,32 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         break;
 
         case GS_GAMEOVER:
-            AEGfxSetCamPosition(0, 0);
+            AEGfxSetCamPosition(camX, camY);
+            Environment_Draw();
+            AEGfxSetCamPosition(0.0f, 0.0f);
             Gameover_Update();
-            Environment_Draw(); // <-- Draws ONLY mountains/sky
             Gameover_Draw();
             break;
 
         case GS_HOWTOPLAY:
+            if (prevState == GS_PLAYING) {
+                AEGfxSetCamPosition(camX, camY);
+                Environment_Draw();
+            }
+            else {
+                AEGfxSetCamPosition(0.0f, 0.0f);
+                Environment_Draw();
+            }
             AEGfxSetCamPosition(0, 0);
             HowToPlay_Update();
-            Environment_Draw(); // <-- Draws ONLY mountains/sky
             HowToPlay_Draw();
             break;
 
         case GS_SETTINGS:
+            if (prevState == GS_PLAYING) {
+                AEGfxSetCamPosition(camX, camY);
+                Environment_Draw();
+            }
             AEGfxSetCamPosition(0.0f, 0.0f);
             Settings_Update();
             Environment_Draw(); // <-- Draws ONLY mountains/sky

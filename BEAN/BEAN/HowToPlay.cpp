@@ -274,7 +274,9 @@ void HowToPlay_Update()
 
 void HowToPlay_Draw()
 {
-    AEGfxSetBackgroundColor(BG_R, BG_G, BG_B);
+    if (prevState != GS_PLAYING && prevState != GS_MENU) {
+        AEGfxSetBackgroundColor(BG_R, BG_G, BG_B);
+    }
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -296,13 +298,13 @@ void HowToPlay_Draw()
     float keysBaseY = CONTROLS_BASE_Y + scrollWorld;
 
     // WASD visual keys
-    //DrawInteractiveKey("W", { WASD_CLUSTER_X, keysBaseY + KEY_GAP }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_W), CHAR_OFFSET_X);
+    DrawInteractiveKey("W", { WASD_CLUSTER_X, keysBaseY + KEY_GAP }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_W), CHAR_OFFSET_X);
     DrawInteractiveKey("A", { WASD_CLUSTER_X - KEY_GAP, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_A), CHAR_OFFSET_X);
     DrawInteractiveKey("S", { WASD_CLUSTER_X, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_S), CHAR_OFFSET_X);
     DrawInteractiveKey("D", { WASD_CLUSTER_X + KEY_GAP, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_D), CHAR_OFFSET_X);
 
     // Arrows visual keys
-    //DrawInteractiveKey("^", { ARROW_CLUSTER_X, keysBaseY + KEY_GAP }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_UP), CHAR_OFFSET_X);
+    DrawInteractiveKey("^", { ARROW_CLUSTER_X, keysBaseY + KEY_GAP }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_UP), CHAR_OFFSET_X);
     DrawInteractiveKey("<", { ARROW_CLUSTER_X - KEY_GAP, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_LEFT), CHAR_OFFSET_X);
     DrawInteractiveKey("v", { ARROW_CLUSTER_X, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_DOWN), CHAR_OFFSET_X);
     DrawInteractiveKey(">", { ARROW_CLUSTER_X + KEY_GAP, keysBaseY }, KEY_SIZE, KEY_SIZE, AEInputCheckCurr(AEVK_RIGHT), CHAR_OFFSET_X);

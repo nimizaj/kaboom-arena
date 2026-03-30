@@ -22,7 +22,7 @@ void DrawMesh(AEGfxVertexList* mesh, AEVec2 position, float w, float h);
 // --- Math/UI Helpers ---
 bool PointInRect(AEVec2 p, AEVec2 rectCenter, float w, float h);
 AEVec2 GetCursorPosition();
-void PrintText(s8 font, const char* text, float x, float y);
+void PrintText(s8 font, const char* text, float x, float y, float r = 1.f, float g = 1.f, float b = 1.f, float a = 1.f);
 bool IsHover(AEVec2 cursor, AEVec2 pos, float width = buttonWidth, float height = buttonHeight);
 void DrawButton(AEGfxVertexList* normalMesh, AEGfxVertexList* hoverMesh, AEVec2 pos, bool isHovered, float width = buttonWidth, float height = buttonHeight);
 void PrintTextGroup(s8 font, const char** textArray, int textCount, float startX, float startY, float lineSpacing);
