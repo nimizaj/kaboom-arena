@@ -7,9 +7,10 @@
 #include "Player.hpp"
 
 extern Player hamster;
-
 extern float camX;
 extern float camY;
+
+extern GameState currentState;
 
 Platform Platforms[GET_PLATFORM_INSTANCE_NUM];
 
@@ -79,7 +80,8 @@ void DrawLayer(AEGfxTexture* pTex, float cameraX, float cameraY, float parallaxF
 
 void Environment_Draw()
 {
-    if (!pMeshPlatform) return;
+    // Use pMeshBG here just to be safe
+    if (!pMeshBG) return;
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
@@ -95,17 +97,27 @@ void Environment_Draw()
     // Calculates the smooth up and down motion
     float cloudBobOffset = sinf(cloudTime * 1.5f) * 20.0f;
 
+    float drawX = camX;
+    float drawY = camY;
+
+    // If we are in ANY menu screen, the engine camera resets to 0,0.
+    // We must force the background to draw at 0,0 so it doesn't get left behind!
+    if (currentState != GS_PLAYING) {
+        drawX = 0.0f;
+        drawY = 0.0f;
+    }
+
     // Layer 1: Sky (No offset)
-    DrawLayer(pTexBG1, camX, camY, 0.0f, 0.0f);
+    DrawLayer(pTexBG1, drawX, drawY, 0.0f, 0.0f);
 
     // Layer 2: Clouds (Pass in our new cloudBobOffset!)
-    DrawLayer(pTexBG2, camX, camY, 0.2f, cloudBobOffset);
+    DrawLayer(pTexBG2, drawX, drawY, 0.2f, cloudBobOffset);
 
     // Layer 3: Far Hills (No offset)
-    DrawLayer(pTexBG3, camX, camY, 0.4f, 0.0f);
+    DrawLayer(pTexBG3, drawX, drawY, 0.4f, 0.0f);
 
     // Layer 4: Near Hills/Trees (No offset)
-    DrawLayer(pTexBG4, camX, camY, 0.6f, 0.0f);
+    DrawLayer(pTexBG4, drawX, drawY, 0.6f, 0.0f);
 }
 
 void Environment_Free() {}
