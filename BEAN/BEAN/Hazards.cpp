@@ -212,9 +212,11 @@ void Hazard_Draw() {
 void Hazard_DrawOverlay(float playerX, float playerY) {
     if (!isDarknessActive || !pMeshMeteor) return;
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
     AEGfxSetColorToMultiply(0.0f, 0.0f, 0.0f, 1.0f);
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
     float holeRad = 300.0f;
-    float bigSize = 2000.0f;
+    float bigSize = 4000.0f;
     AEMtx33 s, tr, m;
     // Top
     AEMtx33Scale(&s, bigSize * 2, bigSize);

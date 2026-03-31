@@ -25,6 +25,7 @@ struct ModifierUI {
 };
 
 static s8 modFont = -1;
+static s8 descFont = -1;
 static AEGfxVertexList* whiteMesh = nullptr;
 static float scrollAmount = 0.0f; // 0.0 to 1.0
 
@@ -34,7 +35,7 @@ static ModifierUI modList[] = {
     {"Fragile", "You only have 1 Life.", &activeMods.fragile, 1.0f},
     {"Slow Mode", "Movement speed is reduced.", &activeMods.slowMode, 0.5f},
     {"No Dash", "Dashing ability is disabled.", &activeMods.noDash, 0.5f},
-    {"Chonk Mode", "Larger Hammy and harder to move..", &activeMods.chonkMode, 0.5f},
+    {"Chonk Mode", "Larger Hammy and harder to move.", &activeMods.chonkMode, 0.5f},
     {"Meteor Shower", "Fireballs rains down faster.", &activeMods.armageddon, 1.0f},
     {"Item Drought", "Power-ups spawn less often.", &activeMods.itemDrought, 1.0f},
     {"Heavyweight", "Falls faster, higher gravity.", &activeMods.heavyweight, 0.5f}
@@ -43,6 +44,7 @@ static const int numMods = sizeof(modList) / sizeof(ModifierUI);
 
 void Modifiers_Load() {
     modFont = AEGfxCreateFont("Assets/buggy-font.ttf", 30);
+    descFont = AEGfxCreateFont("Assets/buggy-font.ttf", 18);
 
     // Create white mesh for scrollbar (similar to your HowToPlay_Load)
     AEGfxMeshStart();
@@ -114,25 +116,30 @@ void Modifiers_Draw() {
         float currentY = LIST_START_Y_WORLD - (i * ROW_SPACING_WORLD) + scrollOffset;
         float currentYnew = currentY / 450.0f;
 
-        if (currentYnew > 0.75f || currentYnew < -0.6f) continue;
+        if (currentYnew > 0.6f || currentYnew < -0.6f) continue;
 
         bool active = *(modList[i].flag);
 
         // 1. Draw Modifier Name
         PrintText(modFont, modList[i].name, -0.8f, currentYnew + 0.05f);
 
-        // 2. Draw ON BOX
+        // 2. Draw Description (Below name, smaller font) 
+        // We use a slight gray color and offset it downwards (-0.04f)
+        AEGfxSetColorToMultiply(0.7f, 0.7f, 0.7f, 1.0f);
+        PrintText(descFont, modList[i].desc, -0.8f, currentYnew - 0.04f);
+
+        // 3. Draw ON BOX
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
         if (active) AEGfxSetColorToMultiply(0.0f, 0.8f, 0.0f, 1.0f); // Bright Green if ON
         else AEGfxSetColorToMultiply(0.5f, 0.0f, 0.0f, 1.0f);        // Dark Red if not selected
         DrawMesh(whiteMesh, { 300.0f, currentY + 20.0f }, 150.0f, 80.0f);
 
-        // 3. Draw OFF BOX
+        // 4. Draw OFF BOX
         if (!active) AEGfxSetColorToMultiply(0.8f, 0.0f, 0.0f, 1.0f); // Bright Red if OFF
         else AEGfxSetColorToMultiply(0.0f, 0.5f, 0.0f, 1.0f);         // Dark Green if not selected
         DrawMesh(whiteMesh, { 450.0f, currentY + 20.0f }, 150.0f, 80.0f);
 
-        // 4. Draw Button Text
+        // 5. Draw Button Text
         AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
         AEGfxSetColorToMultiply(1, 1, 1, 1);
         PrintText(modFont, "ON", 0.33f, currentYnew);
@@ -159,5 +166,6 @@ void Modifiers_Draw() {
 void Modifiers_Free() {
     if (whiteMesh) AEGfxMeshFree(whiteMesh);
     if (modFont >= 0) AEGfxDestroyFont(modFont);
+    if (descFont >= 0) AEGfxDestroyFont(descFont);
 }
 

@@ -477,12 +477,6 @@ void Player_Draw(Player* pPlayer)
         if (blinkCycle % 2 == 0) return;
     }
 
-    // Use TripleJumpTimer to trigger the visual blue tint
-    if (pPlayer->helmetLives > 0 && pPlayer->tripleJumpTimer > 0.0f) AEGfxSetColorToAdd(0.8f, 0.0f, 1.0f, 0.0f);
-    else if (pPlayer->helmetLives > 0) AEGfxSetColorToAdd(0.8f, 0.7f, 0.0f, 0.0f);
-    else if (pPlayer->tripleJumpTimer > 0.0f) AEGfxSetColorToAdd(0.0f, 0.5f, 1.0f, 0.0f);
-    else AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-
     bool isMoving = (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded);
     AEGfxVertexList* currentMesh = nullptr;
 
@@ -515,10 +509,13 @@ void Player_Draw(Player* pPlayer)
     AEMtx33Concat(&result, &trans, &scale);
     AEGfxSetTransform(result.m);
 
-    // [MODIFIER: SHADOW HAMSTER] Only draw the body if OFF
+    // [MODIFIER: INVISIBLE HAMSTER] Only draw the body if OFF
     if (activeMods.shadowHamster == 0) {
         AEGfxMeshDraw(currentMesh, AE_GFX_MDM_TRIANGLES);
     }
+    // --- RESET GRAPHICS STATE TO PREVENT COLOR LEAK ---
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); // Reset to neutral texture colors
+    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);      // Remove any extra glow/tint
 }
 
 // ========================================================
