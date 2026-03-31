@@ -10,6 +10,8 @@ static float fadeAlpha = 1.f;
 static float fadeSpeed = 0.8f;
 static bool fadeIn = true;
 static bool fadeOut = false;
+static float logoWidth = 0.0f;
+static float logoHeight = 0.0f;
 
 //pause
 static float pause = 1.f; //logo will be visible for 2 secs
@@ -38,7 +40,6 @@ void start_init() {
 	timer = 0.f;
 
 	pTex = AEGfxTextureLoad("Assets/DigiPen_Singapore_WEB_BLACK.png");
-
 }
 
 void start_update() {
@@ -91,8 +92,8 @@ void start_draw() {
 		AEGfxTextureSet(pTex, 0, 0);
 		AEGfxSetBlendMode(AE_GFX_BM_NONE);
 
-		// Draw at center of screen, size 800x400
-		DrawMesh(start, { 0, 0 }, 800.f, 400.f);
+		// Draw at center of screen, size is actual image size
+		DrawMesh(start, { 0, 0 }, 1524.f, 445.f);
 
 		printText(gFont, "Hit \"Space\" to enter mainmenu", { -0.15f, -0.85f });
 	}

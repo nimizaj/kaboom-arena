@@ -32,7 +32,7 @@ const float MAX_SCROLL = 1.0f;
 // --- Section Anchors (Y-Axis) ---
 const float TITLE_Y = 0.70f;
 const float GOAL_START_Y = 0.4f;
-const float CONTROLS_START_Y = 0.f;
+const float CONTROLS_START_Y = 0.05f;
 const float CONTROLS_BASE_Y = -110.0f;
 const float ITEMS_TITLE_OFFSET = 200.0f;
 const float BACK_BTN_BASE_Y = -700.0f;
@@ -132,7 +132,6 @@ static void DrawInteractiveKey(const char* label, AEVec2 worldPos, float width, 
 static void DrawHoverSpriteSheet(AEVec2 worldPos, float width, float height, AEGfxTexture* staticIcon, AEGfxTexture* spriteSheet, int columns, int totalFrames)
 {
     AEVec2 cursor = GetCursorPosition();
-    bool isHovered = IsHover(cursor, worldPos, width, height);
 
     // reset state and flush pipeline
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
@@ -146,7 +145,7 @@ static void DrawHoverSpriteSheet(AEVec2 worldPos, float width, float height, AEG
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
     AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
 
-    if (isHovered && spriteSheet != nullptr && pMeshAnim != nullptr)
+    if (spriteSheet != nullptr && pMeshAnim != nullptr)
     {
         int safeFrame = globalAnimFrame % totalFrames;
         int column = safeFrame % columns;
@@ -323,9 +322,8 @@ void HowToPlay_Draw()
 
     // 1. Batch Draw All Images
     DrawHoverSpriteSheet({ GRID_COL_1_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexSneaker, nullptr, 1, 1);
-    DrawHoverSpriteSheet({ GRID_COL_1_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexShieldIcon, pTexShieldAnim, 2, 6);
+    DrawHoverSpriteSheet({ GRID_COL_1_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexShieldIcon, nullptr, 1, 1);
     DrawHoverSpriteSheet({ GRID_COL_2_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHourglass, nullptr, 1, 1);
-    //DrawHoverSpriteSheet({ GRID_COL_2_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexMeteor, nullptr, 1, 1);
     DrawCyclingHazard({ GRID_COL_2_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHazardCycle, 4);
 
     // 2. Batch Draw All Text Labels
