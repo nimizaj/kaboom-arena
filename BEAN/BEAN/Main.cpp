@@ -15,8 +15,9 @@
 #include "UI.hpp" 
 #include "Environment.hpp"
 
-// 9 zeroes for the 9 modifiers, and 1.0f for the starting multiplier
-GameModifiers activeMods = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0f };
+// --- Global Variable Definitions ---
+// The constructor in Main.hpp handles the default values (all false, 1.0f multiplier)
+GameModifiers activeMods;
 
 // Primary Game States
 float g_dt;
