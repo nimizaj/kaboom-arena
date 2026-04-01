@@ -1,5 +1,5 @@
 #include "Modifiers.hpp"
-#include "Main.hpp"
+#include "GameConfig.hpp"
 #include "AEEngine.h"
 #include "SFX.hpp"
 #include "Utils.hpp" 

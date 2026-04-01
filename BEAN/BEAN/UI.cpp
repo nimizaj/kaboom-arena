@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-#include "Main.hpp"
+#include "GameConfig.hpp"
 
 static s8 fontId = -1;
 static char strBuffer[256];

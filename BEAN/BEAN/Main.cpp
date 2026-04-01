@@ -1,3 +1,4 @@
+// path: BEAN/BEAN/Main.cpp
 #include "Main.hpp"
 #include "AEEngine.h"
 #include "Levels.hpp"
@@ -8,35 +9,39 @@
 #include "SFX.hpp"
 #include "Utils.hpp"
 #include "Start.hpp"
-#include <stdio.h>
-#include <math.h>
 #include "HowToPlay.hpp"
 #include "Modifiers.hpp"
-#include "UI.hpp" 
+#include "UI.hpp"
 #include "Environment.hpp"
 
-// --- Global Variable Definitions ---
-// The constructor in Main.hpp handles the default values (all false, 1.0f multiplier)
-GameModifiers activeMods;
+#include <stdio.h>
+#include <math.h>
 
-// Primary Game States
-float g_dt;
+// Runtime globals belong here, not in GameConfig.hpp.
+float g_dt = 0.0f;
 
-// Starting States
 GameState currentState = GS_START;
 GameState nextState = GS_START;
-GameState prevState;
+GameState prevState = GS_START;
 
 int gGameRunning = 1;
 
-// Viewport Coordinates
+// Camera globals stay here for commit 1.
+// They can move into Camera.cpp in a later refactor.
 float camX = 0.0f;
 float camY = 0.0f;
 float screenShakeTimer = 0.0f;
 
-int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPWSTR lpCmdLine, _In_ int nCmdShow)
+int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
+    _In_opt_ HINSTANCE hPrevInstance,
+    _In_ LPWSTR lpCmdLine,
+    _In_ int nCmdShow)
 {
-    if (AESysInit(hInstance, nCmdShow, 1600, 900, 1, 60, true, NULL) == 0) return 0;
+    (void)hPrevInstance;
+    (void)lpCmdLine;
+
+    if (AESysInit(hInstance, nCmdShow, 1600, 900, 1, 60, true, NULL) == 0)
+        return 0;
 
     start_init();
     Level1_Load();
@@ -47,10 +52,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     SFX_Load();
     HowToPlay_Load();
 
-    // Force Environment (mountains/trees) to initialize before the window opens
+    // Force environment and gameplay resources to initialize before first render.
     Level1_Init();
 
-    // Default backdrop paint (Sky Blue)
+    // Default backdrop paint.
     AEGfxSetBackgroundColor(0.2f, 0.8f, 1.0f);
 
     while (gGameRunning)
@@ -58,10 +63,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         AEFrameRateControllerReset();
         g_dt = (float)AEFrameRateControllerGetFrameTime();
 
-        // Always update UI texts so they float smoothly
+        // Keep UI floating text updated across all states.
         UI_UpdateFloatingTexts(g_dt);
 
-        // --- Transition Check ---
+        // Handle state transitions before frame rendering.
         if (nextState != currentState || nextState == GS_RESTART)
         {
             AEGfxTextureSet(nullptr, 0, 0);
@@ -73,20 +78,29 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             prevState = currentState;
             currentState = nextState;
 
-            if ((currentState == GS_PLAYING || currentState == GS_RESTART) && prevState != GS_SETTINGS) {
+            if ((currentState == GS_PLAYING || currentState == GS_RESTART) &&
+                prevState != GS_SETTINGS)
+            {
                 Level1_Init();
 
-                // Snap viewport to hamster immediately to prevent sweeping motion
+                // Snap camera to player immediately after init/restart.
                 camX = hamster.position.x;
                 camY = hamster.position.y;
 
-                if (currentState == GS_RESTART) {
+                if (currentState == GS_RESTART)
+                {
                     currentState = GS_PLAYING;
                     nextState = GS_PLAYING;
                 }
             }
-            else if (currentState == GS_GAMEOVER) Gameover_Init();
-            else if (currentState == GS_QUIT) gGameRunning = 0;
+            else if (currentState == GS_GAMEOVER)
+            {
+                Gameover_Init();
+            }
+            else if (currentState == GS_QUIT)
+            {
+                gGameRunning = 0;
+            }
         }
 
         AESysFrameStart();
@@ -94,67 +108,60 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         switch (currentState)
         {
         case GS_START:
-            AEGfxSetCamPosition(0, 0);
+            AEGfxSetCamPosition(0.0f, 0.0f);
             start_update();
-            // Left blank intentionally so the DigiPen logo is clean
             start_draw();
             break;
 
         case GS_MODIFIERS:
-            AEGfxSetCamPosition(0, 0);
+            AEGfxSetCamPosition(0.0f, 0.0f);
             Modifiers_Update();
-            Environment_Draw(); // <-- Draws ONLY mountains/sky
+            Environment_Draw();
             Modifiers_Draw();
             break;
 
         case GS_MENU:
-            AEGfxSetCamPosition(0, 0);
+            AEGfxSetCamPosition(0.0f, 0.0f);
             MainMenu_Update();
-            Environment_Draw(); // <-- Draws ONLY mountains/sky
+            Environment_Draw();
             MainMenu_Draw();
             break;
 
         case GS_PLAYING:
         {
-            // 1. Logic Update
             Level1_Update();
 
-            // Viewport Smoothing and Boundary Clamping
-            float followSpeed = 0.1f;
+            // Smooth follow camera for current static-arena implementation.
+            const float followSpeed = 0.1f;
             camX += (hamster.position.x - camX) * followSpeed;
             camY += (hamster.position.y - camY) * followSpeed;
 
-            // Strict Boundary Box 
-            float limitX = 800.0f;
-            float limitY = 150.0f;
+            // Temporary arena clamp. This can be removed once chunk streaming lands.
+            const float limitX = 800.0f;
+            const float limitY = 150.0f;
 
-            if (camX > limitX) camX = limitX;
+            if (camX > limitX)  camX = limitX;
             if (camX < -limitX) camX = -limitX;
-            if (camY > limitY) camY = limitY;
+            if (camY > limitY)  camY = limitY;
             if (camY < -limitY) camY = -limitY;
 
-            // Snap to integer coordinates to prevent sub-pixel sprite tearing
+            // Snap camera to integer coordinates to reduce sub-pixel tearing.
             float finalX = (float)((int)(camX + 0.5f));
             float finalY = (float)((int)(camY + 0.5f));
 
-            if (screenShakeTimer > 0.0f) {
+            if (screenShakeTimer > 0.0f)
+            {
                 screenShakeTimer -= g_dt;
 
-                // Shake magnitude (how violent the shake is in pixels)
-                int shakePower = 15;
-
-                // Generate a random offset between -shakePower and +shakePower
-                float offsetX = (float)((rand() % (shakePower * 2)) - shakePower);
-                float offsetY = (float)((rand() % (shakePower * 2)) - shakePower);
+                const int shakePower = 15;
+                const float offsetX = (float)((rand() % (shakePower * 2)) - shakePower);
+                const float offsetY = (float)((rand() % (shakePower * 2)) - shakePower);
 
                 finalX += offsetX;
                 finalY += offsetY;
             }
 
-            // Set Camera to follow the player for the World Draw
             AEGfxSetCamPosition(finalX, finalY);
-
-            // <-- THIS draws the whole game (Background + Player + Meteors + HUD)
             Level1_Draw();
         }
         break;
@@ -162,34 +169,45 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         case GS_GAMEOVER:
             AEGfxSetCamPosition(camX, camY);
             Environment_Draw();
+
             AEGfxSetCamPosition(0.0f, 0.0f);
             Gameover_Update();
             Gameover_Draw();
             break;
 
         case GS_HOWTOPLAY:
-            if (prevState == GS_PLAYING) {
+            if (prevState == GS_PLAYING)
+            {
                 AEGfxSetCamPosition(camX, camY);
                 Environment_Draw();
             }
-            else {
+            else
+            {
                 AEGfxSetCamPosition(0.0f, 0.0f);
                 Environment_Draw();
             }
-            AEGfxSetCamPosition(0, 0);
+
+            AEGfxSetCamPosition(0.0f, 0.0f);
             HowToPlay_Update();
             HowToPlay_Draw();
             break;
 
         case GS_SETTINGS:
-            if (prevState == GS_PLAYING) {
+            if (prevState == GS_PLAYING)
+            {
                 AEGfxSetCamPosition(camX, camY);
                 Environment_Draw();
             }
+
             AEGfxSetCamPosition(0.0f, 0.0f);
             Settings_Update();
-            Environment_Draw(); // <-- Draws ONLY mountains/sky
+            Environment_Draw();
             Settings_Draw();
+            break;
+
+        case GS_RESTART:
+        case GS_QUIT:
+        default:
             break;
         }
 

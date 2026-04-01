@@ -98,12 +98,15 @@ xcopy "$(SolutionDir)Extern\AlphaEngine\lib\fmod.dll" "$(OutDir)" /s /r /y /q</C
   <ItemGroup>
     <ClCompile Include="Collision.cpp" />
     <ClCompile Include="Environment.cpp" />
+    <ClCompile Include="GameConfig.cpp" />
     <ClCompile Include="gameover.cpp" />
     <ClCompile Include="Hazards.cpp" />
     <ClCompile Include="HowToPlay.cpp" />
     <ClCompile Include="Leaderboard.cpp" />
     <ClCompile Include="Levels.cpp" />
-    <ClCompile Include="Main.cpp" />
+    <ClCompile Include="Main.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="Mainmenu.cpp" />
     <ClCompile Include="Modifiers.cpp" />
     <ClCompile Include="Player.cpp" />
@@ -117,6 +120,7 @@ xcopy "$(SolutionDir)Extern\AlphaEngine\lib\fmod.dll" "$(OutDir)" /s /r /y /q</C
   <ItemGroup>
     <ClInclude Include="Collision.hpp" />
     <ClInclude Include="Environment.hpp" />
+    <ClInclude Include="GameConfig.hpp" />
     <ClInclude Include="gameover.hpp" />
     <ClInclude Include="Hazards.hpp" />
     <ClInclude Include="HowToPlay.hpp" />

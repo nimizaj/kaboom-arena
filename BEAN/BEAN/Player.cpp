@@ -2,7 +2,7 @@
 #include "Environment.hpp"
 #include "Collision.hpp"
 #include "Hazards.hpp"
-#include "Main.hpp"  
+#include "GameConfig.hpp"  
 #include "Levels.hpp"
 #include "SFX.hpp"
 #include <math.h> 

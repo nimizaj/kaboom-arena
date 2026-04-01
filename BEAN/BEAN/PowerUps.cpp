@@ -2,7 +2,7 @@
 #include "Environment.hpp" 
 #include <stdlib.h>
 #include <math.h>          
-#include "Main.hpp"
+#include "GameConfig.hpp"
 
 extern GameModifiers activeMods;
 
@@ -99,17 +99,22 @@ void PowerUp_Update(float dt)
         if (Platforms[randIndex].Current_State == 0) return;
 
         // --- Conditional Spawning Logic ---
-        PowerUpType newType;
+        PowerUpType newType = PU_SNEAKER; // default fallback
 
-        // If 10 seconds have passed, all 3 items can spawn
-        if (totalSessionTime >= 10.0f) {
-            int choice = rand() % 3; // 0, 1, or 2
-            if (choice == 0) newType = PU_SNEAKER;
-            else if (choice == 1) newType = PU_HELMET;
-            else if (choice == 2) newType = PU_HOURGLASS;
+        // If 10 seconds have passed, all 3 items can spawn, if under 10 seconds, only basic items spawn
+        if (totalSessionTime >= 10.0f)
+        {
+            int choice = rand() % 3;
+            switch (choice)
+            {
+            case 0: newType = PU_SNEAKER;  break;
+            case 1: newType = PU_HELMET;   break;
+            case 2: newType = PU_HOURGLASS; break;
+            default: break; // keeps the safe default
+            }
         }
-        // If under 10 seconds, only basic items spawn
-        else {
+        else
+        {
             newType = (rand() % 2 == 0) ? PU_SNEAKER : PU_HELMET;
         }
 
