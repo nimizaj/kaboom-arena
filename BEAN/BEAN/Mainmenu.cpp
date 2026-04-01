@@ -88,8 +88,25 @@ const float YES_LABEL_OFFSET_Y = -0.03f;
 const float NO_LABEL_OFFSET_X = -0.03f;
 const float NO_LABEL_OFFSET_Y = -0.03f;
 
-static AEGfxVertexList* normalButton = nullptr;
-static AEGfxVertexList* hoverButton = nullptr;
+// ========================================================
+//                 FALLING ITEMS SYSTEM
+// ========================================================
+const int MAX_FALLING_ITEMS = 15; // Adjust this for more or fewer items!
+
+struct FallingItem {
+    float x, y;
+    float speed;
+    float rot;
+    float rotSpeed;
+    float size;
+    int type; // 0 = Ball, 1 = Chocolate, 2 = Meteor
+};
+
+static FallingItem fallingItems[MAX_FALLING_ITEMS];
+static AEGfxTexture* pTexBall = nullptr;
+static AEGfxTexture* pTexChocolate = nullptr;
+static AEGfxTexture* pTexMeteor = nullptr;
+static AEGfxVertexList* pMeshFallingItem = nullptr;
 
 // ========================================================
 //                 GLOBAL VARIABLES
@@ -113,6 +130,8 @@ static bool prevExitHover = false;
 static AEGfxVertexList* pMeshNormal = nullptr;
 static AEGfxVertexList* pMeshHover = nullptr;
 static AEGfxVertexList* pMeshBorder = nullptr;
+static AEGfxVertexList* normalButton = nullptr;
+static AEGfxVertexList* hoverButton = nullptr;
 
 static float bgAnimTime = 0.0f;
 static AEVec2 startButtonPos;
@@ -147,7 +166,6 @@ AEGfxVertexList* CreateRoundedRectMesh(float width, float height, float radius, 
         {  halfW - radius, -halfH + radius }  // Bottom Right
     };
 
-    // Fill the cross (middle rectangles)
     AEGfxTriAdd(centers[1].x, halfH, color, 0, 0, centers[0].x, halfH, color, 0, 0, centers[1].x, -halfH, color, 0, 0);
     AEGfxTriAdd(centers[0].x, halfH, color, 0, 0, centers[0].x, -halfH, color, 0, 0, centers[1].x, -halfH, color, 0, 0);
     AEGfxTriAdd(-halfW, centers[0].y, color, 0, 0, centers[1].x, centers[0].y, color, 0, 0, -halfW, centers[3].y, color, 0, 0);
@@ -155,7 +173,6 @@ AEGfxVertexList* CreateRoundedRectMesh(float width, float height, float radius, 
     AEGfxTriAdd(centers[0].x, centers[0].y, color, 0, 0, halfW, centers[0].y, color, 0, 0, centers[0].x, centers[3].y, color, 0, 0);
     AEGfxTriAdd(halfW, centers[0].y, color, 0, 0, halfW, centers[3].y, color, 0, 0, centers[0].x, centers[3].y, color, 0, 0);
 
-    // Rounded Corners
     for (int i = 0; i < 4; ++i) {
         float startAngle = (float)i * (PI / 2.0f);
         for (int j = 0; j < ROUNDED_RECT_SEGMENTS; ++j) {
@@ -191,30 +208,67 @@ void MainMenu_Load() {
     howToPlayButtonPos = { 0, HTP_BTN_Y };
     settingsButtonPos = { 0, SETTINGS_BTN_Y };
     exitButtonPos = { 0, EXIT_BTN_Y };
+
+    // --- Load Falling Item Assets ---
+    pTexBall = AEGfxTextureLoad("Assets/ball.png");
+    pTexChocolate = AEGfxTextureLoad("Assets/chocolate.png");
+    pTexMeteor = AEGfxTextureLoad("Assets/meteor.png");
+
+    AEGfxMeshStart();
+    AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 1.0f, 0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
+    AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f, 0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 0.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
+    pMeshFallingItem = AEGfxMeshEnd();
+
+    for (int i = 0; i < MAX_FALLING_ITEMS; i++) {
+        fallingItems[i].x = (float)((rand() % 1600) - 800);
+        fallingItems[i].y = 500.0f + (float)(rand() % 600);
+        fallingItems[i].speed = 100.0f + (float)(rand() % 250);
+        fallingItems[i].rot = (float)(rand() % 360) * (PI / 180.0f);
+        fallingItems[i].rotSpeed = ((rand() % 100) / 100.0f) * 4.0f - 2.0f;
+        fallingItems[i].size = 100.0f + (float)(rand() % 60);
+        fallingItems[i].type = rand() % 3;
+    }
 }
 
 void MainMenu_Update() {
-    bgAnimTime += (float)AEFrameRateControllerGetFrameTime();
+    float dt = (float)AEFrameRateControllerGetFrameTime();
+    bgAnimTime += dt;
     AEVec2 cursor = GetCursorPosition();
+    bool mouseTriggered = AEInputCheckTriggered(AEVK_LBUTTON);
 
-    bool click = AEInputCheckCurr(AEVK_LBUTTON);
+    // --- Update Falling Items ---
+    for (int i = 0; i < MAX_FALLING_ITEMS; i++) {
+        fallingItems[i].y -= fallingItems[i].speed * dt;
+        fallingItems[i].rot += fallingItems[i].rotSpeed * dt;
+
+        if (fallingItems[i].y < -600.0f) {
+            fallingItems[i].y = 500.0f + (float)(rand() % 300);
+            fallingItems[i].x = (float)((rand() % 1600) - 800);
+            fallingItems[i].type = rand() % 3;
+        }
+    }
+
+    // --- Hover Logic ---
     bool startHover = IsHover(cursor, startButtonPos);
     bool howToPlayHover = IsHover(cursor, howToPlayButtonPos);
     bool settingsHover = IsHover(cursor, settingsButtonPos);
     bool exitHover = IsHover(cursor, exitButtonPos);
 
-    if (startHover && !prevStartHover ||
-        howToPlayHover && !prevHowToPlayHover ||
-        settingsHover && !prevSettingsHover ||
-        exitHover && !prevExitHover) SFX_Play(SFX_HOVER);
+    if ((startHover && !prevStartHover) ||
+        (howToPlayHover && !prevHowToPlayHover) ||
+        (settingsHover && !prevSettingsHover) ||
+        (exitHover && !prevExitHover)) {
+        SFX_Play(SFX_HOVER);
+    }
 
     prevStartHover = startHover;
     prevHowToPlayHover = howToPlayHover;
     prevSettingsHover = settingsHover;
     prevExitHover = exitHover;
 
+    // --- Click Logic ---
     if (!showConfirm) {
-        if (AEInputCheckTriggered(AEVK_LBUTTON)) {
+        if (mouseTriggered) {
             if (startHover) nextState = GS_MODIFIERS;
             else if (howToPlayHover) nextState = GS_HOWTOPLAY;
             else if (settingsHover) nextState = GS_SETTINGS;
@@ -225,18 +279,17 @@ void MainMenu_Update() {
         }
     }
     else {
-        if (IsHover(cursor, yesBtnPos) && click) {
+        if (IsHover(cursor, yesBtnPos) && mouseTriggered) {
             SFX_Play(SFX_HOVER);
             showConfirm = false;
-            nextState = GS_QUIT; // Exit game
+            nextState = GS_QUIT;
         }
 
-        if (IsHover(cursor, noBtnPos) && click) {
+        if (IsHover(cursor, noBtnPos) && mouseTriggered) {
             SFX_Play(SFX_HOVER);
-            showConfirm = false; // Stay in game
+            showConfirm = false;
         }
 
-        // Close prompt if ESC is pressed
         if (AEInputCheckTriggered(AEVK_ESCAPE)) {
             showConfirm = false;
         }
@@ -245,8 +298,6 @@ void MainMenu_Update() {
 
 void DrawMenuButton(AEVec2 pos, bool isHovered) {
     float bobOffset = 0.0f;
-
-    // --- BOBBING ANIMATION ---
     if (isHovered) {
         bobOffset = sinf(bgAnimTime * BOB_SPEED) * BOB_AMPLITUDE;
     }
@@ -257,10 +308,8 @@ void DrawMenuButton(AEVec2 pos, bool isHovered) {
     AEMtx33Concat(&res, &trans, &scale);
     AEGfxSetTransform(res.m);
 
-    // Pass 1: Border
     AEGfxMeshDraw(pMeshBorder, AE_GFX_MDM_TRIANGLES);
 
-    // Pass 2: Main Button
     if (isHovered) AEGfxMeshDraw(pMeshHover, AE_GFX_MDM_TRIANGLES);
     else AEGfxMeshDraw(pMeshNormal, AE_GFX_MDM_TRIANGLES);
 }
@@ -268,10 +317,39 @@ void DrawMenuButton(AEVec2 pos, bool isHovered) {
 void MainMenu_Draw() {
     AEGfxSetBackgroundColor(BG_R, BG_G, BG_B);
 
-    // ---> SMART MERGE FIX: Draw the dynamic live game background! <---
+    // 1. Draw Environment
     Environment_Draw();
 
+    // 2. Draw Falling Items (Behind UI)
+    if (pMeshFallingItem) {
+        AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+        AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+        AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+        AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+
+        for (int i = 0; i < MAX_FALLING_ITEMS; i++) {
+            if (fallingItems[i].type == 0 && pTexBall) AEGfxTextureSet(pTexBall, 0, 0);
+            else if (fallingItems[i].type == 1 && pTexChocolate) AEGfxTextureSet(pTexChocolate, 0, 0);
+            else if (fallingItems[i].type == 2 && pTexMeteor) AEGfxTextureSet(pTexMeteor, 0, 0);
+            else AEGfxTextureSet(nullptr, 0, 0);
+
+            AEMtx33 scale, rot, trans, result;
+            AEMtx33Scale(&scale, fallingItems[i].size, fallingItems[i].size);
+            AEMtx33Rot(&rot, fallingItems[i].rot);
+            AEMtx33Trans(&trans, fallingItems[i].x, fallingItems[i].y);
+
+            AEMtx33Concat(&result, &rot, &scale);
+            AEMtx33Concat(&result, &trans, &result);
+
+            AEGfxSetTransform(result.m);
+            AEGfxMeshDraw(pMeshFallingItem, AE_GFX_MDM_TRIANGLES);
+        }
+    }
+
+    // 3. Draw Title & Buttons
     if (titleFont >= 0) {
+        AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+        AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
         PrintText(titleFont, "KABOOM ARENA", TITLE_TEXT_X, TITLE_TEXT_Y);
     }
 
@@ -287,7 +365,7 @@ void MainMenu_Draw() {
     DrawMenuButton(settingsButtonPos, optH);
     DrawMenuButton(exitButtonPos, exitH);
 
-    // --- Centered Button Text ---
+    // 4. Draw Button Text
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -297,33 +375,24 @@ void MainMenu_Draw() {
     float optBob = optH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
     float exitBob = exitH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
 
-    // Print text with the dialed-in offsets
     PrintText(gFont, "START GAME", TEXT_X_START, (startButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + startBob);
     PrintText(gFont, "HOW TO PLAY", TEXT_X_HTP, (howToPlayButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + loadBob);
     PrintText(gFont, "SETTINGS", TEXT_X_OPT, (settingsButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + optBob);
     PrintText(gFont, "EXIT", TEXT_X_EXIT, (exitButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + exitBob);
 
+    // 5. Draw Confirmation Window
     if (showConfirm) {
-        // --- DRAW OVERLAY (Dim the background) ---
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
         AEGfxSetBlendMode(AE_GFX_BM_BLEND);
         DrawMesh(overlayMesh, { 0, 0 }, FULL_SCREEN_W, FULL_SCREEN_H);
-
-        // --- DRAW CONFIRMATION BOX ---
         DrawMesh(confirmBoxMesh, { 0, 0 }, CONFIRM_BOX_W, CONFIRM_BOX_H);
 
-        // --- DRAW BUTTONS ---
         AEVec2 confirmCursor = GetCursorPosition();
         DrawButton(normalButton, hoverButton, yesBtnPos, IsHover(confirmCursor, yesBtnPos));
         DrawButton(normalButton, hoverButton, noBtnPos, IsHover(confirmCursor, noBtnPos));
 
-        // --- DRAW TEXT ---
         AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-
-        // Warning Text
         PrintText(cfmFont, "CLOSE GAME?", CONFIRM_TITLE_X, CONFIRM_TITLE_Y, 1, 1, 1);
-
-        // Button Labels (Using black text for readability on buttons)
         PrintText(cfmFont, "YES", (yesBtnPos.x / SCREEN_HALF_W) + YES_LABEL_OFFSET_X, (yesBtnPos.y / SCREEN_HALF_H) + YES_LABEL_OFFSET_Y, 0, 0, 0);
         PrintText(cfmFont, "NO", (noBtnPos.x / SCREEN_HALF_W) + NO_LABEL_OFFSET_X, (noBtnPos.y / SCREEN_HALF_H) + NO_LABEL_OFFSET_Y, 0, 0, 0);
     }
@@ -335,4 +404,12 @@ void MainMenu_Free() {
     AEGfxMeshFree(pMeshBorder);
     AEGfxDestroyFont(gFont);
     AEGfxDestroyFont(titleFont);
+    AEGfxDestroyFont(subFont);
+    AEGfxDestroyFont(cfmFont);
+
+    // Free Falling Items memory
+    if (pTexBall) AEGfxTextureUnload(pTexBall);
+    if (pTexChocolate) AEGfxTextureUnload(pTexChocolate);
+    if (pTexMeteor) AEGfxTextureUnload(pTexMeteor);
+    if (pMeshFallingItem) AEGfxMeshFree(pMeshFallingItem);
 }
