@@ -1,5 +1,6 @@
 #pragma once
 #include "AEEngine.h"
+#include "Collision.hpp"
 
 // A simple 2D vector struct to hold X and Y coordinates.
 struct Vec2 { float x, y; };
@@ -90,4 +91,5 @@ void Player_Free(Player* pPlayer);
 void Player_TakeDamage(Player* pPlayer, int damageAmount, float knockbackX);
 void Player_Die(Player* pPlayer);
 void Player_OnGrounded(Player* pPlayer);
+AABB Player_GetAABB(const Player* pPlayer);
 Vec2 Player_GetCameraTarget(Player* pPlayer);

@@ -1,6 +1,5 @@
 #include "Player.hpp"
 #include "Environment.hpp"
-#include "Collision.hpp"
 #include "Hazards.hpp"
 #include "GameConfig.hpp"
 #include "Levels.hpp"
@@ -124,6 +123,21 @@ void Player_OnGrounded(Player* pPlayer)
     pPlayer->jumpsRemaining = pPlayer->maxAirJumps;
 }
 
+AABB Player_GetAABB(const Player* pPlayer)
+{
+    float currentSize = PLAYER_SIZE;
+    if (activeMods.chonkMode) {
+        currentSize *= 1.5f;
+    }
+
+    AABB playerAABB;
+    playerAABB.min.x = pPlayer->position.x - (currentSize / 2.0f);
+    playerAABB.max.x = pPlayer->position.x + (currentSize / 2.0f);
+    playerAABB.min.y = pPlayer->position.y - (currentSize / 2.0f);
+    playerAABB.max.y = pPlayer->position.y + (currentSize / 2.0f);
+    return playerAABB;
+}
+
 void Player_Update(Player* pPlayer)
 {
     // --- Debug Flying Mode ---
@@ -223,9 +237,9 @@ void Player_Update(Player* pPlayer)
         // [MODIFIER: SLOW MODE]
         if (activeMods.slowMode) currentMaxSpeed *= 0.6f;
 
-        if (moveLeft)      pPlayer->velocity.x = -currentMaxSpeed;
+        if (moveLeft)       pPlayer->velocity.x = -currentMaxSpeed;
         else if (moveRight) pPlayer->velocity.x = currentMaxSpeed;
-        else               pPlayer->velocity.x = 0.0f;
+        else                pPlayer->velocity.x = 0.0f;
 
         // Apex hover / faster fall.
         float gravityScale = 1.0f;
@@ -306,15 +320,7 @@ void Player_Update(Player* pPlayer)
     const float preCollisionVY = pPlayer->velocity.y;
     pPlayer->isGrounded = 0;
 
-    // [MODIFIER: CHONK MODE]
-    float currentSize = PLAYER_SIZE;
-    if (activeMods.chonkMode) currentSize *= 1.5f;
-
-    AABB playerAABB;
-    playerAABB.min.x = pPlayer->position.x - (currentSize / 2.0f);
-    playerAABB.max.x = pPlayer->position.x + (currentSize / 2.0f);
-    playerAABB.min.y = pPlayer->position.y - (currentSize / 2.0f);
-    playerAABB.max.y = pPlayer->position.y + (currentSize / 2.0f);
+    AABB playerAABB = Player_GetAABB(pPlayer);
 
     for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i)
     {
@@ -336,9 +342,9 @@ void Player_Update(Player* pPlayer)
             float minOverlap = overlapLeft;
             int resolveDirection = 0;
 
-            if (overlapRight < minOverlap) { minOverlap = overlapRight;   resolveDirection = 1; }
-            if (overlapTop < minOverlap) { minOverlap = overlapTop;     resolveDirection = 2; }
-            if (overlapBottom < minOverlap) { minOverlap = overlapBottom;  resolveDirection = 3; }
+            if (overlapRight < minOverlap) { minOverlap = overlapRight;  resolveDirection = 1; }
+            if (overlapTop < minOverlap) { minOverlap = overlapTop;    resolveDirection = 2; }
+            if (overlapBottom < minOverlap) { minOverlap = overlapBottom; resolveDirection = 3; }
 
             // Resolve path of least resistance.
             if (resolveDirection == 0) {
@@ -350,7 +356,7 @@ void Player_Update(Player* pPlayer)
                 pPlayer->velocity.x = 0.0f;
             }
             else if (resolveDirection == 2) {
-                if (overlapLeft < 12.0f)      pPlayer->position.x -= overlapLeft;
+                if (overlapLeft < 12.0f)       pPlayer->position.x -= overlapLeft;
                 else if (overlapRight < 12.0f) pPlayer->position.x += overlapRight;
                 else {
                     pPlayer->position.y -= overlapTop;
@@ -363,10 +369,7 @@ void Player_Update(Player* pPlayer)
                 Player_OnGrounded(pPlayer);
             }
 
-            playerAABB.min.x = pPlayer->position.x - (currentSize / 2.0f);
-            playerAABB.max.x = pPlayer->position.x + (currentSize / 2.0f);
-            playerAABB.min.y = pPlayer->position.y - (currentSize / 2.0f);
-            playerAABB.max.y = pPlayer->position.y + (currentSize / 2.0f);
+            playerAABB = Player_GetAABB(pPlayer);
         }
     }
 

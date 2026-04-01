@@ -129,11 +129,7 @@ void Level1_Update()
         if (hitFlashTimer < 0.0f) hitFlashTimer = 0.0f;
     }
 
-    AABB playerAABB;
-    playerAABB.min.x = hamster.position.x - (hamster.scale.x / 2.0f);
-    playerAABB.max.x = hamster.position.x + (hamster.scale.x / 2.0f);
-    playerAABB.min.y = hamster.position.y - (hamster.scale.y / 2.0f);
-    playerAABB.max.y = hamster.position.y + (hamster.scale.y / 2.0f);
+    AABB playerAABB = Player_GetAABB(&hamster);
 
     // --- CHECK POWERUP COLLISION ---
     std::vector<PowerUp>& powerUps = GetPowerUps();
@@ -162,8 +158,7 @@ void Level1_Update()
                 hamster.helmetLives = 1;
             }
             else if (powerUps[i].type == PU_HOURGLASS) {
-                // Commit 2 intentionally leaves hourglass behavior alone.
-                // The real reset lands in the later hazard refactor commit.
+                // Commit 3 intentionally leaves hourglass behavior alone.
                 UI_SpawnFloatingText(0.0f, 0.2f, "Meteors Slowed!", 1.0f, 0.9f, 0.0f);
             }
 
@@ -185,39 +180,15 @@ void Level1_Update()
         if (CollisionIntersection_RectRect(playerAABB, meteorAABB)) {
             if (!showDebugHitboxes) {
                 Player_TakeDamage(&hamster, 1, 0.0f);
-                break; // Prevent multiple same-frame hits using the stale pre-hit AABB.
+                break;
             }
         }
     }
 
-    // Platform Collisions
-    // --- Skip gravity and platforms if flying ---
-    if (!hamster.isFlying) {
-        hamster.isGrounded = 0;
-        for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
-            if (Platforms[i].Current_State == 0) continue;
-
-            AABB platformAABB;
-            platformAABB.min.x = Platforms[i].position.x - (Platforms[i].scale.x / 2.0f);
-            platformAABB.max.x = Platforms[i].position.x + (Platforms[i].scale.x / 2.0f);
-            platformAABB.min.y = Platforms[i].position.y - (Platforms[i].scale.y / 2.0f);
-            platformAABB.max.y = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
-
-            if (CollisionIntersection_RectRect(playerAABB, platformAABB)) {
-                if (hamster.velocity.y <= 0.0f && hamster.position.y > Platforms[i].position.y) {
-                    float platformTop = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
-                    float playerHalfHeight = hamster.scale.y / 2.0f;
-                    hamster.position.y = platformTop + playerHalfHeight;
-                    hamster.velocity.y = 0.0f;
-                    Player_OnGrounded(&hamster);
-                }
-            }
-        }
-
-        if (hamster.position.y < -550.0f) {
-            printf("Fell off the map! INSTANT GAME OVER!\n");
-            nextState = GS_GAMEOVER;
-        }
+    // Off-map fail check stays here temporarily until chunk/map ownership lands.
+    if (!hamster.isFlying && hamster.position.y < -550.0f) {
+        printf("Fell off the map! INSTANT GAME OVER!\n");
+        nextState = GS_GAMEOVER;
     }
 
     // Consume the player-owned damage flag after all collisions for this frame.
@@ -268,11 +239,7 @@ void Level1_Draw()
     // --- DRAW DEBUG HITBOXES ---
     if (showDebugHitboxes) {
         // Player (Green)
-        AABB playerAABB;
-        playerAABB.min.x = hamster.position.x - (hamster.scale.x / 2.0f);
-        playerAABB.max.x = hamster.position.x + (hamster.scale.x / 2.0f);
-        playerAABB.min.y = hamster.position.y - (hamster.scale.y / 2.0f);
-        playerAABB.max.y = hamster.position.y + (hamster.scale.y / 2.0f);
+        AABB playerAABB = Player_GetAABB(&hamster);
         Debug_DrawAABB(playerAABB, 0.0f, 1.0f, 0.0f);
 
         // Platforms (Blue)
