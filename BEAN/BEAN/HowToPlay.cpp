@@ -22,6 +22,7 @@ const float THUMB_COLOR[4] = { 0.95f, 0.45f, 0.87f, 1.0f };
 
 // --- Fonts ---
 const int FONT_SIZE_BODY = 23;
+const int FONT_SIZE_WARNING = 18;
 const int FONT_SIZE_TITLE = 70;
 const float TEXT_Y_ADJUST = -0.025f;
 
@@ -31,17 +32,21 @@ const float MAX_SCROLL = 1.0f;
 
 // --- Section Anchors (Y-Axis) ---
 const float TITLE_Y = 0.70f;
-const float GOAL_START_Y = 0.4f;
-const float CONTROLS_START_Y = 0.05f;
+const float GOAL_START_Y = 0.5f;
+const float CONTROLS_START_Y = 0.07f;
 const float CONTROLS_BASE_Y = -110.0f;
-const float ITEMS_TITLE_OFFSET = 200.0f;
-const float BACK_BTN_BASE_Y = -700.0f;
+const float ESC_Y = -250.0f;
+const float ITEMS_TITLE_OFFSET = 230.0f;
+const float WARNING_TITLE_Y = -630.0f;
+const float BACK_BTN_BASE_Y = -730.0f;
 
 // --- Layout Offsets (X-Axis) ---
 const float TITLE_X = -0.45f;
 const float GOAL_X = -0.4f;
 const float CONTROLS_X = -0.12f;
+const float ESC_X = -0.4f;
 const float ITEMS_X = -0.21f;
+const float WARNING_TITLE_X = -0.75f;
 const float BACK_TEXT_X = -0.05f;
 
 // --- Interactive Keys Visuals ---
@@ -91,6 +96,7 @@ static const char* goalTexts[textCountGoal] = {
 };
 
 static s8 gFont = -1;
+static s8 warningFont = -1;
 static s8 titleFont = -1;
 
 static AEGfxVertexList* normalButton = nullptr;
@@ -209,6 +215,7 @@ void HowToPlay_Load()
     whiteMesh = AEGfxMeshEnd();
 
     gFont = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_BODY);
+    warningFont = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_WARNING);
     titleFont = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_TITLE);
 
     scrollAmount = 0.0f;
@@ -311,6 +318,9 @@ void HowToPlay_Draw()
     // Spacebar visual keys
     DrawInteractiveKey("SPACE", { 0.f, keysBaseY - KEY_GAP }, SPACEBAR_W, SPACEBAR_H, AEInputCheckCurr(AEVK_SPACE), SPACE_OFFSET_X);
 
+    float escY = (ESC_Y + scrollWorld)/SCREEN_HALF_H;
+    PrintText(warningFont, "Press \"Esc\" to access settings in game!", ESC_X, escY);
+
     // --- Power-Ups & Hazards 2x2 Grid ---
     float itemsTitleY = keysBaseY - ITEMS_TITLE_OFFSET;
 
@@ -320,18 +330,22 @@ void HowToPlay_Draw()
     float row1Y = itemsTitleY - GRID_ROW_1_OFFSET;
     float row2Y = itemsTitleY - GRID_ROW_2_OFFSET;
 
-    // 1. Batch Draw All Images
+    // Batch Draw All Images
     DrawHoverSpriteSheet({ GRID_COL_1_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexSneaker, nullptr, 1, 1);
     DrawHoverSpriteSheet({ GRID_COL_1_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexShieldIcon, nullptr, 1, 1);
     DrawHoverSpriteSheet({ GRID_COL_2_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHourglass, nullptr, 1, 1);
     DrawCyclingHazard({ GRID_COL_2_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHazardCycle, 4);
 
-    // 2. Batch Draw All Text Labels
+    // Batch Draw All Text Labels
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    PrintText(gFont, "Speed Boost", GRID_COL_1_TEXT, (row1Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
+    PrintText(gFont, "Triple Jump", GRID_COL_1_TEXT, (row1Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
     PrintText(gFont, "Extra Hit", GRID_COL_1_TEXT, (row2Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
     PrintText(gFont, "Reset Difficulty", GRID_COL_2_TEXT, (row1Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
     PrintText(gFont, "Hazards (Avoid!)", GRID_COL_2_TEXT, (row2Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
+
+    // Warning!
+    float warningY = (WARNING_TITLE_Y + scrollWorld)/SCREEN_HALF_H;
+    PrintText(warningFont, "Warning: You will lose ALL lives if you fall off the main platform!", WARNING_TITLE_X, warningY, 0.7f, 0.0f, 0.0f);
 
     // --- Back Button ---
     AEVec2 scrolledBackBtn = { 0.f, BACK_BTN_BASE_Y + scrollWorld };
@@ -381,6 +395,4 @@ void HowToPlay_Unload()
     if (pTexShieldAnim) AEGfxTextureUnload(pTexShieldAnim);
     if (pTexSneaker) AEGfxTextureUnload(pTexSneaker);
     if (pTexHourglass) AEGfxTextureUnload(pTexHourglass);
-    //if (pTexMeteor) AEGfxTextureUnload(pTexMeteor);
-
 }
