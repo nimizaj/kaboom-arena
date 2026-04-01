@@ -7,12 +7,11 @@
 #include "SFX.hpp"
 #include "Mainmenu.hpp"
 #include <math.h> 
+#include "Environment.hpp"
 
 // ========================================================
 //                  GLOBAL UI CONSTANTS
 // ========================================================
-
-// Safety check for PI definition to prevent C2059 error
 #ifndef PI
 #define PI 3.1415926535f
 #endif
@@ -48,8 +47,11 @@ const float TEXT_Y_ADJUST = -0.020f;
 const float TEXT_X_START = -0.12f;
 const float TEXT_X_HTP = -0.13f;
 const float TEXT_X_OPT = -0.09f;
+<<<<<<< Updated upstream
 const float TEXT_X_EXIT = -0.04;
 
+=======
+>>>>>>> Stashed changes
 const float TITLE_TEXT_X = -0.53f;
 const float TITLE_TEXT_Y = 0.45f;
 
@@ -59,6 +61,7 @@ const float HTP_BTN_Y = 0.0f;
 const float SETTINGS_BTN_Y = -100.0f;
 const float EXIT_BTN_Y = -200.0f;
 
+<<<<<<< Updated upstream
 // --- Centralized Animation & Mesh Constants ---
 const int   ROUNDED_RECT_SEGMENTS = 12; 
 const float BOB_SPEED = 8.0f;
@@ -95,6 +98,9 @@ static AEGfxVertexList* hoverButton = nullptr;
 // ========================================================
 //                  GLOBAL VARIABLES
 // ========================================================
+=======
+// --- Global Variables ---
+>>>>>>> Stashed changes
 extern GameState currentState;
 extern GameState nextState;
 extern GameState prevState;
@@ -102,8 +108,12 @@ extern int gGameRunning;
 
 static s8 gFont = -1;
 static s8 titleFont = -1;
+<<<<<<< Updated upstream
 static s8 subFont = -1;
 static s8 cfmFont = -1;
+=======
+
+>>>>>>> Stashed changes
 static bool prevStartHover = false;
 static bool prevHowToPlayHover = false;
 static bool prevSettingsHover = false;
@@ -114,11 +124,7 @@ static AEGfxVertexList* pMeshNormal = nullptr;
 static AEGfxVertexList* pMeshHover = nullptr;
 static AEGfxVertexList* pMeshBorder = nullptr;
 
-// Background
-static AEGfxTexture* pTexBackground = nullptr;
-static AEGfxVertexList* pMeshBackground = nullptr;
 static float bgAnimTime = 0.0f;
-
 static AEVec2 startButtonPos;
 static AEVec2 howToPlayButtonPos;
 static AEVec2 settingsButtonPos;
@@ -139,7 +145,6 @@ static AEGfxVertexList* overlayMesh = nullptr;
 // ========================================================
 //                  MESH HELPER FUNCTIONS
 // ========================================================
-
 AEGfxVertexList* CreateRoundedRectMesh(float width, float height, float radius, unsigned int color) {
     AEGfxMeshStart();
     float halfW = width / 2.0f;
@@ -177,12 +182,9 @@ AEGfxVertexList* CreateRoundedRectMesh(float width, float height, float radius, 
 // ========================================================
 //                  LIFECYCLE FUNCTIONS
 // ========================================================
-
 void MainMenu_Load() {
     pMeshNormal = CreateRoundedRectMesh(BTN_WIDTH, BTN_HEIGHT, BTN_RADIUS, MENU_BTN_NORMAL);
     pMeshHover = CreateRoundedRectMesh(BTN_WIDTH, BTN_HEIGHT, BTN_RADIUS, MENU_BTN_HOVER);
-
-    // Border is slightly thicker
     pMeshBorder = CreateRoundedRectMesh(BTN_WIDTH + BORDER_SIZE, BTN_HEIGHT + BORDER_SIZE, BTN_RADIUS, MENU_BTN_BORDER);
 
     gFont = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_BODY);
@@ -195,16 +197,14 @@ void MainMenu_Load() {
     normalButton = sqrMesh(normalCol);
     hoverButton = sqrMesh(hoverCol);
 
-    pTexBackground = AEGfxTextureLoad("Assets/background.png");
-    AEGfxMeshStart();
-    AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 1.0f, 0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
-    AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f, 0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 0.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
-    pMeshBackground = AEGfxMeshEnd();
-
     startButtonPos = { 0, START_BTN_Y };
     howToPlayButtonPos = { 0, HTP_BTN_Y };
     settingsButtonPos = { 0, SETTINGS_BTN_Y };
+<<<<<<< Updated upstream
     exitButtonPos = { 0, EXIT_BTN_Y };
+=======
+    exitButtonPos = { 0, EXIT_BTN_Y }; // Initialized the Exit Button position
+>>>>>>> Stashed changes
 }
 
 void MainMenu_Update() {
@@ -215,18 +215,28 @@ void MainMenu_Update() {
     bool startHover = IsHover(cursor, startButtonPos);
     bool howToPlayHover = IsHover(cursor, howToPlayButtonPos);
     bool settingsHover = IsHover(cursor, settingsButtonPos);
+<<<<<<< Updated upstream
     bool exitHover = IsHover(cursor, exitButtonPos);
 
     if (startHover && !prevStartHover ||
         howToPlayHover && !prevHowToPlayHover ||
         settingsHover && !prevSettingsHover ||
         exitHover && !prevExitHover) SFX_Play(SFX_HOVER);
+=======
+    bool exitHover = IsHover(cursor, exitButtonPos); // Added Exit hover logic
+
+    if (startHover && !prevStartHover) SFX_Play(SFX_HOVER);
+    if (howToPlayHover && !prevHowToPlayHover) SFX_Play(SFX_HOVER);
+    if (settingsHover && !prevSettingsHover) SFX_Play(SFX_HOVER);
+    if (exitHover && !prevExitHover) SFX_Play(SFX_HOVER);
+>>>>>>> Stashed changes
 
     prevStartHover = startHover;
     prevHowToPlayHover = howToPlayHover;
     prevSettingsHover = settingsHover;
     prevExitHover = exitHover;
 
+<<<<<<< Updated upstream
     if (!showConfirm) {
         if (AEInputCheckTriggered(AEVK_LBUTTON)) {
             if (startHover) nextState = GS_MODIFIERS;
@@ -254,6 +264,13 @@ void MainMenu_Update() {
         if (AEInputCheckTriggered(AEVK_ESCAPE)) {
             showConfirm = false;
         }
+=======
+    if (AEInputCheckTriggered(AEVK_LBUTTON)) {
+        if (startHover) nextState = GS_MODIFIERS;
+        else if (howToPlayHover) nextState = GS_HOWTOPLAY;
+        else if (settingsHover) nextState = GS_SETTINGS;
+        else if (exitHover) gGameRunning = 0; // Added Exit button trigger
+>>>>>>> Stashed changes
     }
 }
 
@@ -282,6 +299,7 @@ void DrawMenuButton(AEVec2 pos, bool isHovered) {
 void MainMenu_Draw() {
     AEGfxSetBackgroundColor(BG_R, BG_G, BG_B);
 
+<<<<<<< Updated upstream
     if (pTexBackground && pMeshBackground) {
         AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
         AEGfxSetBlendMode(AE_GFX_BM_BLEND);
@@ -301,6 +319,16 @@ void MainMenu_Draw() {
 
     if (titleFont >= 0) {
         PrintText(titleFont, "KABOOM ARENA", TITLE_TEXT_X, TITLE_TEXT_Y);
+=======
+    // ---> THE FIX: Draw the dynamic live game background! <---
+    Environment_Draw();
+
+    if (titleFont >= 0) {
+        AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+        AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+        AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+        AEGfxPrint(titleFont, "KABOOM ARENA", TITLE_TEXT_X, TITLE_TEXT_Y, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
+>>>>>>> Stashed changes
     }
 
     AEVec2 cursor = GetCursorPosition();
@@ -313,12 +341,14 @@ void MainMenu_Draw() {
     DrawMenuButton(startButtonPos, startH);
     DrawMenuButton(howToPlayButtonPos, loadH);
     DrawMenuButton(settingsButtonPos, optH);
+<<<<<<< Updated upstream
     DrawMenuButton(exitButtonPos, exitH);
+=======
+    DrawMenuButton(exitButtonPos, exitH); // Make sure the actual Exit button draws
+>>>>>>> Stashed changes
 
     // --- Centered Button Text ---
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-
-    // Ensure text color is pure white
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
     float normalizedBob = BOB_AMPLITUDE / HALF_SCREEN_H;
@@ -328,6 +358,7 @@ void MainMenu_Draw() {
     float exitBob = exitH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
 
     // Print text with the dialed-in offsets
+<<<<<<< Updated upstream
     PrintText(gFont, "START GAME", TEXT_X_START, (startButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + startBob);
     PrintText(gFont, "HOW TO PLAY", TEXT_X_HTP, (howToPlayButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + loadBob);
     PrintText(gFont, "SETTINGS", TEXT_X_OPT, (settingsButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + optBob);
@@ -357,6 +388,14 @@ void MainMenu_Draw() {
         PrintText(cfmFont, "YES", (yesBtnPos.x / SCREEN_HALF_W) + YES_LABEL_OFFSET_X, (yesBtnPos.y / SCREEN_HALF_H) + YES_LABEL_OFFSET_Y, 0, 0, 0);
         PrintText(cfmFont, "NO", (noBtnPos.x / SCREEN_HALF_W) + NO_LABEL_OFFSET_X, (noBtnPos.y / SCREEN_HALF_H) + NO_LABEL_OFFSET_Y, 0, 0, 0);
     }
+=======
+    PrintText(gFont, "START GAME", TEXT_X_START, (startButtonPos.y / 450.0f) + TEXT_Y_ADJUST + startBob);
+    PrintText(gFont, "HOW TO PLAY", TEXT_X_HTP, (howToPlayButtonPos.y / 450.0f) + TEXT_Y_ADJUST + loadBob);
+    PrintText(gFont, "SETTINGS", TEXT_X_OPT, (settingsButtonPos.y / 450.0f) + TEXT_Y_ADJUST + optBob);
+
+    // Fixed the text Y-position mapping for the EXIT button!
+    PrintText(gFont, "EXIT", TEXT_X_OPT, (exitButtonPos.y / 450.0f) + TEXT_Y_ADJUST + exitBob);
+>>>>>>> Stashed changes
 }
 
 void MainMenu_Free() {
@@ -365,6 +404,4 @@ void MainMenu_Free() {
     AEGfxMeshFree(pMeshBorder);
     AEGfxDestroyFont(gFont);
     AEGfxDestroyFont(titleFont);
-    AEGfxTextureUnload(pTexBackground);
-    AEGfxMeshFree(pMeshBackground);
 }
