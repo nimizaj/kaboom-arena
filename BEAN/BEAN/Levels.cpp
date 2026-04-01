@@ -1,3 +1,6 @@
+// ============================================================
+// path: BEAN/BEAN/Levels.cpp
+// ============================================================
 #include "Levels.hpp"
 #include "Main.hpp"
 #include "Collision.hpp"
@@ -6,6 +9,7 @@
 #include "Environment.hpp"
 #include "UI.hpp"
 #include "PowerUps.hpp"
+#include "Score.hpp"
 #include <stdio.h>
 #include <math.h>
 
@@ -45,7 +49,9 @@ void Level1_Init()
     Environment_Init();
     Hazard_Init();
     PowerUp_Init();
+    Score_Init();
 
+    hamster.score = 0.0f;
     hitFlashTimer = 0.0f;
 
     // Platform Setup
@@ -113,11 +119,14 @@ void Level1_Update()
 
         if (AEInputCheckTriggered(AEVK_BACK)) {
             std::vector<Meteor>& meteors = GetMeteors();
-            for (auto& m : meteors) m.active = false;
+            for (auto& m : meteors) {
+                m.active = false;
+            }
         }
     }
 
-    hamster.score += g_dt * 100.0f;
+    Score_Update(g_dt);
+    hamster.score = (float)Score_GetCurrent();
 
     Player_Update(&hamster);
     Environment_Update();
@@ -126,7 +135,9 @@ void Level1_Update()
 
     if (hitFlashTimer > 0.0f) {
         hitFlashTimer -= g_dt;
-        if (hitFlashTimer < 0.0f) hitFlashTimer = 0.0f;
+        if (hitFlashTimer < 0.0f) {
+            hitFlashTimer = 0.0f;
+        }
     }
 
     AABB playerAABB = Player_GetAABB(&hamster);
@@ -149,8 +160,9 @@ void Level1_Update()
                 if (hamster.maxAirJumps < 2) {
                     hamster.maxAirJumps = 2;
                     hamster.jumpsRemaining += 1;
-                    if (hamster.jumpsRemaining > hamster.maxAirJumps)
+                    if (hamster.jumpsRemaining > hamster.maxAirJumps) {
                         hamster.jumpsRemaining = hamster.maxAirJumps;
+                    }
                 }
             }
             else if (powerUps[i].type == PU_HELMET) {
@@ -158,7 +170,7 @@ void Level1_Update()
                 hamster.helmetLives = 1;
             }
             else if (powerUps[i].type == PU_HOURGLASS) {
-                // Commit 3 intentionally leaves hourglass behavior alone.
+                // Commit 4 intentionally leaves hourglass behavior alone.
                 UI_SpawnFloatingText(0.0f, 0.2f, "Meteors Slowed!", 1.0f, 0.9f, 0.0f);
             }
 
