@@ -12,7 +12,8 @@ enum SoundID
     SFX_LAND,           // Heavy thud for ground pound/landing
     SFX_HIT,            // Hit impact sound
     SFX_POWERUP,        // Collecting a helmet/speed boost
-    SFX_DEATH,          // Hamster falling off screen or getting hit
+    SFX_DAMAGED,        // Hamster falling off screen or getting hit
+    SFX_DEATH,          // When all lives are used
     SFX_HOVER,          // When user is hovering on a button
     BGM_GAMEPLAY,       // Background music
     SFX_WIN,             // When user makes it onto the leaderboard
