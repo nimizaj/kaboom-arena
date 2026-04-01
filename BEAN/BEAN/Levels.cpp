@@ -299,23 +299,6 @@ void Level1_Draw()
     // Hazard Overlay
     Hazard_DrawOverlay(hamster.position.x, hamster.position.y);
 
-    // Flash Effect
-    if (hitFlashTimer > 0.0f) {
-        float alpha = (hitFlashTimer / FLASH_DURATION) * 0.6f;
-        AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-        AEGfxSetBlendMode(AE_GFX_BM_BLEND);
-        AEGfxSetTransparency(alpha);
-        AEGfxSetColorToMultiply(1.0f, 0.0f, 0.0f, 1.0f);
-        AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-        AEMtx33 scale, trans, m;
-        AEMtx33Scale(&scale, 1600.0f, 900.0f);
-        AEMtx33Trans(&trans, hamster.position.x, hamster.position.y);
-        AEMtx33Concat(&m, &trans, &scale);
-        AEGfxSetTransform(m.m);
-        AEGfxMeshDraw(pMeshSquare, AE_GFX_MDM_TRIANGLES);
-        AEGfxSetTransparency(1.0f);
-    }
-
     // --- DRAW DEBUG HITBOXES ---
     if (showDebugHitboxes) {
         // Player (Green)

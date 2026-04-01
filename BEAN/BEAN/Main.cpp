@@ -141,24 +141,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
 
             // <-- THIS draws the whole game (Background + Player + Meteors + HUD)
             Level1_Draw();
-
-            // Full Screen Damage Flash Overlay
-            if (hamster.justTookDamage > 0)
-            {
-                AEGfxSetCamPosition(0.0f, 0.0f);
-                AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-                AEGfxSetBlendMode(AE_GFX_BM_BLEND);
-
-                AEMtx33 identity;
-                AEMtx33Identity(&identity);
-
-                AEMtx33Scale(&identity, 2.0f, 2.0f);
-                AEGfxSetTransform(identity.m);
-
-                AEGfxSetColorToAdd(1.0f, 0.0f, 0.0f, 0.4f);
-                AEGfxMeshDraw(hamster.pMeshStand, AE_GFX_MDM_TRIANGLES);
-                AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-            }
         }
         break;
 
