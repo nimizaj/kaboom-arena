@@ -7,6 +7,7 @@
 #include "UI.hpp"
 #include "PowerUps.hpp"
 #include "Score.hpp"
+#include "Camera.hpp"
 #include <stdio.h>
 #include <math.h>
 
@@ -14,7 +15,6 @@ extern Player hamster;
 AEGfxVertexList* pMeshSquare = nullptr;
 static float hitFlashTimer = 0.0f;
 const float FLASH_DURATION = 0.5f;
-extern float screenShakeTimer;
 
 static bool showDebugHitboxes = false;
 static float currentTimeScale = 1.0f;
@@ -39,7 +39,6 @@ void Level1_Load()
 
 void Level1_Init()
 {
-    screenShakeTimer = 0.0f;
     Player_Init(&hamster, -200.0f, 0.0f);
     Environment_Init();
     Hazard_Init();
@@ -191,7 +190,7 @@ void Level1_Update()
     }
 
     if (hamster.justTookDamage) {
-        screenShakeTimer = 0.4f;
+        Camera_AddShake(0.4f);
         hitFlashTimer = FLASH_DURATION;
         hamster.justTookDamage = 0;
     }

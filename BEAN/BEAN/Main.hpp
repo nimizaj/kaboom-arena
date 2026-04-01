@@ -1,4 +1,5 @@
 #pragma once
+
 #include "GameConfig.hpp"
 
 extern GameState currentState;

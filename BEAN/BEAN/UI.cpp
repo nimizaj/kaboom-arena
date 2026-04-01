@@ -3,14 +3,11 @@
 #include <string.h>
 #include <math.h>
 #include "GameConfig.hpp"
+#include "Camera.hpp"
 
 static s8 fontId = -1;
 static char strBuffer[256];
 extern GameModifiers activeMods;
-
-// Camera coords from main
-extern float camX;
-extern float camY;
 
 // Heart sprites
 static AEGfxVertexList* pMeshHeart = nullptr;
@@ -85,6 +82,9 @@ void UI_UpdateFloatingTexts(float dt)
 void UI_Draw(Player* pPlayer, bool isDebugMode, bool isFlying, float timeScale, float meteorSpeed)
 {
     if (fontId < 0 || !pPlayer) return;
+
+    const float camX = Camera_GetX();
+    const float camY = Camera_GetY();
 
     // --- Damage Flash Overlay ---
     if (pPlayer->justTookDamage > 0) {

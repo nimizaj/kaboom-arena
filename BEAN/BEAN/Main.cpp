@@ -1,4 +1,3 @@
-// path: BEAN/BEAN/Main.cpp
 #include "Main.hpp"
 #include "AEEngine.h"
 #include "Levels.hpp"
@@ -13,11 +12,11 @@
 #include "Modifiers.hpp"
 #include "UI.hpp"
 #include "Environment.hpp"
+#include "Camera.hpp"
 
 #include <stdio.h>
 #include <math.h>
 
-// Runtime globals belong here, not in GameConfig.hpp.
 float g_dt = 0.0f;
 
 GameState currentState = GS_START;
@@ -25,12 +24,6 @@ GameState nextState = GS_START;
 GameState prevState = GS_START;
 
 int gGameRunning = 1;
-
-// Camera globals stay here for commit 1.
-// They can move into Camera.cpp in a later refactor.
-float camX = 0.0f;
-float camY = 0.0f;
-float screenShakeTimer = 0.0f;
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     _In_opt_ HINSTANCE hPrevInstance,
@@ -52,10 +45,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     SFX_Load();
     HowToPlay_Load();
 
-    // Force environment and gameplay resources to initialize before first render.
     Level1_Init();
+    Camera_Init(hamster.position.x, hamster.position.y);
 
-    // Default backdrop paint.
     AEGfxSetBackgroundColor(0.2f, 0.8f, 1.0f);
 
     while (gGameRunning)
@@ -63,10 +55,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         AEFrameRateControllerReset();
         g_dt = (float)AEFrameRateControllerGetFrameTime();
 
-        // Keep UI floating text updated across all states.
         UI_UpdateFloatingTexts(g_dt);
 
-        // Handle state transitions before frame rendering.
         if (nextState != currentState || nextState == GS_RESTART)
         {
             AEGfxTextureSet(nullptr, 0, 0);
@@ -82,10 +72,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 prevState != GS_SETTINGS)
             {
                 Level1_Init();
-
-                // Snap camera to player immediately after init/restart.
-                camX = hamster.position.x;
-                camY = hamster.position.y;
+                Camera_Init(hamster.position.x, hamster.position.y);
 
                 if (currentState == GS_RESTART)
                 {
@@ -128,46 +115,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             break;
 
         case GS_PLAYING:
-        {
             Level1_Update();
-
-            // Smooth follow camera for current static-arena implementation.
-            const float followSpeed = 0.1f;
-            camX += (hamster.position.x - camX) * followSpeed;
-            camY += (hamster.position.y - camY) * followSpeed;
-
-            // Temporary arena clamp. This can be removed once chunk streaming lands.
-            const float limitX = 800.0f;
-            const float limitY = 150.0f;
-
-            if (camX > limitX)  camX = limitX;
-            if (camX < -limitX) camX = -limitX;
-            if (camY > limitY)  camY = limitY;
-            if (camY < -limitY) camY = -limitY;
-
-            // Snap camera to integer coordinates to reduce sub-pixel tearing.
-            float finalX = (float)((int)(camX + 0.5f));
-            float finalY = (float)((int)(camY + 0.5f));
-
-            if (screenShakeTimer > 0.0f)
-            {
-                screenShakeTimer -= g_dt;
-
-                const int shakePower = 15;
-                const float offsetX = (float)((rand() % (shakePower * 2)) - shakePower);
-                const float offsetY = (float)((rand() % (shakePower * 2)) - shakePower);
-
-                finalX += offsetX;
-                finalY += offsetY;
-            }
-
-            AEGfxSetCamPosition(finalX, finalY);
+            Camera_Update(&hamster, g_dt);
+            AEGfxSetCamPosition(Camera_GetX(), Camera_GetY());
             Level1_Draw();
-        }
-        break;
+            break;
 
         case GS_GAMEOVER:
-            AEGfxSetCamPosition(camX, camY);
+            AEGfxSetCamPosition(Camera_GetX(), Camera_GetY());
             Environment_Draw();
 
             AEGfxSetCamPosition(0.0f, 0.0f);
@@ -178,7 +133,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         case GS_HOWTOPLAY:
             if (prevState == GS_PLAYING)
             {
-                AEGfxSetCamPosition(camX, camY);
+                AEGfxSetCamPosition(Camera_GetX(), Camera_GetY());
                 Environment_Draw();
             }
             else
@@ -195,13 +150,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         case GS_SETTINGS:
             if (prevState == GS_PLAYING)
             {
-                AEGfxSetCamPosition(camX, camY);
+                AEGfxSetCamPosition(Camera_GetX(), Camera_GetY());
                 Environment_Draw();
+            }
+            else
+            {
+                AEGfxSetCamPosition(0.0f, 0.0f);
             }
 
             AEGfxSetCamPosition(0.0f, 0.0f);
-            Settings_Update();
             Environment_Draw();
+            Settings_Update();
             Settings_Draw();
             break;
 
