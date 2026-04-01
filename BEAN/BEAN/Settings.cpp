@@ -31,6 +31,7 @@ const float TITLE_Y = 0.60f;
 const float BGM_TEXT_X = -0.23f;
 const float EFFECTS_TEXT_X = -0.19f;
 const float BACK_TEXT_X = -0.05f;
+const float HTP_TEXT_X = -0.13f;
 const float MENU_TEXT_X = -0.05f;
 
 // --- Sliders & Buttons ---
@@ -42,6 +43,7 @@ const float KNOB_HEIGHT = 40.0f;
 const float BGM_SLIDER_Y = 50.0f;
 const float EFFECTS_SLIDER_Y = -100.0f;
 const float BACK_BTN_Y = -220.0f;
+const float HTP_BTN_Y = -320.0f;
 const float MENU_BTN_Y = -320.0f;
 
 // --- Dynamic Text Positioning ---
@@ -111,14 +113,14 @@ void Settings_Draw() {
     // Ensure transparency works even on first launch
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-    // 1. Draw Title
+    // Draw Title
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     if (fontTitle >= 0) PrintText(fontTitle, "SETTINGS", TITLE_X, TITLE_Y);
 
     AEVec2 cursor = GetCursorPosition();
 
     if (prevState != GS_MENU) {
-        // 2. Draw Sliders and Buttons (Shapes)
+        // Draw Sliders and Buttons (Shapes)
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
         DrawMesh(normalButton, sliderPosBGM, SLIDER_WIDTH, SLIDER_HEIGHT);
         DrawMesh(normalButton, sliderPosEffects, SLIDER_WIDTH, SLIDER_HEIGHT);
@@ -134,7 +136,7 @@ void Settings_Draw() {
         DrawButton(normalButton, hoverButton, backButtonPos, IsHover(cursor, backButtonPos));
         DrawButton(normalButton, hoverButton, menuButtonPos, IsHover(cursor, menuButtonPos));
 
-        // 3. Draw Text Overlay
+        // Draw Text Overlay
         AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
         PrintText(fontBody, "Background Music:", BGM_TEXT_X, BGM_LABEL_Y);
         PrintText(fontBody, "Sound Effects:", EFFECTS_TEXT_X, EFFECTS_LABEL_Y);
@@ -147,7 +149,7 @@ void Settings_Draw() {
 
     }
     else {
-        // 2. Draw Sliders and Buttons (Shapes)
+        // Draw Sliders and Buttons (Shapes)
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
         DrawMesh(normalButton, sliderPosBGM, SLIDER_WIDTH, SLIDER_HEIGHT);
         DrawMesh(normalButton, sliderPosEffects, SLIDER_WIDTH, SLIDER_HEIGHT);
@@ -162,7 +164,7 @@ void Settings_Draw() {
 
         DrawButton(normalButton, hoverButton, backButtonPos, IsHover(cursor, backButtonPos));
 
-        // 3. Draw Text Overlay
+        // Draw Text Overlay
         AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
         PrintText(fontBody, "Background Music:", BGM_TEXT_X, BGM_LABEL_Y);
         PrintText(fontBody, "Sound Effects:", EFFECTS_TEXT_X, EFFECTS_LABEL_Y);

@@ -13,16 +13,20 @@ extern Player hamster;
 AEGfxVertexList* pMeshSquare = nullptr;
 static float hitFlashTimer = 0.0f;
 const float FLASH_DURATION = 0.5f;
+extern float screenShakeTimer;
 
 // Toggle for drawing hitboxes (Press TAB in-game)
 static bool showDebugHitboxes = false;
-// NEW: Track the current time scale for slow-mo
+// Track the current time scale for slow-mo
 static float currentTimeScale = 1.0f;
 
 // ---------------------------------------------------------------------------
 // Function: HandlePlayerDeath
 // ---------------------------------------------------------------------------
 void HandlePlayerDeath() {
+
+    screenShakeTimer = 0.4f;
+
     // --- Check Helmet Stack ---
     if (hamster.helmetLives > 0) {
         printf("Helmet Used! Remaining: %d\n", hamster.helmetLives - 1);
@@ -75,6 +79,8 @@ void Level1_Load()
 
 void Level1_Init()
 {
+
+    screenShakeTimer = 0.0f;
     Player_Init(&hamster, -200.0f, 0.0f);
     Environment_Init();
     Hazard_Init();
@@ -197,6 +203,8 @@ void Level1_Update()
             else if (powerUps[i].type == PU_HELMET) {
                 // ELECTRIC BLUE
                 UI_SpawnFloatingText(0.0f, 0.2f, "Shielded!", 0.2f, 0.6f, 1.0f);
+
+                hamster.helmetLives = 1;
             }
             else if (powerUps[i].type == PU_HOURGLASS) {
                 // BRIGHT GOLD
@@ -296,23 +304,6 @@ void Level1_Draw()
 
     // Hazard Overlay
     Hazard_DrawOverlay(hamster.position.x, hamster.position.y);
-
-    // Flash Effect
-    if (hitFlashTimer > 0.0f) {
-        float alpha = (hitFlashTimer / FLASH_DURATION) * 0.6f;
-        AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-        AEGfxSetBlendMode(AE_GFX_BM_BLEND);
-        AEGfxSetTransparency(alpha);
-        AEGfxSetColorToMultiply(1.0f, 0.0f, 0.0f, 1.0f);
-        AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-        AEMtx33 scale, trans, m;
-        AEMtx33Scale(&scale, 1600.0f, 900.0f);
-        AEMtx33Trans(&trans, hamster.position.x, hamster.position.y);
-        AEMtx33Concat(&m, &trans, &scale);
-        AEGfxSetTransform(m.m);
-        AEGfxMeshDraw(pMeshSquare, AE_GFX_MDM_TRIANGLES);
-        AEGfxSetTransparency(1.0f);
-    }
 
     // --- DRAW DEBUG HITBOXES ---
     if (showDebugHitboxes) {

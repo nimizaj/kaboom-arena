@@ -48,6 +48,7 @@ const float TITLE_TEXT_Y = 0.45f;
 const float START_BTN_Y = 100.0f;
 const float HTP_BTN_Y = 0.0f;
 const float SETTINGS_BTN_Y = -100.0f;
+const float EXIT_BTN_Y = -200.0f;
 
 
 // --- Global Variables ---
@@ -75,6 +76,7 @@ static float bgAnimTime = 0.0f;
 static AEVec2 startButtonPos;
 static AEVec2 howToPlayButtonPos;
 static AEVec2 settingsButtonPos;
+static AEVec2 exitButtonPos;
 
 // ========================================================
 //                 MESH HELPER FUNCTIONS
@@ -209,6 +211,7 @@ void MainMenu_Draw() {
     bool startH = IsHover(cursor, startButtonPos);
     bool loadH = IsHover(cursor, howToPlayButtonPos);
     bool optH = IsHover(cursor, settingsButtonPos);
+    bool exitH = IsHover(cursor, exitButtonPos);
 
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     DrawMenuButton(startButtonPos, startH);
@@ -225,11 +228,13 @@ void MainMenu_Draw() {
     float startBob = startH ? sinf(bgAnimTime * 8.0f) * (5.0f / 450.0f) : 0.0f;
     float loadBob = loadH ? sinf(bgAnimTime * 8.0f) * (5.0f / 450.0f) : 0.0f;
     float optBob = optH ? sinf(bgAnimTime * 8.0f) * (5.0f / 450.0f) : 0.0f;
+    float exitBob = exitH ? sinf(bgAnimTime * 8.0f) * (5.0f / 450.0f) : 0.0f;
 
     // Print text with the dialed-in offsets
     PrintText(gFont, "START GAME", TEXT_X_START, (startButtonPos.y / 450.0f) + TEXT_Y_ADJUST + startBob);
     PrintText(gFont, "HOW TO PLAY", TEXT_X_HTP, (howToPlayButtonPos.y / 450.0f) + TEXT_Y_ADJUST + loadBob);
-    PrintText(gFont, "OPTIONS", TEXT_X_OPT, (settingsButtonPos.y / 450.0f) + TEXT_Y_ADJUST + optBob);
+    PrintText(gFont, "SETTINGS", TEXT_X_OPT, (settingsButtonPos.y / 450.0f) + TEXT_Y_ADJUST + optBob);
+    PrintText(gFont, "EXIT", TEXT_X_OPT, (settingsButtonPos.y / 450.0f) + TEXT_Y_ADJUST + optBob);
 }
 
 void MainMenu_Free() {

@@ -1,7 +1,10 @@
 #include "PowerUps.hpp"
-#include "Environment.hpp" // Required to access the 'Platforms' array
+#include "Environment.hpp" 
 #include <stdlib.h>
-#include <math.h>          // NEW: Required for sinf() to calculate the hover effect
+#include <math.h>          
+#include "Main.hpp"
+
+extern GameModifiers activeMods;
 
 static std::vector<PowerUp> powerUpList;
 static AEGfxVertexList* pMeshPowerUp = nullptr;
@@ -68,7 +71,11 @@ void PowerUp_Update(float dt)
     spawnTimer -= dt;
 
     if (spawnTimer <= 0.0f) {
-        spawnTimer = SPAWN_DELAY; // Reset timer immediately to maintain pacing
+
+        // [MODIFIER: ITEM DROUGHT]
+        // Base delay is 10s. If Drought is ON, wait 25 seconds instead!
+        float currentDelay = activeMods.itemDrought ? 25.0f : SPAWN_DELAY;
+        spawnTimer = currentDelay; // Reset timer
 
         // --- 2. Constraint: Check Active Count ---
         int activeCount = 0;
@@ -76,8 +83,12 @@ void PowerUp_Update(float dt)
             if (p.active) activeCount++;
         }
 
-        // If we already have 2 or more, SKIP this spawn.
-        if (activeCount >= MAX_POWERUPS) {
+        // [MODIFIER: ITEM DROUGHT]
+        // Normally max 2 items. If Drought is ON, max 1 item!
+        int currentMax = activeMods.itemDrought ? 1 : MAX_POWERUPS;
+
+        // If we already reached the max, SKIP this spawn.
+        if (activeCount >= currentMax) {
             return;
         }
 
