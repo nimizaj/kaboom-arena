@@ -211,7 +211,7 @@ void MainMenu_Draw() {
     bool startH = IsHover(cursor, startButtonPos);
     bool loadH = IsHover(cursor, howToPlayButtonPos);
     bool optH = IsHover(cursor, settingsButtonPos);
-    bool exitH = IsHover(cursor, )
+    bool exitH = IsHover(cursor, exitButtonPos);
 
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     DrawMenuButton(startButtonPos, startH);
