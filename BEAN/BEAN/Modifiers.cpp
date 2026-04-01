@@ -2,7 +2,7 @@
 #include "Main.hpp"
 #include "AEEngine.h"
 #include "SFX.hpp"
-#include "Utils.hpp" // Assuming your sqrMesh and DrawMesh are here
+#include "Utils.hpp" 
 #include <stdio.h>
 
 // --- Scrolling Constants (Matched to your HowToPlay style) ---
@@ -36,9 +36,9 @@ static ModifierUI modList[] = {
     {"Slow Mode", "Movement speed is reduced.", &activeMods.slowMode, 0.5f},
     {"No Dash", "Dashing ability is disabled.", &activeMods.noDash, 0.5f},
     {"Chonk Mode", "Larger Hammy and harder to move.", &activeMods.chonkMode, 0.5f},
-    {"Meteor Shower", "Fireballs rains down faster.", &activeMods.armageddon, 1.0f},
-    {"Item Drought", "Power-ups spawn less often.", &activeMods.itemDrought, 1.0f},
-    {"Heavyweight", "Falls faster, higher gravity.", &activeMods.heavyweight, 0.5f}
+    {"Meteor Shower", "Reduce hazard speed power=up disabled", &activeMods.armageddon, 1.0f},
+    {"Item Drought", "Power-ups disabled.", &activeMods.itemDrought, 1.0f},
+    {"Heavyweight", "Hammy falls faster, higher gravity.", &activeMods.heavyweight, 0.5f}
 };
 static const int numMods = sizeof(modList) / sizeof(ModifierUI);
 
@@ -89,12 +89,12 @@ void Modifiers_Update() {
             float currentY = LIST_START_Y_WORLD - (i * ROW_SPACING_WORLD) + scrollWorldOffset;
 
             // ON Box was drawn at X: 300, Width: 150 (Range: 225 to 375)
-            if (mouse.x > 225 && mouse.x < 375 && mouse.y > currentY - 20 && mouse.y < currentY + 60) {
+            if (mouse.x > 275 && mouse.x < 425 && mouse.y > currentY - 20 && mouse.y < currentY + 60) {
                 *modList[i].flag = true;
                 SFX_Play(SFX_HOVER);
             }
             // OFF Box was drawn at X: 450, Width: 150 (Range: 375 to 525)
-            if (mouse.x > 375 && mouse.x < 525 && mouse.y > currentY - 20 && mouse.y < currentY + 60) {
+            if (mouse.x > 425 && mouse.x < 575 && mouse.y > currentY - 20 && mouse.y < currentY + 60) {
                 *modList[i].flag = false;
                 SFX_Play(SFX_HOVER);
             }
@@ -108,7 +108,7 @@ void Modifiers_Update() {
 
 void Modifiers_Draw() {
     AEGfxSetBackgroundColor(0.1f, 0.1f, 0.2f);
-    PrintText(modFont, "CHALLENGE MODIFIERS", -0.3f, 0.85f);
+    PrintText(modFont, "CHALLENGE MODIFIERS", -0.4f, 0.85f, 0.4f, 0.4f, 0.4f);
 
     float scrollOffset = scrollAmount * 400.0f;
 
@@ -121,29 +121,29 @@ void Modifiers_Draw() {
         bool active = *(modList[i].flag);
 
         // 1. Draw Modifier Name
-        PrintText(modFont, modList[i].name, -0.8f, currentYnew + 0.05f);
+        PrintText(modFont, modList[i].name, -0.8f, currentYnew + 0.05f, 0.4f, 0.4f, 0.4f);
 
         // 2. Draw Description (Below name, smaller font) 
         // We use a slight gray color and offset it downwards (-0.04f)
-        AEGfxSetColorToMultiply(0.7f, 0.7f, 0.7f, 1.0f);
-        PrintText(descFont, modList[i].desc, -0.8f, currentYnew - 0.04f);
+        //AEGfxSetColorToMultiply(0.7f, 0.7f, 0.7f, 1.0f);
+        PrintText(descFont, modList[i].desc, -0.8f, currentYnew - 0.04f, 0.4f, 0.4f, 0.4f);
 
         // 3. Draw ON BOX
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
         if (active) AEGfxSetColorToMultiply(0.0f, 0.8f, 0.0f, 1.0f); // Bright Green if ON
-        else AEGfxSetColorToMultiply(0.5f, 0.0f, 0.0f, 1.0f);        // Dark Red if not selected
-        DrawMesh(whiteMesh, { 300.0f, currentY + 20.0f }, 150.0f, 80.0f);
+        else AEGfxSetColorToMultiply(0.8f, 0.0f, 0.0f, 1.0f);        // Dark Red if not selected
+        DrawMesh(whiteMesh, { 350.0f, currentY + 20.0f }, 150.0f, 80.0f);
 
         // 4. Draw OFF BOX
-        if (!active) AEGfxSetColorToMultiply(0.8f, 0.0f, 0.0f, 1.0f); // Bright Red if OFF
-        else AEGfxSetColorToMultiply(0.0f, 0.5f, 0.0f, 1.0f);         // Dark Green if not selected
-        DrawMesh(whiteMesh, { 450.0f, currentY + 20.0f }, 150.0f, 80.0f);
+        if (!active) AEGfxSetColorToMultiply(0.0f, 0.8f, 0.0f, 1.0f); // Bright Red if OFF
+        else AEGfxSetColorToMultiply(0.8f, 0.0f, 0.0f, 1.0f);         // Dark Green if not selected
+        DrawMesh(whiteMesh, { 500.0f, currentY + 20.0f }, 150.0f, 80.0f);
 
         // 5. Draw Button Text
         AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
         AEGfxSetColorToMultiply(1, 1, 1, 1);
-        PrintText(modFont, "ON", 0.33f, currentYnew);
-        PrintText(modFont, "OFF", 0.51f, currentYnew);
+        PrintText(modFont, "ON", 0.4f, currentYnew);
+        PrintText(modFont, "OFF", 0.58f, currentYnew);
     }
 
     // --- Scrollbar ---
@@ -160,7 +160,7 @@ void Modifiers_Draw() {
     char buf[64];
     sprintf_s(buf, "Total Multiplier: %.1fx", activeMods.scoreMultiplier);
     // Adjusted X to -0.2f to center the text string roughly
-    PrintText(modFont, buf, -0.5f, -0.85f);
+    PrintText(modFont, buf, -0.43f, -0.85f, 0.4f, 0.4f, 0.4f);
 }
 
 void Modifiers_Free() {

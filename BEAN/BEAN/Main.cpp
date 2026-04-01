@@ -32,6 +32,7 @@ int gGameRunning = 1;
 // Viewport Coordinates
 float camX = 0.0f;
 float camY = 0.0f;
+float screenShakeTimer = 0.0f;
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPWSTR lpCmdLine, _In_ int nCmdShow)
 {
@@ -136,29 +137,25 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             float finalX = (float)((int)(camX + 0.5f));
             float finalY = (float)((int)(camY + 0.5f));
 
+            if (screenShakeTimer > 0.0f) {
+                screenShakeTimer -= g_dt;
+
+                // Shake magnitude (how violent the shake is in pixels)
+                int shakePower = 15;
+
+                // Generate a random offset between -shakePower and +shakePower
+                float offsetX = (float)((rand() % (shakePower * 2)) - shakePower);
+                float offsetY = (float)((rand() % (shakePower * 2)) - shakePower);
+
+                finalX += offsetX;
+                finalY += offsetY;
+            }
+
             // Set Camera to follow the player for the World Draw
             AEGfxSetCamPosition(finalX, finalY);
 
             // <-- THIS draws the whole game (Background + Player + Meteors + HUD)
             Level1_Draw();
-
-            // Full Screen Damage Flash Overlay
-            if (hamster.justTookDamage > 0)
-            {
-                AEGfxSetCamPosition(0.0f, 0.0f);
-                AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-                AEGfxSetBlendMode(AE_GFX_BM_BLEND);
-
-                AEMtx33 identity;
-                AEMtx33Identity(&identity);
-
-                AEMtx33Scale(&identity, 2.0f, 2.0f);
-                AEGfxSetTransform(identity.m);
-
-                AEGfxSetColorToAdd(1.0f, 0.0f, 0.0f, 0.4f);
-                AEGfxMeshDraw(hamster.pMeshStand, AE_GFX_MDM_TRIANGLES);
-                AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-            }
         }
         break;
 

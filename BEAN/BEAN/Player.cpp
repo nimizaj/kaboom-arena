@@ -353,15 +353,18 @@ void Player_Update(Player* pPlayer)
     // --- Landing Juice ---
     if (wasGroundedBeforeCollision == 0 && pPlayer->isGrounded == 1)
     {
-        if (preCollisionVY < -2000.0f) {
-            pPlayer->velocity.y = 800.0f; // High bounce if hit hard
-            pPlayer->isGrounded = 0;
-            pPlayer->squashTimer = 0.25f; // Extra squish
-            SFX_Play(SFX_LAND, 1.0f);
-        }
-        else {
-            pPlayer->squashTimer = 0.15f; // Normal squish
-            SFX_Play(SFX_LAND, 0.7f);
+        if (preCollisionVY < -100.0f)
+        {
+            if (preCollisionVY < -2000.0f) {
+                pPlayer->velocity.y = 800.0f;
+                pPlayer->isGrounded = 0;
+                pPlayer->squashTimer = 0.25f;
+                SFX_Play(SFX_LAND, 1.0f);
+            }
+            else {
+                pPlayer->squashTimer = 0.15f;
+                SFX_Play(SFX_LAND, 0.7f);
+            }
         }
     }
 
@@ -383,49 +386,12 @@ void Player_Draw(Player* pPlayer)
     if (!pPlayer->pMeshWalk || !pPlayer->pMeshStand) return;
 
     // ========================================================
-    //             DRAW BACKGROUND EFFECTS FIRST
-    // ========================================================
-    AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
-
-    // 1. Faked Particle Dust Effect on landing
-    if (pPlayer->squashTimer > 0.0f && pPlayer->isGrounded) {
-        float dustRatio = pPlayer->squashTimer / 0.15f;
-        AEGfxSetColorToAdd(1.0f, 1.0f, 1.0f, dustRatio);
-        AEMtx33 dustScale, dustTrans, dustResult;
-        AEMtx33Scale(&dustScale, PLAYER_SIZE * 1.0f * (1.0f - dustRatio + 0.5f), PLAYER_SIZE * 0.1f);
-        AEMtx33Trans(&dustTrans, pPlayer->position.x, pPlayer->position.y - (PLAYER_SIZE / 2.0f));
-        AEMtx33Concat(&dustResult, &dustTrans, &dustScale);
-        AEGfxSetTransform(dustResult.m);
-        AEGfxMeshDraw(pPlayer->pMeshWalk, AE_GFX_MDM_TRIANGLES);
-    }
-
-    // 2. Dash Afterimages (Ghost Trails)
-    if (pPlayer->dashTimer > 0.0f) {
-        for (int i = 0; i < 5; i++) {
-            float fadeAlpha = 0.6f - (i * 0.1f);
-            AEGfxSetColorToAdd(0.0f, 0.5f, 1.0f, fadeAlpha);
-
-            float trailScale = PLAYER_SIZE * (1.0f - (i * 0.15f));
-            float ghostWidth = trailScale * (float)pPlayer->facingDirection;
-
-            AEMtx33 ghostScale, ghostTrans, ghostResult;
-            AEMtx33Scale(&ghostScale, ghostWidth, trailScale * 0.6f);
-            AEMtx33Trans(&ghostTrans, pPlayer->ghostPositions[i].x, pPlayer->ghostPositions[i].y);
-            AEMtx33Concat(&ghostResult, &ghostTrans, &ghostScale);
-
-            AEGfxSetTransform(ghostResult.m);
-            AEGfxMeshDraw(pPlayer->pMeshStand, AE_GFX_MDM_TRIANGLES);
-        }
-    }
-
-    // ========================================================
-    //             PROCEDURAL ANIMATION MATH
+    //             1. PROCEDURAL ANIMATION MATH
     // ========================================================
     float baseWidth = PLAYER_SIZE;
     float baseHeight = PLAYER_SIZE;
 
-    // [MODIFIER: CHONK MODE] - Scale the visual sprite up
+    // [MODIFIER: CHONK MODE]
     if (activeMods.chonkMode) {
         baseWidth *= 1.5f;
         baseHeight *= 1.5f;
@@ -466,25 +432,17 @@ void Player_Draw(Player* pPlayer)
     }
 
     // ========================================================
-    //             DRAW MAIN PLAYER SPRITE
+    //             2. DETERMINE TEXTURE & MESH
     // ========================================================
-    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
-
-    // I-Frame Blinking
-    if (pPlayer->invincibilityTimer > 0.0f) {
-        int blinkCycle = (int)(pPlayer->invincibilityTimer * 15.0f);
-        if (blinkCycle % 2 == 0) return;
-    }
-
+    // We figure this out early so the Ghost Trails can use the exact same texture!
     bool isMoving = (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded);
     AEGfxVertexList* currentMesh = nullptr;
+    AEGfxTexture* activeTex = nullptr;
+    float texU = 0.0f;
+    float texV = 0.0f;
 
     if (isMoving) {
         currentMesh = pPlayer->pMeshWalk;
-        AEGfxTexture* activeTex = nullptr;
-
-        // Smart Texture Selection uses TripleJumpTimer now
         if (pPlayer->helmetLives > 0) {
             if (pPlayer->tripleJumpTimer > 0.0f) activeTex = pPlayer->pTexHelmetRun;
             else activeTex = pPlayer->pTexHelmetWalk;
@@ -496,26 +454,93 @@ void Player_Draw(Player* pPlayer)
 
         int column = pPlayer->currentFrame % 2;
         int row = pPlayer->currentFrame / 2;
-        AEGfxTextureSet(activeTex, column * 0.5f, row * 0.333f);
+        texU = column * 0.5f;
+        texV = row * 0.333f;
     }
     else {
         currentMesh = pPlayer->pMeshStand;
-        AEGfxTextureSet(pPlayer->pTexStand, 0.0f, 0.0f);
+        activeTex = pPlayer->pTexStand;
+        texU = 0.0f;
+        texV = 0.0f;
     }
 
-    AEMtx33 scale, trans, result;
-    AEMtx33Scale(&scale, drawWidth, drawHeight);
-    AEMtx33Trans(&trans, pPlayer->position.x, drawY);
-    AEMtx33Concat(&result, &trans, &scale);
-    AEGfxSetTransform(result.m);
+    // ========================================================
+    //             3. DRAW EFFECTS (DUST)
+    // ========================================================
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-    // [MODIFIER: INVISIBLE HAMSTER] Only draw the body if OFF
-    if (activeMods.shadowHamster == 0) {
+    // Faked Particle Dust Effect on landing
+    if (pPlayer->squashTimer > 0.0f && pPlayer->isGrounded) {
+        AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+        float dustRatio = pPlayer->squashTimer / 0.15f;
+        AEGfxSetColorToAdd(1.0f, 1.0f, 1.0f, dustRatio);
+        AEMtx33 dustScale, dustTrans, dustResult;
+        AEMtx33Scale(&dustScale, PLAYER_SIZE * 1.0f * (1.0f - dustRatio + 0.5f), PLAYER_SIZE * 0.1f);
+        AEMtx33Trans(&dustTrans, pPlayer->position.x, pPlayer->position.y - (PLAYER_SIZE / 2.0f));
+        AEMtx33Concat(&dustResult, &dustTrans, &dustScale);
+        AEGfxSetTransform(dustResult.m);
+        AEGfxMeshDraw(pPlayer->pMeshWalk, AE_GFX_MDM_TRIANGLES);
+    }
+
+    // ========================================================
+    //             4. DRAW MIRAGE AFTERIMAGES (DASH)
+    // ========================================================
+    // Force the engine to draw textures, not solid colors!
+    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f); // Clear the dust color
+    AEGfxTextureSet(activeTex, texU, texV);     // Apply Hamster Texture
+
+    if (pPlayer->dashTimer > 0.0f && activeMods.shadowHamster == 0) {
+        for (int i = 0; i < 5; i++) {
+            // Lower alpha for ghosts further back
+            float fadeAlpha = 0.6f - (i * 0.1f);
+
+            // Set transparency to make them look like ghosts!
+            AEGfxSetTransparency(fadeAlpha);
+
+            // Scale them down slightly as they trail off
+            float trailScale = 1.0f - (i * 0.1f);
+
+            AEMtx33 ghostScale, ghostTrans, ghostResult;
+            AEMtx33Scale(&ghostScale, drawWidth * trailScale, drawHeight * trailScale);
+            AEMtx33Trans(&ghostTrans, pPlayer->ghostPositions[i].x, pPlayer->ghostPositions[i].y);
+            AEMtx33Concat(&ghostResult, &ghostTrans, &ghostScale);
+
+            AEGfxSetTransform(ghostResult.m);
+            AEGfxMeshDraw(currentMesh, AE_GFX_MDM_TRIANGLES);
+        }
+    }
+
+    // ========================================================
+    //             5. DRAW MAIN PLAYER SPRITE
+    // ========================================================
+    // Reset transparency to solid for the real hamster
+    AEGfxSetTransparency(1.0f);
+    AEGfxTextureSet(activeTex, texU, texV);
+
+    // I-Frame Blinking
+    bool skipDraw = false;
+    if (pPlayer->invincibilityTimer > 0.0f) {
+        int blinkCycle = (int)(pPlayer->invincibilityTimer * 15.0f);
+        if (blinkCycle % 2 == 0) skipDraw = true;
+    }
+
+    if (activeMods.shadowHamster == 0 && !skipDraw) {
+        AEMtx33 scale, trans, result;
+        AEMtx33Scale(&scale, drawWidth, drawHeight);
+        AEMtx33Trans(&trans, pPlayer->position.x, drawY);
+        AEMtx33Concat(&result, &trans, &scale);
+        AEGfxSetTransform(result.m);
+
         AEGfxMeshDraw(currentMesh, AE_GFX_MDM_TRIANGLES);
     }
-    // --- RESET GRAPHICS STATE TO PREVENT COLOR LEAK ---
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); // Reset to neutral texture colors
-    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);      // Remove any extra glow/tint
+
+    // ========================================================
+    //             6. CLEANUP GRAPHICS STATE
+    // ========================================================
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+    AEGfxSetTransparency(1.0f);
 }
 
 // ========================================================

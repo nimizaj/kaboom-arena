@@ -8,15 +8,15 @@ static s8 fontId = -1;
 static char strBuffer[256];
 extern GameModifiers activeMods;
 
-// --- Access Camera Coordinates from Main.cpp ---
+// Camera coords from main
 extern float camX;
 extern float camY;
 
-// --- Heart Sprite Data ---
+// Heart sprites
 static AEGfxVertexList* pMeshHeart = nullptr;
 static AEGfxTexture* pTexHearts = nullptr;
 
-// --- Floating Text System Data ---
+// Floating text buffer
 #define MAX_FLOATING_TEXTS 5
 struct FloatingText {
     bool active;
@@ -26,19 +26,13 @@ struct FloatingText {
     float maxLifeTime;
     float r, g, b;
 };
-
 static FloatingText floatingTexts[MAX_FLOATING_TEXTS] = { 0 };
-
-// ===========================================================================
-// Core UI Functions
-// ===========================================================================
 
 void UI_Load()
 {
     fontId = AEGfxCreateFont("Assets/buggy-font.ttf", 30);
 
-    // --- CREATE HEART MESH ---
-    // Maps exactly to the top half of your sprite sheet (V: 0.0 to 0.5)
+    // Map heart mesh to the top half of the sprite sheet (V: 0.0 to 0.5)
     AEGfxMeshStart();
     AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 0.5f,
         0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 0.5f,
@@ -49,14 +43,13 @@ void UI_Load()
         -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
     pMeshHeart = AEGfxMeshEnd();
 
-    // LOAD THE TEXTURE
     pTexHearts = AEGfxTextureLoad("Assets/hearts.png");
 }
 
 void UI_SpawnFloatingText(float screenX, float screenY, const char* text, float r, float g, float b)
 {
     for (int i = 0; i < MAX_FLOATING_TEXTS; ++i) {
-        // Prevent duplicate texts stacking on each other
+        // Don't stack duplicate texts
         if (floatingTexts[i].active && strcmp(floatingTexts[i].text, text) == 0) return;
 
         if (!floatingTexts[i].active) {
@@ -65,7 +58,7 @@ void UI_SpawnFloatingText(float screenX, float screenY, const char* text, float 
             floatingTexts[i].x = screenX;
             floatingTexts[i].y = screenY;
             floatingTexts[i].lifeTime = 0.0f;
-            floatingTexts[i].maxLifeTime = 2.0f; // Lasts 2 seconds total
+            floatingTexts[i].maxLifeTime = 2.0f;
             floatingTexts[i].r = r;
             floatingTexts[i].g = g;
             floatingTexts[i].b = b;
@@ -79,14 +72,11 @@ void UI_UpdateFloatingTexts(float dt)
     for (int i = 0; i < MAX_FLOATING_TEXTS; ++i) {
         if (floatingTexts[i].active) {
             floatingTexts[i].lifeTime += dt;
+            floatingTexts[i].y += 0.6f * dt; // Drift up
 
-            // Drift upwards
-            floatingTexts[i].y += 0.6f * dt;
-
-            // Deactivate when lifetime is over
             if (floatingTexts[i].lifeTime >= floatingTexts[i].maxLifeTime) {
                 floatingTexts[i].active = false;
-                memset(floatingTexts[i].text, 0, 64); // Clear buffer
+                memset(floatingTexts[i].text, 0, 64);
             }
         }
     }
@@ -96,67 +86,14 @@ void UI_Draw(Player* pPlayer, bool isDebugMode, bool isFlying, float timeScale, 
 {
     if (fontId < 0 || !pPlayer) return;
 
-    // ==========================================================
-    // 1. WORLD SPACE EFFECTS (Auras, attached to player)
-    // ==========================================================
-    if (pPlayer->helmetLives > 0) {
-        AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-        AEGfxSetBlendMode(AE_GFX_BM_BLEND);
-
-        bool isMoving = (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded);
-        AEGfxVertexList* currentMesh = nullptr;
-        AEGfxTexture* activeTex = nullptr;
-        float uOffset = 0.0f, vOffset = 0.0f;
-
-        if (isMoving) {
-            currentMesh = pPlayer->pMeshWalk;
-            if (pPlayer->speedMultiplier > 1.0f) activeTex = pPlayer->pTexHelmetRun;
-            else activeTex = pPlayer->pTexHelmetWalk;
-
-            int column = pPlayer->currentFrame % 2;
-            int row = pPlayer->currentFrame / 2;
-            uOffset = column * 0.5f;
-            vOffset = row * 0.333f;
-        }
-        else {
-            currentMesh = pPlayer->pMeshStand;
-            activeTex = pPlayer->pTexStand;
-            uOffset = 0.0f;
-            vOffset = 0.0f;
-        }
-
-        AEGfxTextureSet(activeTex, uOffset, vOffset);
-
-        // Tint transparent blue
-        AEGfxSetColorToMultiply(0.2f, 0.5f, 1.0f, 0.5f);
-        AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-
-        AEMtx33 scale, trans, transform;
-        float auraWidth = pPlayer->scale.x * 1.3f * (float)pPlayer->facingDirection;
-        float auraHeight = pPlayer->scale.y * 1.3f;
-
-        AEMtx33Scale(&scale, auraWidth, auraHeight);
-        AEMtx33Trans(&trans, pPlayer->position.x, pPlayer->position.y);
-        AEMtx33Concat(&transform, &trans, &scale);
-
-        AEGfxSetTransform(transform.m);
-        AEGfxMeshDraw(currentMesh, AE_GFX_MDM_TRIANGLES);
-
-        AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); // Reset
-    }
-
-    // ==========================================================
-    // 2. SCREEN SPACE UI (Follows the Camera)
-    // ==========================================================
-
     // --- Damage Flash Overlay ---
     if (pPlayer->justTookDamage > 0) {
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
         AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
         AEMtx33 scale, trans, transform;
-        AEMtx33Scale(&scale, 2000.0f, 2000.0f); // Cover the whole screen
-        AEMtx33Trans(&trans, camX, camY);       // Anchor to camera center
+        AEMtx33Scale(&scale, 2000.0f, 2000.0f);
+        AEMtx33Trans(&trans, camX, camY);
         AEMtx33Concat(&transform, &trans, &scale);
         AEGfxSetTransform(transform.m);
 
@@ -165,27 +102,25 @@ void UI_Draw(Player* pPlayer, bool isDebugMode, bool isFlying, float timeScale, 
         AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
     }
 
-    // --- Prepare for Texture/Text UI ---
+    // Setup for UI drawing
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
     AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
-    // --- DRAW HEART SPRITES (Lives) ---
+    // --- Draw Hearts (Lives) ---
     if (pMeshHeart && pTexHearts) {
         int maxLives = activeMods.fragile ? 1 : 3;
 
-        // 1. SIZE: Still nice and chunky!
         float heartSize = 100.0f;
-
-        // 2. TIGHTER SPACING: Smaller than the size so they sit snug next to each other
         float heartSpacing = 80.0f;
 
-        // 3. PERFECT ALIGNMENT: Matches the 0.90f height of the Score text exactly!
+        // Anchor to top left
         float heartStartX = camX - 720.0f;
         float heartStartY = camY + 405.0f;
 
         for (int i = 0; i < maxLives; ++i) {
+            // Shift V offset if the heart is lost (empty heart)
             float vOffset = (i < pPlayer->lives) ? 0.0f : 0.5f;
             AEGfxTextureSet(pTexHearts, 0.0f, vOffset);
 
@@ -199,19 +134,18 @@ void UI_Draw(Player* pPlayer, bool isDebugMode, bool isFlying, float timeScale, 
         }
     }
 
-    // Unbind texture before drawing fonts
     AEGfxTextureSet(nullptr, 0, 0);
 
-    // --- DRAW SCORE ---
+    // --- Draw Score ---
     sprintf_s(strBuffer, "Score: %d", (int)pPlayer->score);
-
-    // Pulled back to 0.45f so the numbers have plenty of room to grow
     AEGfxPrint(fontId, strBuffer, 0.50f, 0.90f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
 
-    // --- DRAW FLOATING TEXTS ---
+    // --- Draw Floating Texts ---
     for (int i = 0; i < MAX_FLOATING_TEXTS; ++i) {
         if (floatingTexts[i].active) {
             float alpha = 1.0f;
+
+            // Fade out during the last half-second
             if (floatingTexts[i].lifeTime > 0.5f) {
                 alpha = 1.0f - ((floatingTexts[i].lifeTime - 0.5f) / (floatingTexts[i].maxLifeTime - 0.5f));
             }
@@ -227,8 +161,7 @@ void UI_Draw(Player* pPlayer, bool isDebugMode, bool isFlying, float timeScale, 
 
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); // Reset
 
-    // --- DEBUG OVERLAY ---
-
+    // --- Debug Overlay ---
     if (isDebugMode) {
         float debugY = -0.45f;
         AEGfxSetColorToMultiply(0.0f, 1.0f, 0.0f, 1.0f);
