@@ -1,14 +1,11 @@
-// ============================================================
-// path: BEAN/BEAN/Hazards.cpp
-// ============================================================
 #include "Hazards.hpp"
 #include "GameConfig.hpp"
 #include <stdlib.h>
 #include <math.h>
 #include <stdio.h>
 
-// Trail particles for meteor visuals.
-struct FlameParticle {
+struct FlameParticle
+{
     float x, y;
     float life;
     float maxLife;
@@ -23,38 +20,32 @@ static std::vector<Telegraph> telegraphList;
 
 static AEGfxVertexList* pMeshMeteor = nullptr;
 
-// --- Texture Pointers ---
 static AEGfxTexture* pTexMeteor = nullptr;
 static AEGfxTexture* pTexTrail = nullptr;
 static AEGfxTexture* pTexWarning = nullptr;
 
-// --- DIFFICULTY & LIGHTS OUT VARIABLES ---
 static float survivalTime = 0.0f;
 static float spawnTimer = 0.0f;
-const float TELEGRAPH_DURATION = 0.5f;
 
-// Lights Out Logic
 static bool isDarknessActive = false;
 static float darknessTimer = 0.0f;
 static float timeUntilDarkness = 0.0f;
 
-// Constants
-const float DARKNESS_DURATION = 5.0f;
-const float BASE_DARKNESS_COOLDOWN = 15.0f;
+static const float TELEGRAPH_DURATION = 0.5f;
 
-// Meteor Stats
-const float START_SPAWN_RATE = 1.5f;
-const float MIN_SPAWN_RATE = 0.2f;
-const float START_SPEED = -200.0f;
-const float MAX_SPEED = -800.0f;
+static const float DARKNESS_DURATION = 5.0f;
+static const float BASE_DARKNESS_COOLDOWN = 15.0f;
 
-// Base ramps
-const float BASE_SPAWN_DECAY = 0.05f;
-const float BASE_SPEED_DECAY = 15.0f;
+static const float START_SPAWN_RATE = 1.5f;
+static const float MIN_SPAWN_RATE = 0.4f;
+static const float START_SPEED = -200.0f;
+static const float MAX_SPEED = -800.0f;
 
-// Armageddon ramps
-const float ARMAGEDDON_SPAWN_DECAY = 0.08f;
-const float ARMAGEDDON_SPEED_DECAY = 22.0f;
+static const float BASE_SPAWN_DECAY = 0.02f;
+static const float BASE_SPEED_DECAY = 10.909091f;
+
+static const float ARMAGEDDON_SPAWN_DECAY = 0.03f;
+static const float ARMAGEDDON_SPEED_DECAY = 14.0f;
 
 static float GetSpawnDecayPerSecond()
 {
@@ -110,19 +101,35 @@ void Hazard_Init()
     telegraphList.clear();
     particleList.clear();
 
-    spawnTimer = 0.0f;
     survivalTime = 0.0f;
+    spawnTimer = START_SPAWN_RATE;
 
     isDarknessActive = false;
-    timeUntilDarkness = BASE_DARKNESS_COOLDOWN;
     darknessTimer = 0.0f;
+    timeUntilDarkness = BASE_DARKNESS_COOLDOWN;
+}
+
+void Hazard_ResetDifficulty()
+{
+    survivalTime = 0.0f;
+    spawnTimer = START_SPAWN_RATE;
+}
+
+void Hazard_ApplyHourglassReset()
+{
+    Hazard_ResetDifficulty();
+
+    for (int i = 0; i < (int)meteorList.size(); ++i) {
+        if (!meteorList[i].active) continue;
+        meteorList[i].velocityY = START_SPEED;
+        meteorList[i].speed = fabsf(START_SPEED);
+    }
 }
 
 void Hazard_Update(float dt)
 {
     survivalTime += dt;
 
-    // Lights Out Logic
     if (isDarknessActive) {
         darknessTimer -= dt;
         if (darknessTimer <= 0.0f) {
@@ -143,9 +150,6 @@ void Hazard_Update(float dt)
         }
     }
 
-    // 1. Spawn telegraphs first.
-    float currentSpawnRate = GetCurrentSpawnRate();
-
     spawnTimer -= dt;
     if (spawnTimer <= 0.0f) {
         Telegraph t;
@@ -154,10 +158,9 @@ void Hazard_Update(float dt)
         t.active = true;
         telegraphList.push_back(t);
 
-        spawnTimer = currentSpawnRate;
+        spawnTimer = GetCurrentSpawnRate();
     }
 
-    // 2. Update telegraphs and convert them into meteors.
     for (int i = 0; i < (int)telegraphList.size(); ++i) {
         if (!telegraphList[i].active) continue;
 
@@ -177,7 +180,6 @@ void Hazard_Update(float dt)
         }
     }
 
-    // 3. Update meteors and spawn trail particles.
     for (int i = 0; i < (int)meteorList.size(); ++i) {
         if (!meteorList[i].active) continue;
 
@@ -200,7 +202,6 @@ void Hazard_Update(float dt)
         }
     }
 
-    // 4. Update particles.
     for (int i = 0; i < (int)particleList.size(); ++i) {
         if (!particleList[i].active) continue;
 
@@ -219,7 +220,6 @@ void Hazard_Draw()
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-    // 1. Draw telegraphs
     if (pTexWarning) {
         AEGfxTextureSet(pTexWarning, 0, 0);
         for (const auto& t : telegraphList) {
@@ -237,7 +237,6 @@ void Hazard_Draw()
         }
     }
 
-    // 2. Draw trail particles
     if (pTexTrail) {
         AEGfxTextureSet(pTexTrail, 0, 0);
         for (const auto& p : particleList) {
@@ -257,7 +256,6 @@ void Hazard_Draw()
         }
     }
 
-    // 3. Draw meteors
     if (pTexMeteor) {
         AEGfxTextureSet(pTexMeteor, 0, 0);
         AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
@@ -284,42 +282,32 @@ void Hazard_DrawOverlay(float playerX, float playerY)
     AEGfxSetColorToMultiply(0.0f, 0.0f, 0.0f, 1.0f);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-    float holeRad = 300.0f;
-    float bigSize = 4000.0f;
+    const float holeRad = 300.0f;
+    const float bigSize = 4000.0f;
 
     AEMtx33 s, tr, m;
 
-    // Top
     AEMtx33Scale(&s, bigSize * 2.0f, bigSize);
     AEMtx33Trans(&tr, playerX, playerY + holeRad + (bigSize / 2.0f));
     AEMtx33Concat(&m, &tr, &s);
     AEGfxSetTransform(m.m);
     AEGfxMeshDraw(pMeshMeteor, AE_GFX_MDM_TRIANGLES);
 
-    // Bottom
     AEMtx33Trans(&tr, playerX, playerY - holeRad - (bigSize / 2.0f));
     AEMtx33Concat(&m, &tr, &s);
     AEGfxSetTransform(m.m);
     AEGfxMeshDraw(pMeshMeteor, AE_GFX_MDM_TRIANGLES);
 
-    // Left
     AEMtx33Scale(&s, bigSize, holeRad * 2.0f);
     AEMtx33Trans(&tr, playerX - holeRad - (bigSize / 2.0f), playerY);
     AEMtx33Concat(&m, &tr, &s);
     AEGfxSetTransform(m.m);
     AEGfxMeshDraw(pMeshMeteor, AE_GFX_MDM_TRIANGLES);
 
-    // Right
     AEMtx33Trans(&tr, playerX + holeRad + (bigSize / 2.0f), playerY);
     AEMtx33Concat(&m, &tr, &s);
     AEGfxSetTransform(m.m);
     AEGfxMeshDraw(pMeshMeteor, AE_GFX_MDM_TRIANGLES);
-}
-
-void Hazard_ResetDifficulty()
-{
-    survivalTime = 0.0f;
-    spawnTimer = 0.0f;
 }
 
 float Hazard_GetMeteorSpeed()

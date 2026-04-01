@@ -1,6 +1,3 @@
-// ============================================================
-// path: BEAN/BEAN/Levels.cpp
-// ============================================================
 #include "Levels.hpp"
 #include "Main.hpp"
 #include "Collision.hpp"
@@ -19,9 +16,7 @@ static float hitFlashTimer = 0.0f;
 const float FLASH_DURATION = 0.5f;
 extern float screenShakeTimer;
 
-// Toggle for drawing hitboxes (Press TAB in-game)
 static bool showDebugHitboxes = false;
-// Track the current time scale for slow-mo
 static float currentTimeScale = 1.0f;
 
 void Level1_Load()
@@ -54,7 +49,6 @@ void Level1_Init()
     hamster.score = 0.0f;
     hitFlashTimer = 0.0f;
 
-    // Platform Setup
     Platforms[0].Current_State = 1;
     Platforms[0].position.x = 0.0f;
     Platforms[0].position.y = -450.0f;
@@ -92,24 +86,20 @@ void Level1_Init()
 
 void Level1_Update()
 {
-    // Toggle Debug Hitboxes on/off with TAB
     if (AEInputCheckTriggered(AEVK_TAB)) {
         showDebugHitboxes = !showDebugHitboxes;
         if (!showDebugHitboxes) hamster.isFlying = false;
     }
 
-    // --- TIME DILATION (SLOW-MO) ---
     currentTimeScale = 1.0f;
     if (showDebugHitboxes && AEInputCheckCurr(AEVK_LSHIFT)) {
         currentTimeScale = 0.1f;
     }
 
-    // TEMPORARILY scale global time for the update loop
     extern float g_dt;
     float original_dt = g_dt;
     g_dt *= currentTimeScale;
 
-    // --- DEBUG CONTROLS ---
     if (showDebugHitboxes) {
         if (AEInputCheckTriggered(AEVK_F)) hamster.isFlying = !hamster.isFlying;
 
@@ -142,7 +132,6 @@ void Level1_Update()
 
     AABB playerAABB = Player_GetAABB(&hamster);
 
-    // --- CHECK POWERUP COLLISION ---
     std::vector<PowerUp>& powerUps = GetPowerUps();
     for (int i = 0; i < (int)powerUps.size(); ++i) {
         if (!powerUps[i].active) continue;
@@ -170,15 +159,14 @@ void Level1_Update()
                 hamster.helmetLives = 1;
             }
             else if (powerUps[i].type == PU_HOURGLASS) {
-                // Commit 4 intentionally leaves hourglass behavior alone.
-                UI_SpawnFloatingText(0.0f, 0.2f, "Meteors Slowed!", 1.0f, 0.9f, 0.0f);
+                UI_SpawnFloatingText(0.0f, 0.2f, "Hazards Reset!", 1.0f, 0.9f, 0.0f);
+                Hazard_ApplyHourglassReset();
             }
 
             powerUps[i].active = false;
         }
     }
 
-    // Check Meteors
     std::vector<Meteor>& meteors = GetMeteors();
     for (int i = 0; i < (int)meteors.size(); ++i) {
         if (!meteors[i].active) continue;
@@ -197,20 +185,17 @@ void Level1_Update()
         }
     }
 
-    // Off-map fail check stays here temporarily until chunk/map ownership lands.
     if (!hamster.isFlying && hamster.position.y < -550.0f) {
         printf("Fell off the map! INSTANT GAME OVER!\n");
         nextState = GS_GAMEOVER;
     }
 
-    // Consume the player-owned damage flag after all collisions for this frame.
     if (hamster.justTookDamage) {
         screenShakeTimer = 0.4f;
         hitFlashTimer = FLASH_DURATION;
         hamster.justTookDamage = 0;
     }
 
-    // RESTORE original time so the rest of the engine doesn't break!
     g_dt = original_dt;
 
     goToSettings(currentState);
@@ -248,13 +233,10 @@ void Level1_Draw()
 
     Hazard_DrawOverlay(hamster.position.x, hamster.position.y);
 
-    // --- DRAW DEBUG HITBOXES ---
     if (showDebugHitboxes) {
-        // Player (Green)
         AABB playerAABB = Player_GetAABB(&hamster);
         Debug_DrawAABB(playerAABB, 0.0f, 1.0f, 0.0f);
 
-        // Platforms (Blue)
         for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
             if (Platforms[i].Current_State == 0) continue;
             AABB platformAABB;
@@ -265,7 +247,6 @@ void Level1_Draw()
             Debug_DrawAABB(platformAABB, 0.0f, 0.0f, 1.0f);
         }
 
-        // Meteors (Red)
         std::vector<Meteor>& meteors = GetMeteors();
         for (int i = 0; i < (int)meteors.size(); ++i) {
             if (!meteors[i].active) continue;
@@ -277,7 +258,6 @@ void Level1_Draw()
             Debug_DrawAABB(meteorAABB, 1.0f, 0.0f, 0.0f);
         }
 
-        // PowerUps (Yellow)
         std::vector<PowerUp>& powerUps = GetPowerUps();
         for (int i = 0; i < (int)powerUps.size(); ++i) {
             if (!powerUps[i].active) continue;
