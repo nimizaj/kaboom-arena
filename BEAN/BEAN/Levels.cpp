@@ -197,6 +197,8 @@ void Level1_Update()
             else if (powerUps[i].type == PU_HELMET) {
                 // ELECTRIC BLUE
                 UI_SpawnFloatingText(0.0f, 0.2f, "Shielded!", 0.2f, 0.6f, 1.0f);
+
+                hamster.helmetLives = 1;
             }
             else if (powerUps[i].type == PU_HOURGLASS) {
                 // BRIGHT GOLD
