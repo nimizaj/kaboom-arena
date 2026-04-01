@@ -2,22 +2,23 @@
 #include "Environment.hpp"
 #include "Collision.hpp"
 #include "Hazards.hpp"
-#include "GameConfig.hpp"  
+#include "GameConfig.hpp"
 #include "Levels.hpp"
+#include "Main.hpp"
 #include "SFX.hpp"
-#include <math.h> 
+#include <math.h>
 
 // ========================================================
 //                 CORE PHYSICS SETTINGS
 // ========================================================
-#define PLAYER_MAX_SPEED   300.0f  
-#define PLAYER_ACCEL       1500.0f 
-#define PLAYER_FRICTION    1000.0f 
-#define PLAYER_JUMP_FORCE  650.0f  
-#define PLAYER_GRAVITY    -1500.0f 
-#define PLAYER_SIZE        70.0f   
-#define PLAYER_DASH_SPEED  1200.0f 
-#define PLAYER_MAX_FALL   -2500.0f 
+#define PLAYER_MAX_SPEED    300.0f
+#define PLAYER_ACCEL        1500.0f
+#define PLAYER_FRICTION     1000.0f
+#define PLAYER_JUMP_FORCE   650.0f
+#define PLAYER_GRAVITY     -1500.0f
+#define PLAYER_SIZE         70.0f
+#define PLAYER_DASH_SPEED   1200.0f
+#define PLAYER_MAX_FALL    -2500.0f
 #define PLAYER_TERMINAL_VEL -1000.0f
 
 Player hamster;
@@ -25,8 +26,8 @@ Player hamster;
 // ========================================================
 //                 ANIMATION SETTINGS
 // ========================================================
-const int WALK_FRAMES = 6;     // Total frames in the sprite sheet
-const float FRAME_TIME = 0.1f; // Seconds per frame of animation
+const int WALK_FRAMES = 6;
+const float FRAME_TIME = 0.1f;
 
 // ========================================================
 //                 LIFECYCLE FUNCTIONS
@@ -67,7 +68,6 @@ void Player_Load(Player* pPlayer)
 
 void Player_Init(Player* pPlayer, float startX, float startY)
 {
-    // Reset core states
     pPlayer->position.x = startX;
     pPlayer->position.y = startY;
     pPlayer->velocity.x = 0.0f;
@@ -76,10 +76,13 @@ void Player_Init(Player* pPlayer, float startX, float startY)
     pPlayer->scale.y = PLAYER_SIZE;
 
     pPlayer->facingDirection = 1;
+    pPlayer->isFlying = false;
     pPlayer->isGrounded = 0;
+    pPlayer->currentState = STATE_IDLE;
 
-    // Base jump gives exactly 1 air jump (Double Jump total)
-    pPlayer->jumpsRemaining = 1;
+    // Base design: one air jump => double jump total.
+    pPlayer->maxAirJumps = 1;
+    pPlayer->jumpsRemaining = pPlayer->maxAirJumps;
 
     pPlayer->score = 0.0f;
 
@@ -89,7 +92,6 @@ void Player_Init(Player* pPlayer, float startX, float startY)
     // Reset all power-ups and timers
     pPlayer->helmetLives = 0;
     pPlayer->speedMultiplier = 1.0f;
-    pPlayer->tripleJumpTimer = 0.0f; // Initialize new timer
 
     pPlayer->invincibilityTimer = 0.0f;
     pPlayer->coyoteTimer = 0.0f;
@@ -97,59 +99,67 @@ void Player_Init(Player* pPlayer, float startX, float startY)
     pPlayer->dashTimer = 0.0f;
     pPlayer->dashCooldown = 0.0f;
     pPlayer->squashTimer = 0.0f;
+    pPlayer->hitstunTimer = 0.0f;
     pPlayer->footstepTimer = 0.0f;
     pPlayer->doubleTapLeft = 0.0f;
     pPlayer->doubleTapRight = 0.0f;
 
-    // Initialize Ghost Trail array to current position
+    pPlayer->currentFrame = 0;
+    pPlayer->totalFrames = WALK_FRAMES;
+    pPlayer->frameTimer = 0.0f;
+    pPlayer->frameDuration = FRAME_TIME;
+
+    pPlayer->justTookDamage = 0;
+    pPlayer->wasGroundedLast = 0;
+    pPlayer->ghostIndex = 0;
+
     for (int i = 0; i < 5; i++) {
         pPlayer->ghostPositions[i] = pPlayer->position;
     }
+}
+
+void Player_OnGrounded(Player* pPlayer)
+{
+    pPlayer->isGrounded = 1;
+    pPlayer->jumpsRemaining = pPlayer->maxAirJumps;
 }
 
 void Player_Update(Player* pPlayer)
 {
     // --- Debug Flying Mode ---
     if (pPlayer->isFlying) {
-        pPlayer->velocity.x = 0;
-        pPlayer->velocity.y = 0;
-        float flySpeed = 500.0f;
-        if (AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT)) pPlayer->velocity.x = -flySpeed;
+        pPlayer->velocity.x = 0.0f;
+        pPlayer->velocity.y = 0.0f;
+
+        const float flySpeed = 500.0f;
+        if (AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT))  pPlayer->velocity.x = -flySpeed;
         if (AEInputCheckCurr(AEVK_D) || AEInputCheckCurr(AEVK_RIGHT)) pPlayer->velocity.x = flySpeed;
-        if (AEInputCheckCurr(AEVK_W) || AEInputCheckCurr(AEVK_UP)) pPlayer->velocity.y = flySpeed;
-        if (AEInputCheckCurr(AEVK_S) || AEInputCheckCurr(AEVK_DOWN)) pPlayer->velocity.y = -flySpeed;
+        if (AEInputCheckCurr(AEVK_W) || AEInputCheckCurr(AEVK_UP))    pPlayer->velocity.y = flySpeed;
+        if (AEInputCheckCurr(AEVK_S) || AEInputCheckCurr(AEVK_DOWN))  pPlayer->velocity.y = -flySpeed;
+
         pPlayer->position.x += pPlayer->velocity.x * g_dt;
         pPlayer->position.y += pPlayer->velocity.y * g_dt;
         return;
     }
 
-    float dt = g_dt;
+    const float dt = g_dt;
 
     // --- Tick Timers ---
     if (pPlayer->invincibilityTimer > 0.0f) pPlayer->invincibilityTimer -= dt;
-    if (pPlayer->dashCooldown > 0.0f) pPlayer->dashCooldown -= dt;
-    if (pPlayer->dashTimer > 0.0f) pPlayer->dashTimer -= dt;
-    if (pPlayer->squashTimer > 0.0f) pPlayer->squashTimer -= dt;
-    if (pPlayer->doubleTapLeft > 0.0f) pPlayer->doubleTapLeft -= dt;
-    if (pPlayer->doubleTapRight > 0.0f) pPlayer->doubleTapRight -= dt;
-    if (pPlayer->footstepTimer > 0.0f) pPlayer->footstepTimer -= dt;
-
-    // --- NEW: Triple Jump Timer Tick ---
-    if (pPlayer->tripleJumpTimer > 0.0f) {
-        pPlayer->tripleJumpTimer -= dt;
-        // If power-up expires mid-air, take away the extra air jump instantly!
-        if (pPlayer->tripleJumpTimer <= 0.0f && pPlayer->jumpsRemaining > 1) {
-            pPlayer->jumpsRemaining = 1;
-        }
-    }
+    if (pPlayer->dashCooldown > 0.0f)       pPlayer->dashCooldown -= dt;
+    if (pPlayer->dashTimer > 0.0f)          pPlayer->dashTimer -= dt;
+    if (pPlayer->squashTimer > 0.0f)        pPlayer->squashTimer -= dt;
+    if (pPlayer->doubleTapLeft > 0.0f)      pPlayer->doubleTapLeft -= dt;
+    if (pPlayer->doubleTapRight > 0.0f)     pPlayer->doubleTapRight -= dt;
+    if (pPlayer->footstepTimer > 0.0f)      pPlayer->footstepTimer -= dt;
 
     // --- Input Processing ---
-    bool moveLeft = AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT);
-    bool moveRight = AEInputCheckCurr(AEVK_D) || AEInputCheckCurr(AEVK_RIGHT);
+    const bool moveLeft = AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT);
+    const bool moveRight = AEInputCheckCurr(AEVK_D) || AEInputCheckCurr(AEVK_RIGHT);
     static bool wasSpaceHeld = false;
-    bool isSpaceHeld = AEInputCheckCurr(AEVK_SPACE) || AEInputCheckCurr(AEVK_W) || AEInputCheckCurr(AEVK_UP);
+    const bool isSpaceHeld = AEInputCheckCurr(AEVK_SPACE) || AEInputCheckCurr(AEVK_W) || AEInputCheckCurr(AEVK_UP);
 
-    if (moveLeft) pPlayer->facingDirection = -1;
+    if (moveLeft)  pPlayer->facingDirection = -1;
     if (moveRight) pPlayer->facingDirection = 1;
 
     // --- Dash Logic ---
@@ -158,12 +168,23 @@ void Player_Update(Player* pPlayer)
 
     // Double tap to dash
     if (AEInputCheckTriggered(AEVK_A) || AEInputCheckTriggered(AEVK_LEFT)) {
-        if (pPlayer->doubleTapLeft > 0.0f) { shouldDash = true; pPlayer->facingDirection = -1; }
-        else pPlayer->doubleTapLeft = 0.25f;
+        if (pPlayer->doubleTapLeft > 0.0f) {
+            shouldDash = true;
+            pPlayer->facingDirection = -1;
+        }
+        else {
+            pPlayer->doubleTapLeft = 0.25f;
+        }
     }
+
     if (AEInputCheckTriggered(AEVK_D) || AEInputCheckTriggered(AEVK_RIGHT)) {
-        if (pPlayer->doubleTapRight > 0.0f) { shouldDash = true; pPlayer->facingDirection = 1; }
-        else pPlayer->doubleTapRight = 0.25f;
+        if (pPlayer->doubleTapRight > 0.0f) {
+            shouldDash = true;
+            pPlayer->facingDirection = 1;
+        }
+        else {
+            pPlayer->doubleTapRight = 0.25f;
+        }
     }
 
     // [MODIFIER: NO DASH]
@@ -177,7 +198,6 @@ void Player_Update(Player* pPlayer)
         pPlayer->squashTimer = 0.15f;
         SFX_Play(SFX_DASH);
 
-        // Snap all ghosts to current pos to prevent drawing lines across screen
         for (int i = 0; i < 5; i++) {
             pPlayer->ghostPositions[i] = pPlayer->position;
         }
@@ -189,12 +209,10 @@ void Player_Update(Player* pPlayer)
         pPlayer->velocity.x = PLAYER_DASH_SPEED * (float)pPlayer->facingDirection;
         pPlayer->velocity.y = 0.0f;
 
-        // "Snake" shift the ghost positions down the line
         for (int i = 4; i > 0; i--) {
             pPlayer->ghostPositions[i] = pPlayer->ghostPositions[i - 1];
         }
 
-        // Save current position slightly behind the actual player for the trail
         pPlayer->ghostPositions[0].x = pPlayer->position.x - (pPlayer->velocity.x * g_dt * 0.5f);
         pPlayer->ghostPositions[0].y = pPlayer->position.y;
     }
@@ -205,11 +223,11 @@ void Player_Update(Player* pPlayer)
         // [MODIFIER: SLOW MODE]
         if (activeMods.slowMode) currentMaxSpeed *= 0.6f;
 
-        if (moveLeft) pPlayer->velocity.x = -currentMaxSpeed;
+        if (moveLeft)      pPlayer->velocity.x = -currentMaxSpeed;
         else if (moveRight) pPlayer->velocity.x = currentMaxSpeed;
-        else pPlayer->velocity.x = 0.0f;
+        else               pPlayer->velocity.x = 0.0f;
 
-        // Apex Hover Integration (Float slightly at jump peak, fall heavy)
+        // Apex hover / faster fall.
         float gravityScale = 1.0f;
         if (fabsf(pPlayer->velocity.y) < 150.0f && isSpaceHeld && !pPlayer->isGrounded) {
             gravityScale = 0.5f;
@@ -224,7 +242,6 @@ void Player_Update(Player* pPlayer)
 
         pPlayer->velocity.y += (currentGravity * gravityScale) * dt;
 
-        // Terminal velocity check
         if (pPlayer->velocity.y < PLAYER_MAX_FALL) {
             pPlayer->velocity.y = PLAYER_MAX_FALL;
         }
@@ -246,10 +263,10 @@ void Player_Update(Player* pPlayer)
 
     // --- Jump & Coyote Time ---
     if (pPlayer->isGrounded) pPlayer->coyoteTimer = 0.1f;
-    else pPlayer->coyoteTimer -= dt;
+    else                     pPlayer->coyoteTimer -= dt;
 
     if (isSpaceHeld && !wasSpaceHeld) pPlayer->jumpBufferTimer = 0.15f;
-    else pPlayer->jumpBufferTimer -= dt;
+    else                              pPlayer->jumpBufferTimer -= dt;
     wasSpaceHeld = isSpaceHeld;
 
     if (pPlayer->jumpBufferTimer > 0.0f) {
@@ -261,7 +278,9 @@ void Player_Update(Player* pPlayer)
 
             pPlayer->velocity.y = currentJump;
 
-            if (pPlayer->coyoteTimer <= 0.0f) pPlayer->jumpsRemaining--;
+            if (pPlayer->coyoteTimer <= 0.0f) {
+                pPlayer->jumpsRemaining--;
+            }
 
             pPlayer->jumpBufferTimer = 0.0f;
             pPlayer->coyoteTimer = 0.0f;
@@ -271,25 +290,26 @@ void Player_Update(Player* pPlayer)
         }
     }
 
-    // Variable jump height (let go of space to cut jump short)
-    if (!isSpaceHeld && pPlayer->velocity.y > 0.0f) pPlayer->velocity.y *= 0.5f;
+    // Variable jump height.
+    if (!isSpaceHeld && pPlayer->velocity.y > 0.0f) {
+        pPlayer->velocity.y *= 0.5f;
+    }
 
-    // Apply Velocity
+    // Apply velocity.
     pPlayer->position.x += pPlayer->velocity.x * dt;
     pPlayer->position.y += pPlayer->velocity.y * dt;
 
     // ========================================================
     //                 COLLISION VERIFICATION
     // ========================================================
-    int wasGroundedBeforeCollision = pPlayer->isGrounded;
-    float preCollisionVY = pPlayer->velocity.y;
+    const int wasGroundedBeforeCollision = pPlayer->isGrounded;
+    const float preCollisionVY = pPlayer->velocity.y;
     pPlayer->isGrounded = 0;
 
     // [MODIFIER: CHONK MODE]
     float currentSize = PLAYER_SIZE;
     if (activeMods.chonkMode) currentSize *= 1.5f;
 
-    // Build Player AABB
     AABB playerAABB;
     playerAABB.min.x = pPlayer->position.x - (currentSize / 2.0f);
     playerAABB.max.x = pPlayer->position.x + (currentSize / 2.0f);
@@ -308,41 +328,41 @@ void Player_Update(Player* pPlayer)
 
         if (CollisionIntersection_RectRect(playerAABB, platAABB))
         {
-            float overlapLeft = playerAABB.max.x - platAABB.min.x;
-            float overlapRight = platAABB.max.x - playerAABB.min.x;
-            float overlapTop = playerAABB.max.y - platAABB.min.y;
-            float overlapBottom = platAABB.max.y - playerAABB.min.y;
+            const float overlapLeft = playerAABB.max.x - platAABB.min.x;
+            const float overlapRight = platAABB.max.x - playerAABB.min.x;
+            const float overlapTop = playerAABB.max.y - platAABB.min.y;
+            const float overlapBottom = platAABB.max.y - playerAABB.min.y;
 
             float minOverlap = overlapLeft;
             int resolveDirection = 0;
 
-            if (overlapRight < minOverlap) { minOverlap = overlapRight;  resolveDirection = 1; }
-            if (overlapTop < minOverlap) { minOverlap = overlapTop;    resolveDirection = 2; }
-            if (overlapBottom < minOverlap) { minOverlap = overlapBottom; resolveDirection = 3; }
+            if (overlapRight < minOverlap) { minOverlap = overlapRight;   resolveDirection = 1; }
+            if (overlapTop < minOverlap) { minOverlap = overlapTop;     resolveDirection = 2; }
+            if (overlapBottom < minOverlap) { minOverlap = overlapBottom;  resolveDirection = 3; }
 
-            // Resolve Path of Least Resistance
-            if (resolveDirection == 0) { pPlayer->position.x -= overlapLeft; pPlayer->velocity.x = 0; }
-            else if (resolveDirection == 1) { pPlayer->position.x += overlapRight; pPlayer->velocity.x = 0; }
+            // Resolve path of least resistance.
+            if (resolveDirection == 0) {
+                pPlayer->position.x -= overlapLeft;
+                pPlayer->velocity.x = 0.0f;
+            }
+            else if (resolveDirection == 1) {
+                pPlayer->position.x += overlapRight;
+                pPlayer->velocity.x = 0.0f;
+            }
             else if (resolveDirection == 2) {
-                // Corner Cutting Leniency
-                if (overlapLeft < 12.0f) pPlayer->position.x -= overlapLeft;
+                if (overlapLeft < 12.0f)      pPlayer->position.x -= overlapLeft;
                 else if (overlapRight < 12.0f) pPlayer->position.x += overlapRight;
                 else {
                     pPlayer->position.y -= overlapTop;
-                    if (pPlayer->velocity.y > 0) pPlayer->velocity.y = 0;
+                    if (pPlayer->velocity.y > 0.0f) pPlayer->velocity.y = 0.0f;
                 }
             }
             else if (resolveDirection == 3) {
                 pPlayer->position.y += overlapBottom;
-                pPlayer->velocity.y = 0;
-                pPlayer->isGrounded = 1;
-
-                // --- UPDATED JUMP RESET LOGIC ---
-                // If the power-up is active, you get 2 air jumps. Otherwise, just 1.
-                pPlayer->jumpsRemaining = (pPlayer->tripleJumpTimer > 0.0f) ? 2 : 1;
+                pPlayer->velocity.y = 0.0f;
+                Player_OnGrounded(pPlayer);
             }
 
-            // Re-sync AABB for the next platform check
             playerAABB.min.x = pPlayer->position.x - (currentSize / 2.0f);
             playerAABB.max.x = pPlayer->position.x + (currentSize / 2.0f);
             playerAABB.min.y = pPlayer->position.y - (currentSize / 2.0f);
@@ -381,6 +401,59 @@ void Player_Update(Player* pPlayer)
     }
 }
 
+void Player_TakeDamage(Player* pPlayer, int damageAmount, float knockbackX)
+{
+    (void)damageAmount;
+    (void)knockbackX;
+
+    if (pPlayer->invincibilityTimer > 0.0f)
+        return;
+
+    if (pPlayer->helmetLives > 0)
+    {
+        pPlayer->helmetLives--;
+        pPlayer->invincibilityTimer = 1.0f; // Spec: 1 second after helmet intercept.
+        pPlayer->justTookDamage = 1;
+        return;
+    }
+
+    Player_Die(pPlayer);
+}
+
+void Player_Die(Player* pPlayer)
+{
+    pPlayer->lives--;
+    pPlayer->justTookDamage = 1;
+
+    if (pPlayer->lives > 0)
+    {
+        pPlayer->position.x = -200.0f;
+        pPlayer->position.y = 0.0f;
+        pPlayer->velocity.x = 0.0f;
+        pPlayer->velocity.y = 0.0f;
+
+        pPlayer->speedMultiplier = 1.0f;
+        pPlayer->helmetLives = 0;
+
+        // Sneaker upgrade is lost on death.
+        pPlayer->maxAirJumps = 1;
+        pPlayer->jumpsRemaining = pPlayer->maxAirJumps;
+
+        pPlayer->isGrounded = 0;
+        pPlayer->coyoteTimer = 0.0f;
+        pPlayer->jumpBufferTimer = 0.0f;
+        pPlayer->dashTimer = 0.0f;
+        pPlayer->dashCooldown = 0.0f;
+
+        // Keep existing respawn grace period for now.
+        pPlayer->invincibilityTimer = 2.0f;
+    }
+    else
+    {
+        nextState = GS_GAMEOVER;
+    }
+}
+
 void Player_Draw(Player* pPlayer)
 {
     if (!pPlayer->pMeshWalk || !pPlayer->pMeshStand) return;
@@ -402,14 +475,12 @@ void Player_Draw(Player* pPlayer)
         baseHeight *= 0.6f;
     }
     else if (!pPlayer->isGrounded) {
-        // Stretch based on momentum
         float stretchFactor = fabsf(pPlayer->velocity.y) * 0.015f;
         if (stretchFactor > 20.0f) stretchFactor = 20.0f;
         baseHeight += stretchFactor;
         baseWidth -= (stretchFactor * 0.5f);
     }
     else {
-        // Trigonometry Idle Breathing 
         if (fabsf(pPlayer->velocity.x) < 0.1f) {
             static float idleTime = 0.0f;
             idleTime += g_dt;
@@ -419,11 +490,10 @@ void Player_Draw(Player* pPlayer)
         }
     }
 
-    // Apply Sprite Flipping (Left/Right)
     float drawWidth = baseWidth * (float)pPlayer->facingDirection;
     float drawHeight = baseHeight;
 
-    // Plant the feet so vertical scaling pushes out of the top of the head
+    // Plant feet so vertical scaling pushes upward.
     float drawY = pPlayer->position.y;
     if (pPlayer->isGrounded) {
         float heightDifference = baseHeight - PLAYER_SIZE;
@@ -434,8 +504,7 @@ void Player_Draw(Player* pPlayer)
     // ========================================================
     //             2. DETERMINE TEXTURE & MESH
     // ========================================================
-    // We figure this out early so the Ghost Trails can use the exact same texture!
-    bool isMoving = (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded);
+    const bool isMoving = (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded);
     AEGfxVertexList* currentMesh = nullptr;
     AEGfxTexture* activeTex = nullptr;
     float texU = 0.0f;
@@ -443,17 +512,19 @@ void Player_Draw(Player* pPlayer)
 
     if (isMoving) {
         currentMesh = pPlayer->pMeshWalk;
+
+        // Sneaker upgrade now drives the "run" presentation instead of a timer.
         if (pPlayer->helmetLives > 0) {
-            if (pPlayer->tripleJumpTimer > 0.0f) activeTex = pPlayer->pTexHelmetRun;
-            else activeTex = pPlayer->pTexHelmetWalk;
+            if (pPlayer->maxAirJumps > 1) activeTex = pPlayer->pTexHelmetRun;
+            else                          activeTex = pPlayer->pTexHelmetWalk;
         }
         else {
-            if (pPlayer->tripleJumpTimer > 0.0f) activeTex = pPlayer->pTexRun;
-            else activeTex = pPlayer->pTexWalk;
+            if (pPlayer->maxAirJumps > 1) activeTex = pPlayer->pTexRun;
+            else                          activeTex = pPlayer->pTexWalk;
         }
 
-        int column = pPlayer->currentFrame % 2;
-        int row = pPlayer->currentFrame / 2;
+        const int column = pPlayer->currentFrame % 2;
+        const int row = pPlayer->currentFrame / 2;
         texU = column * 0.5f;
         texV = row * 0.333f;
     }
@@ -469,11 +540,11 @@ void Player_Draw(Player* pPlayer)
     // ========================================================
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-    // Faked Particle Dust Effect on landing
     if (pPlayer->squashTimer > 0.0f && pPlayer->isGrounded) {
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
         float dustRatio = pPlayer->squashTimer / 0.15f;
         AEGfxSetColorToAdd(1.0f, 1.0f, 1.0f, dustRatio);
+
         AEMtx33 dustScale, dustTrans, dustResult;
         AEMtx33Scale(&dustScale, PLAYER_SIZE * 1.0f * (1.0f - dustRatio + 0.5f), PLAYER_SIZE * 0.1f);
         AEMtx33Trans(&dustTrans, pPlayer->position.x, pPlayer->position.y - (PLAYER_SIZE / 2.0f));
@@ -485,21 +556,16 @@ void Player_Draw(Player* pPlayer)
     // ========================================================
     //             4. DRAW MIRAGE AFTERIMAGES (DASH)
     // ========================================================
-    // Force the engine to draw textures, not solid colors!
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f); // Clear the dust color
-    AEGfxTextureSet(activeTex, texU, texV);     // Apply Hamster Texture
+    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+    AEGfxTextureSet(activeTex, texU, texV);
 
     if (pPlayer->dashTimer > 0.0f && activeMods.shadowHamster == 0) {
         for (int i = 0; i < 5; i++) {
-            // Lower alpha for ghosts further back
-            float fadeAlpha = 0.6f - (i * 0.1f);
-
-            // Set transparency to make them look like ghosts!
+            const float fadeAlpha = 0.6f - (i * 0.1f);
             AEGfxSetTransparency(fadeAlpha);
 
-            // Scale them down slightly as they trail off
-            float trailScale = 1.0f - (i * 0.1f);
+            const float trailScale = 1.0f - (i * 0.1f);
 
             AEMtx33 ghostScale, ghostTrans, ghostResult;
             AEMtx33Scale(&ghostScale, drawWidth * trailScale, drawHeight * trailScale);
@@ -514,14 +580,12 @@ void Player_Draw(Player* pPlayer)
     // ========================================================
     //             5. DRAW MAIN PLAYER SPRITE
     // ========================================================
-    // Reset transparency to solid for the real hamster
     AEGfxSetTransparency(1.0f);
     AEGfxTextureSet(activeTex, texU, texV);
 
-    // I-Frame Blinking
     bool skipDraw = false;
     if (pPlayer->invincibilityTimer > 0.0f) {
-        int blinkCycle = (int)(pPlayer->invincibilityTimer * 15.0f);
+        const int blinkCycle = (int)(pPlayer->invincibilityTimer * 15.0f);
         if (blinkCycle % 2 == 0) skipDraw = true;
     }
 
@@ -543,17 +607,11 @@ void Player_Draw(Player* pPlayer)
     AEGfxSetTransparency(1.0f);
 }
 
-// ========================================================
-//                 UTILITY FUNCTIONS
-// ========================================================
-
-// Calculates the focal point for the camera to chase
 Vec2 Player_GetCameraTarget(Player* pPlayer)
 {
     Vec2 target = pPlayer->position;
     float lookAheadX = 150.0f;
 
-    // Push camera further ahead during dash
     if (pPlayer->dashTimer > 0.0f) {
         lookAheadX = 350.0f;
     }
@@ -562,7 +620,6 @@ Vec2 Player_GetCameraTarget(Player* pPlayer)
     return target;
 }
 
-// Memory Cleanup
 void Player_Free(Player* pPlayer)
 {
     if (!pPlayer) return;
@@ -582,6 +639,10 @@ void Player_Free(Player* pPlayer)
     if (pPlayer->pTexStand) {
         AEGfxTextureUnload(pPlayer->pTexStand);
         pPlayer->pTexStand = nullptr;
+    }
+    if (pPlayer->pTexRun) {
+        AEGfxTextureUnload(pPlayer->pTexRun);
+        pPlayer->pTexRun = nullptr;
     }
     if (pPlayer->pTexHelmetWalk) {
         AEGfxTextureUnload(pPlayer->pTexHelmetWalk);

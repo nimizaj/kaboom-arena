@@ -18,63 +18,63 @@ enum PlayerState {
 struct Player
 {
     // --- Core Physics & Transform ---
-    Vec2 position;      // Where the player is in the world
-    Vec2 velocity;      // How fast the player is moving (X = left/right, Y = up/down)
-    Vec2 scale;         // The size of the player (width and height)
-    int facingDirection; // 1 for right, -1 for left (Used for the Dash mechanic)
+    Vec2 position;          // Where the player is in the world
+    Vec2 velocity;          // How fast the player is moving
+    Vec2 scale;             // The size of the player (width and height)
+    int facingDirection;    // 1 for right, -1 for left
 
     // --- Debugging ---
     bool isFlying;
 
     // --- Gameplay Stats ---
-    PlayerState currentState; // Current state tracker
-    int lives;          // How many times the player can die
-    int isGrounded;     // 1 if touching the floor, 0 if in the air
-    int jumpsRemaining; // Used for double/triple jumping
-    float score;        // Current player score
+    PlayerState currentState;
+    int lives;
+    int isGrounded;
+    int jumpsRemaining;     // Remaining air jumps right now
+    int maxAirJumps;        // Base = 1 (double jump total), sneaker = 2 (triple jump total)
+    float score;
 
     // --- Advanced Mobility Timers ---
-    float invincibilityTimer; // How long until the player can be hurt again
-    float coyoteTimer;        // Grace period to jump AFTER walking off a ledge
-    float jumpBufferTimer;    // Remembers a jump input if pressed just before hitting the ground
-    float dashTimer;          // How long the current dash lasts
-    float dashCooldown;       // How long until the player can dash again
-    float squashTimer;        // How long the landing "squash" animation lasts
-    float hitstunTimer;       // Freezes input during knockback
-    float tripleJumpTimer;    // How long the Triple Jump power-up lasts
+    float invincibilityTimer;
+    float coyoteTimer;
+    float jumpBufferTimer;
+    float dashTimer;
+    float dashCooldown;
+    float squashTimer;
+    float hitstunTimer;
 
     // Double-Tap Timers
-    float doubleTapLeft;      // Window to press 'A' or 'LEFT' a second time
-    float doubleTapRight;     // Window to press 'D' or 'RIGHT' a second time
+    float doubleTapLeft;
+    float doubleTapRight;
 
     // --- Active Power-Ups ---
-    int helmetLives;          // 1 if wearing a helmet (extra hit), 0 if not
-    float speedMultiplier;    // 1.0 is normal speed, 1.5 makes the player 50% faster
+    int helmetLives;        // 1 if wearing a helmet, 0 if not
+    float speedMultiplier;  // 1.0 is normal speed
 
     // --- Graphics ---
-    AEGfxTexture* pTexture;   // The image/spritesheet used for the player
+    AEGfxTexture* pTexture;
     AEGfxTexture* pTexWalk;
     AEGfxTexture* pTexStand;
     AEGfxTexture* pTexRun;
     AEGfxTexture* pTexHelmetRun;
     AEGfxTexture* pTexHelmetWalk;
-    AEGfxVertexList* pMeshWalk;      // Renamed or used for Walk
-    AEGfxVertexList* pMeshStand; // New mesh for idle/standing
+    AEGfxVertexList* pMeshWalk;
+    AEGfxVertexList* pMeshStand;
 
     // --- Animation Data ---
-    int currentFrame;         // Current frame of the animation
-    int totalFrames;          // Total frames in the current animation loop
-    float frameTimer;         // Ticks up every frame
-    float frameDuration;      // How long each frame stays on screen
+    int currentFrame;
+    int totalFrames;
+    float frameTimer;
+    float frameDuration;
 
     // --- Audio Control ---
-    float footstepTimer;    // Cooldown so footsteps don't overlap every frame
-    int justTookDamage;     // Flag (1 or 0) to trigger the hit sound once
-    int wasGroundedLast;    // Stores previous frame state to detect landing
+    float footstepTimer;
+    int justTookDamage;     // Consumed by Level/UI code for hit-flash/screenshake
+    int wasGroundedLast;
 
     // --- Visual FX Tracking ---
-    Vec2 ghostPositions[5]; // Stores previous positions for dash trails
-    int ghostIndex;         // Tracks which ghost we are updating
+    Vec2 ghostPositions[5];
+    int ghostIndex;
 };
 
 extern Player hamster;
@@ -89,4 +89,5 @@ void Player_Free(Player* pPlayer);
 // --- Action / Utility Functions ---
 void Player_TakeDamage(Player* pPlayer, int damageAmount, float knockbackX);
 void Player_Die(Player* pPlayer);
+void Player_OnGrounded(Player* pPlayer);
 Vec2 Player_GetCameraTarget(Player* pPlayer);

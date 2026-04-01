@@ -5,7 +5,7 @@
 #include "Hazards.hpp"
 #include "Environment.hpp"
 #include "UI.hpp"
-#include "PowerUps.hpp" 
+#include "PowerUps.hpp"
 #include <stdio.h>
 #include <math.h>
 
@@ -19,45 +19,6 @@ extern float screenShakeTimer;
 static bool showDebugHitboxes = false;
 // Track the current time scale for slow-mo
 static float currentTimeScale = 1.0f;
-
-// ---------------------------------------------------------------------------
-// Function: HandlePlayerDeath
-// ---------------------------------------------------------------------------
-void HandlePlayerDeath() {
-
-    screenShakeTimer = 0.4f;
-
-    // --- Check Helmet Stack ---
-    if (hamster.helmetLives > 0) {
-        printf("Helmet Used! Remaining: %d\n", hamster.helmetLives - 1);
-        hamster.helmetLives--; // Reduce stack by 1
-        hamster.invincibilityTimer = 2.0f; // Give I-frames
-        return; // ABORT DEATH
-    }
-    // -----------------------------------
-
-    hamster.lives--;
-    printf("Player Died! Lives left: %d\n", hamster.lives);
-    hitFlashTimer = FLASH_DURATION;
-
-    if (hamster.lives > 0) {
-        // Respawn
-        hamster.position.x = -200.0f;
-        hamster.position.y = 0.0f;
-        hamster.velocity.x = 0;
-        hamster.velocity.y = 0;
-
-        // Reset Powerups on Death (Reset to base values)
-        hamster.speedMultiplier = 1.0f;
-        hamster.helmetLives = 0;
-        hamster.tripleJumpTimer = 0.0f; // <-- Reset Triple Jump
-
-        hamster.invincibilityTimer = 2.0f;
-    }
-    else {
-        nextState = GS_GAMEOVER;
-    }
-}
 
 void Level1_Load()
 {
@@ -79,7 +40,6 @@ void Level1_Load()
 
 void Level1_Init()
 {
-
     screenShakeTimer = 0.0f;
     Player_Init(&hamster, -200.0f, 0.0f);
     Environment_Init();
@@ -90,25 +50,27 @@ void Level1_Init()
 
     // Platform Setup
     Platforms[0].Current_State = 1;
-    Platforms[0].position.x = 0.0f; Platforms[0].position.y = -450.0f;
-    Platforms[0].scale.x = 1800.0f; Platforms[0].scale.y = 100.0f;
+    Platforms[0].position.x = 0.0f;
+    Platforms[0].position.y = -450.0f;
+    Platforms[0].scale.x = 1800.0f;
+    Platforms[0].scale.y = 100.0f;
     Platforms[0].pTex = pTexPlatform;
 
     float platformPositions[14][2] = {
-            {-550, -300}, // Platform 1 (Left-most)
-            {-400, -150}, // Platform 2
-            {-150, -150}, // Platform 3
-            {-250, -0}, // Platform 4
-            {  50, -0}, // Platform 5
-            { 200, -300},  // Platform 6
-            { 300, -150}, // Platform 7
-            { 550, -0},  // Platform 8 (Right-most)
-            { 620, -250},
-            {-550, 0}, // Platform 1 (Left-most)
-            {-250, 250}, // Platform 4
-            { 200, 100},  // Platform 6
-            { 300, 150}, // Platform 7
-            { 550, 0},  // Platform 8 (Right-most)
+        {-550.0f, -300.0f},
+        {-400.0f, -150.0f},
+        {-150.0f, -150.0f},
+        {-250.0f,   -0.0f},
+        {  50.0f,   -0.0f},
+        { 200.0f, -300.0f},
+        { 300.0f, -150.0f},
+        { 550.0f,   -0.0f},
+        { 620.0f, -250.0f},
+        {-550.0f,    0.0f},
+        {-250.0f,  250.0f},
+        { 200.0f,  100.0f},
+        { 300.0f,  150.0f},
+        { 550.0f,    0.0f},
     };
 
     for (int i = 0; i < 14; ++i) {
@@ -116,8 +78,6 @@ void Level1_Init()
         Platforms[a].Current_State = 1;
         Platforms[a].position.x = platformPositions[i][0];
         Platforms[a].position.y = platformPositions[i][1];
-
-        // Slightly thinner platforms to fit the tighter X-space
         Platforms[a].scale.x = 180.0f;
         Platforms[a].scale.y = 40.0f;
         Platforms[a].pTex = pTexPlatform;
@@ -129,13 +89,13 @@ void Level1_Update()
     // Toggle Debug Hitboxes on/off with TAB
     if (AEInputCheckTriggered(AEVK_TAB)) {
         showDebugHitboxes = !showDebugHitboxes;
-        if (!showDebugHitboxes) hamster.isFlying = false; // Turn off fly when exiting debug
+        if (!showDebugHitboxes) hamster.isFlying = false;
     }
 
     // --- TIME DILATION (SLOW-MO) ---
     currentTimeScale = 1.0f;
     if (showDebugHitboxes && AEInputCheckCurr(AEVK_LSHIFT)) {
-        currentTimeScale = 0.1f; // 10% speed
+        currentTimeScale = 0.1f;
     }
 
     // TEMPORARILY scale global time for the update loop
@@ -145,15 +105,12 @@ void Level1_Update()
 
     // --- DEBUG CONTROLS ---
     if (showDebugHitboxes) {
-        // Toggle Fly Mode
         if (AEInputCheckTriggered(AEVK_F)) hamster.isFlying = !hamster.isFlying;
 
-        // Spawn Items
         if (AEInputCheckTriggered(AEVK_1)) PowerUp_Spawn(hamster.position.x, hamster.position.y + 100.0f, PU_SNEAKER);
         if (AEInputCheckTriggered(AEVK_2)) PowerUp_Spawn(hamster.position.x, hamster.position.y + 100.0f, PU_HELMET);
         if (AEInputCheckTriggered(AEVK_3)) PowerUp_Spawn(hamster.position.x, hamster.position.y + 100.0f, PU_HOURGLASS);
 
-        // Nuke Meteors
         if (AEInputCheckTriggered(AEVK_BACK)) {
             std::vector<Meteor>& meteors = GetMeteors();
             for (auto& m : meteors) m.active = false;
@@ -190,27 +147,24 @@ void Level1_Update()
         puAABB.max.y = powerUps[i].y + (powerUps[i].size / 2.0f);
 
         if (CollisionIntersection_RectRect(playerAABB, puAABB)) {
-
-            // Position the text slightly above the player's screen center
-            float textSpawnX = 0.0f;
-            float textSpawnY = 0.2f;
-
             if (powerUps[i].type == PU_SNEAKER) {
-                // VIBRANT GREEN
                 UI_SpawnFloatingText(0.0f, 0.2f, "Triple Jump!", 0.0f, 1.0f, 0.2f);
-                hamster.tripleJumpTimer = 8.0f; // Give 8 seconds of Triple Jump
+
+                if (hamster.maxAirJumps < 2) {
+                    hamster.maxAirJumps = 2;
+                    hamster.jumpsRemaining += 1;
+                    if (hamster.jumpsRemaining > hamster.maxAirJumps)
+                        hamster.jumpsRemaining = hamster.maxAirJumps;
+                }
             }
             else if (powerUps[i].type == PU_HELMET) {
-                // ELECTRIC BLUE
                 UI_SpawnFloatingText(0.0f, 0.2f, "Shielded!", 0.2f, 0.6f, 1.0f);
-
                 hamster.helmetLives = 1;
             }
             else if (powerUps[i].type == PU_HOURGLASS) {
-                // BRIGHT GOLD
+                // Commit 2 intentionally leaves hourglass behavior alone.
+                // The real reset lands in the later hazard refactor commit.
                 UI_SpawnFloatingText(0.0f, 0.2f, "Meteors Slowed!", 1.0f, 0.9f, 0.0f);
-                const float SLOW_DURATION = 5.0f;
-                const float SLOW_FACTOR = 0.5f; // 50% speed
             }
 
             powerUps[i].active = false;
@@ -221,6 +175,7 @@ void Level1_Update()
     std::vector<Meteor>& meteors = GetMeteors();
     for (int i = 0; i < (int)meteors.size(); ++i) {
         if (!meteors[i].active) continue;
+
         AABB meteorAABB;
         meteorAABB.min.x = meteors[i].x - (meteors[i].size / 2.0f);
         meteorAABB.max.x = meteors[i].x + (meteors[i].size / 2.0f);
@@ -228,9 +183,9 @@ void Level1_Update()
         meteorAABB.max.y = meteors[i].y + (meteors[i].size / 2.0f);
 
         if (CollisionIntersection_RectRect(playerAABB, meteorAABB)) {
-            // --- GOD MODE (Only take damage if debug hitboxes are OFF) ---
-            if (hamster.invincibilityTimer <= 0.0f && !showDebugHitboxes) {
-                HandlePlayerDeath();
+            if (!showDebugHitboxes) {
+                Player_TakeDamage(&hamster, 1, 0.0f);
+                break; // Prevent multiple same-frame hits using the stale pre-hit AABB.
             }
         }
     }
@@ -241,6 +196,7 @@ void Level1_Update()
         hamster.isGrounded = 0;
         for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
             if (Platforms[i].Current_State == 0) continue;
+
             AABB platformAABB;
             platformAABB.min.x = Platforms[i].position.x - (Platforms[i].scale.x / 2.0f);
             platformAABB.max.x = Platforms[i].position.x + (Platforms[i].scale.x / 2.0f);
@@ -248,15 +204,12 @@ void Level1_Update()
             platformAABB.max.y = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
 
             if (CollisionIntersection_RectRect(playerAABB, platformAABB)) {
-                if (hamster.velocity.y <= 0 && hamster.position.y > Platforms[i].position.y) {
+                if (hamster.velocity.y <= 0.0f && hamster.position.y > Platforms[i].position.y) {
                     float platformTop = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
                     float playerHalfHeight = hamster.scale.y / 2.0f;
                     hamster.position.y = platformTop + playerHalfHeight;
-                    hamster.velocity.y = 0;
-                    hamster.isGrounded = 1;
-
-                    // Reset jump charges dynamically based on powerup!
-                    hamster.jumpsRemaining = (hamster.tripleJumpTimer > 0.0f) ? 2 : 1;
+                    hamster.velocity.y = 0.0f;
+                    Player_OnGrounded(&hamster);
                 }
             }
         }
@@ -265,6 +218,13 @@ void Level1_Update()
             printf("Fell off the map! INSTANT GAME OVER!\n");
             nextState = GS_GAMEOVER;
         }
+    }
+
+    // Consume the player-owned damage flag after all collisions for this frame.
+    if (hamster.justTookDamage) {
+        screenShakeTimer = 0.4f;
+        hitFlashTimer = FLASH_DURATION;
+        hamster.justTookDamage = 0;
     }
 
     // RESTORE original time so the rest of the engine doesn't break!
@@ -287,6 +247,7 @@ void Level1_Draw()
 
     for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
         if (Platforms[i].Current_State == 0) continue;
+
         AEGfxTextureSet(Platforms[i].pTex, 0, 0);
         AEMtx33 scale, rot, trans, result;
         AEMtx33Scale(&scale, Platforms[i].scale.x, Platforms[i].scale.y);
@@ -302,7 +263,6 @@ void Level1_Draw()
     PowerUp_Draw();
     Player_Draw(&hamster);
 
-    // Hazard Overlay
     Hazard_DrawOverlay(hamster.position.x, hamster.position.y);
 
     // --- DRAW DEBUG HITBOXES ---
@@ -357,13 +317,19 @@ void Level1_Draw()
 
 void Level1_Unload()
 {
-    if (pMeshSquare) { AEGfxMeshFree(pMeshSquare); pMeshSquare = 0; }
-    if (pTexPlatform) { AEGfxTextureUnload(pTexPlatform); pTexPlatform = 0; }
+    if (pMeshSquare) {
+        AEGfxMeshFree(pMeshSquare);
+        pMeshSquare = 0;
+    }
+    if (pTexPlatform) {
+        AEGfxTextureUnload(pTexPlatform);
+        pTexPlatform = 0;
+    }
+
     Environment_Unload();
     Hazard_Unload();
     UI_Unload();
     PowerUp_Unload();
-
     Debug_Unload();
 }
 
