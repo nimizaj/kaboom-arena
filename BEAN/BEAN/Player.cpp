@@ -353,15 +353,18 @@ void Player_Update(Player* pPlayer)
     // --- Landing Juice ---
     if (wasGroundedBeforeCollision == 0 && pPlayer->isGrounded == 1)
     {
-        if (preCollisionVY < -2000.0f) {
-            pPlayer->velocity.y = 800.0f; // High bounce if hit hard
-            pPlayer->isGrounded = 0;
-            pPlayer->squashTimer = 0.25f; // Extra squish
-            SFX_Play(SFX_LAND, 1.0f);
-        }
-        else {
-            pPlayer->squashTimer = 0.15f; // Normal squish
-            SFX_Play(SFX_LAND, 0.7f);
+        if (preCollisionVY < -100.0f)
+        {
+            if (preCollisionVY < -2000.0f) {
+                pPlayer->velocity.y = 800.0f;
+                pPlayer->isGrounded = 0;
+                pPlayer->squashTimer = 0.25f;
+                SFX_Play(SFX_LAND, 1.0f);
+            }
+            else {
+                pPlayer->squashTimer = 0.15f;
+                SFX_Play(SFX_LAND, 0.7f);
+            }
         }
     }
 
