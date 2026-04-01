@@ -32,6 +32,7 @@ int gGameRunning = 1;
 // Viewport Coordinates
 float camX = 0.0f;
 float camY = 0.0f;
+float screenShakeTimer = 0.0f;
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPWSTR lpCmdLine, _In_ int nCmdShow)
 {
@@ -135,6 +136,20 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             // Snap to integer coordinates to prevent sub-pixel sprite tearing
             float finalX = (float)((int)(camX + 0.5f));
             float finalY = (float)((int)(camY + 0.5f));
+
+            if (screenShakeTimer > 0.0f) {
+                screenShakeTimer -= g_dt;
+
+                // Shake magnitude (how violent the shake is in pixels)
+                int shakePower = 15;
+
+                // Generate a random offset between -shakePower and +shakePower
+                float offsetX = (float)((rand() % (shakePower * 2)) - shakePower);
+                float offsetY = (float)((rand() % (shakePower * 2)) - shakePower);
+
+                finalX += offsetX;
+                finalY += offsetY;
+            }
 
             // Set Camera to follow the player for the World Draw
             AEGfxSetCamPosition(finalX, finalY);

@@ -13,16 +13,20 @@ extern Player hamster;
 AEGfxVertexList* pMeshSquare = nullptr;
 static float hitFlashTimer = 0.0f;
 const float FLASH_DURATION = 0.5f;
+extern float screenShakeTimer;
 
 // Toggle for drawing hitboxes (Press TAB in-game)
 static bool showDebugHitboxes = false;
-// NEW: Track the current time scale for slow-mo
+// Track the current time scale for slow-mo
 static float currentTimeScale = 1.0f;
 
 // ---------------------------------------------------------------------------
 // Function: HandlePlayerDeath
 // ---------------------------------------------------------------------------
 void HandlePlayerDeath() {
+
+    screenShakeTimer = 0.4f;
+
     // --- Check Helmet Stack ---
     if (hamster.helmetLives > 0) {
         printf("Helmet Used! Remaining: %d\n", hamster.helmetLives - 1);
@@ -75,6 +79,8 @@ void Level1_Load()
 
 void Level1_Init()
 {
+
+    screenShakeTimer = 0.0f;
     Player_Init(&hamster, -200.0f, 0.0f);
     Environment_Init();
     Hazard_Init();
