@@ -147,7 +147,7 @@ void Player_Update(Player* pPlayer)
     bool moveLeft = AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT);
     bool moveRight = AEInputCheckCurr(AEVK_D) || AEInputCheckCurr(AEVK_RIGHT);
     static bool wasSpaceHeld = false;
-    bool isSpaceHeld = AEInputCheckCurr(AEVK_SPACE);
+    bool isSpaceHeld = AEInputCheckCurr(AEVK_SPACE) || AEInputCheckCurr(AEVK_W) || AEInputCheckCurr(AEVK_UP);
 
     if (moveLeft) pPlayer->facingDirection = -1;
     if (moveRight) pPlayer->facingDirection = 1;

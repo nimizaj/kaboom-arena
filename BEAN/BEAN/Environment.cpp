@@ -49,28 +49,29 @@ void Environment_Update()
 }
 
 void DrawLayer(AEGfxTexture* pTex, float cameraX, float cameraY, float parallaxFactor, float offsetY) {
+
     if (!pTex) return;
 
+    float winWidth = (float)AEGfxGetWindowWidth()*2;
+    float winHeight = (float)AEGfxGetWindowHeight()*1.5;
+
+    // Calculate scroll based on the texture's native width (1600) 
+    // to keep the aspect ratio feeling consistent
     float texWidth = 1600.0f;
-    float texHeight = 900.0f;
-
-    // Calculate how much the background has "slipped" relative to the CAMERA
-    float relativeScroll = -(cameraX * parallaxFactor);
-
-    // Wrap the position so it's always between -texWidth and 0
-    float offsetX = fmodf(relativeScroll, texWidth);
-    if (offsetX > 0) offsetX -= texWidth;
+    float relativeScroll = cameraX * parallaxFactor;
+    float offsetX = -fmodf(relativeScroll, texWidth);
 
     AEGfxTextureSet(pTex, 0, 0);
+
     AEMtx33 scale, trans, m;
-    AEMtx33Scale(&scale, texWidth, texHeight);
+    // Scale to the WINDOW height to remove top/bottom black bars
+    AEMtx33Scale(&scale, texWidth, winHeight);
 
-    // Draw two tiles to ensure the screen is always covered
-    for (int i = 0; i < 2; ++i) {
-        float finalX = cameraX + offsetX + (i * texWidth);
+    for (int i = -1; i <= 1; ++i) {
+        float finalX = offsetX + (i * texWidth);
 
-        // Apply the offsetY to the vertical position here!
-        AEMtx33Trans(&trans, finalX, cameraY + offsetY);
+        // add offsetY for your cloud bobbing effect
+        AEMtx33Trans(&trans, finalX, 0.0f + offsetY);
         AEMtx33Concat(&m, &trans, &scale);
 
         AEGfxSetTransform(m.m);
