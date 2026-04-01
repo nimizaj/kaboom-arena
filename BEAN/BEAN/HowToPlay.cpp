@@ -132,7 +132,7 @@ static void DrawInteractiveKey(const char* label, AEVec2 worldPos, float width, 
     float ndcY = (worldPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    PrintText(gFont, label, ndcX, ndcY);
+    PrintText(gFont, label, ndcX, ndcY, 1.0f, 1.0f, 1.0f);
 }
 
 static void DrawHoverSpriteSheet(AEVec2 worldPos, float width, float height, AEGfxTexture* staticIcon, AEGfxTexture* spriteSheet, int columns, int totalFrames)
@@ -225,7 +225,6 @@ void HowToPlay_Load()
     pTexShieldAnim = AEGfxTextureLoad("Assets/helmetrun.png");
     pTexSneaker = AEGfxTextureLoad("Assets/speed.png");
     pTexHourglass = AEGfxTextureLoad("Assets/PNG/Items/hourglass.png");
-    //pTexMeteor = AEGfxTextureLoad("Assets/meteor.png");
     pTexHazardCycle = AEGfxTextureLoad("Assets/Untitled.png");
 
     float u = 1.0f / ANIM_MESH_COLS;
@@ -360,7 +359,7 @@ void HowToPlay_Draw()
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     float backTextY = (scrolledBackBtn.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
-    PrintText(gFont, "Back", BACK_TEXT_X, backTextY);
+    PrintText(gFont, "Back", BACK_TEXT_X, backTextY, 1.0f, 1.0f, 1.0f);
 
     // --- Scrollbar UI ---
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);

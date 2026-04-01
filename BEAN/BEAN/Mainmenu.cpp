@@ -9,13 +9,19 @@
 #include <math.h> 
 
 // ========================================================
-//                 GLOBAL UI CONSTANTS
+//                  GLOBAL UI CONSTANTS
 // ========================================================
 
 // Safety check for PI definition to prevent C2059 error
 #ifndef PI
 #define PI 3.1415926535f
 #endif
+
+// --- Screen Size ---
+const float FULL_SCREEN_W = 1600.0f;
+const float FULL_SCREEN_H = 900.0f;
+const float SCREEN_HALF_W = 800.0f;
+const float SCREEN_HALF_H = 450.0f;
 
 // --- Colors ---
 const float BG_R = 0.1f, BG_G = 0.1f, BG_B = 0.2f;
@@ -34,12 +40,15 @@ const float BORDER_SIZE = 5.0f;
 // --- Fonts ---
 const int FONT_SIZE_BODY = 20;
 const int FONT_SIZE_TITLE = 70;
+const int FONT_SIZE_SUB = 19;
+const int FONT_SIZE_CFM = 23;
 
 // TEXT ALIGNMENT TWEAKS 
-const float TEXT_Y_ADJUST = -0.020f; // Nudged up from -0.035f
+const float TEXT_Y_ADJUST = -0.020f;
 const float TEXT_X_START = -0.12f;
 const float TEXT_X_HTP = -0.13f;
 const float TEXT_X_OPT = -0.09f;
+const float TEXT_X_EXIT = -0.04;
 
 const float TITLE_TEXT_X = -0.53f;
 const float TITLE_TEXT_Y = 0.45f;
@@ -50,8 +59,42 @@ const float HTP_BTN_Y = 0.0f;
 const float SETTINGS_BTN_Y = -100.0f;
 const float EXIT_BTN_Y = -200.0f;
 
+// --- Centralized Animation & Mesh Constants ---
+const int   ROUNDED_RECT_SEGMENTS = 12; 
+const float BOB_SPEED = 8.0f;
+const float BOB_AMPLITUDE = 5.0f;
+const float BG_PULSE_SPEED = 0.5f;
+const float BG_PULSE_AMOUNT = 0.02f;
+const float BG_DRIFT_X_SPEED = 0.4f;
+const float BG_DRIFT_Y_SPEED = 0.3f;
+const float BG_DRIFT_X_AMP = 30.0f;
+const float BG_DRIFT_Y_AMP = 15.0f;
+const float BG_WIDTH_BASE = 1760.0f;
+const float BG_HEIGHT_BASE = 990.0f;
+const float HALF_SCREEN_H = 450.0f;
 
-// --- Global Variables ---
+// --- Confirmation Window ---
+const float CONFIRM_BOX_W = 600.0f;
+const float CONFIRM_BOX_H = 300.0f;
+const float YES_BTN_X = -150.0f;
+const float NO_BTN_X = 150.0f;
+const float CONFIRM_BTNS_Y = -50.0f;
+
+const float CONFIRM_TITLE_X = -0.15f;
+const float CONFIRM_TITLE_Y = 0.10f;
+const float CONFIRM_SUB_X = -0.35f;
+const float CONFIRM_SUB_Y = 0.05f;
+const float YES_LABEL_OFFSET_X = -0.04f;
+const float YES_LABEL_OFFSET_Y = -0.03f;
+const float NO_LABEL_OFFSET_X = -0.03f;
+const float NO_LABEL_OFFSET_Y = -0.03f;
+
+static AEGfxVertexList* normalButton = nullptr;
+static AEGfxVertexList* hoverButton = nullptr;
+
+// ========================================================
+//                  GLOBAL VARIABLES
+// ========================================================
 extern GameState currentState;
 extern GameState nextState;
 extern GameState prevState;
@@ -59,9 +102,12 @@ extern int gGameRunning;
 
 static s8 gFont = -1;
 static s8 titleFont = -1;
+static s8 subFont = -1;
+static s8 cfmFont = -1;
 static bool prevStartHover = false;
 static bool prevHowToPlayHover = false;
 static bool prevSettingsHover = false;
+static bool prevExitHover = false;
 
 // Meshes
 static AEGfxVertexList* pMeshNormal = nullptr;
@@ -78,13 +124,24 @@ static AEVec2 howToPlayButtonPos;
 static AEVec2 settingsButtonPos;
 static AEVec2 exitButtonPos;
 
+// Confirmation Window
+static bool showConfirm = false; // Controls if the window is visible
+static AEVec2 yesBtnPos = { YES_BTN_X, CONFIRM_BTNS_Y };
+static AEVec2 noBtnPos = { NO_BTN_X, CONFIRM_BTNS_Y };
+
+const unsigned int COLOR_CONFIRM_BOX = 0xFF333344;
+const unsigned int COLOR_OVERLAY = 0xAA000000;
+
+// For the dimming effect
+static AEGfxVertexList* confirmBoxMesh = nullptr;
+static AEGfxVertexList* overlayMesh = nullptr;
+
 // ========================================================
-//                 MESH HELPER FUNCTIONS
+//                  MESH HELPER FUNCTIONS
 // ========================================================
 
 AEGfxVertexList* CreateRoundedRectMesh(float width, float height, float radius, unsigned int color) {
     AEGfxMeshStart();
-    const int segments = 12;
     float halfW = width / 2.0f;
     float halfH = height / 2.0f;
 
@@ -106,9 +163,9 @@ AEGfxVertexList* CreateRoundedRectMesh(float width, float height, float radius, 
     // Rounded Corners
     for (int i = 0; i < 4; ++i) {
         float startAngle = (float)i * (PI / 2.0f);
-        for (int j = 0; j < segments; ++j) {
-            float t1 = startAngle + ((float)j * (PI / 2.0f) / (float)segments);
-            float t2 = startAngle + (((float)j + 1.0f) * (PI / 2.0f) / (float)segments);
+        for (int j = 0; j < ROUNDED_RECT_SEGMENTS; ++j) {
+            float t1 = startAngle + ((float)j * (PI / 2.0f) / (float)ROUNDED_RECT_SEGMENTS);
+            float t2 = startAngle + (((float)j + 1.0f) * (PI / 2.0f) / (float)ROUNDED_RECT_SEGMENTS);
             AEGfxTriAdd(centers[i].x, centers[i].y, color, 0, 0,
                 centers[i].x + cosf(t1) * radius, centers[i].y + sinf(t1) * radius, color, 0, 0,
                 centers[i].x + cosf(t2) * radius, centers[i].y + sinf(t2) * radius, color, 0, 0);
@@ -118,7 +175,7 @@ AEGfxVertexList* CreateRoundedRectMesh(float width, float height, float radius, 
 }
 
 // ========================================================
-//                 LIFECYCLE FUNCTIONS
+//                  LIFECYCLE FUNCTIONS
 // ========================================================
 
 void MainMenu_Load() {
@@ -130,6 +187,13 @@ void MainMenu_Load() {
 
     gFont = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_BODY);
     titleFont = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_TITLE);
+    subFont = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_SUB);
+    cfmFont = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_CFM);
+
+    confirmBoxMesh = sqrMesh(COLOR_CONFIRM_BOX);
+    overlayMesh = sqrMesh(COLOR_OVERLAY);
+    normalButton = sqrMesh(normalCol);
+    hoverButton = sqrMesh(hoverCol);
 
     pTexBackground = AEGfxTextureLoad("Assets/background.png");
     AEGfxMeshStart();
@@ -140,28 +204,56 @@ void MainMenu_Load() {
     startButtonPos = { 0, START_BTN_Y };
     howToPlayButtonPos = { 0, HTP_BTN_Y };
     settingsButtonPos = { 0, SETTINGS_BTN_Y };
+    exitButtonPos = { 0, EXIT_BTN_Y };
 }
 
 void MainMenu_Update() {
     bgAnimTime += (float)AEFrameRateControllerGetFrameTime();
     AEVec2 cursor = GetCursorPosition();
 
+    bool click = AEInputCheckCurr(AEVK_LBUTTON);
     bool startHover = IsHover(cursor, startButtonPos);
     bool howToPlayHover = IsHover(cursor, howToPlayButtonPos);
     bool settingsHover = IsHover(cursor, settingsButtonPos);
+    bool exitHover = IsHover(cursor, exitButtonPos);
 
-    if (startHover && !prevStartHover) SFX_Play(SFX_HOVER);
-    if (howToPlayHover && !prevHowToPlayHover) SFX_Play(SFX_HOVER);
-    if (settingsHover && !prevSettingsHover) SFX_Play(SFX_HOVER);
+    if (startHover && !prevStartHover ||
+        howToPlayHover && !prevHowToPlayHover ||
+        settingsHover && !prevSettingsHover ||
+        exitHover && !prevExitHover) SFX_Play(SFX_HOVER);
 
     prevStartHover = startHover;
     prevHowToPlayHover = howToPlayHover;
     prevSettingsHover = settingsHover;
+    prevExitHover = exitHover;
 
-    if (AEInputCheckTriggered(AEVK_LBUTTON)) {
-        if (startHover) nextState = GS_MODIFIERS;
-        else if (howToPlayHover) nextState = GS_HOWTOPLAY;
-        else if (settingsHover) nextState = GS_SETTINGS;
+    if (!showConfirm) {
+        if (AEInputCheckTriggered(AEVK_LBUTTON)) {
+            if (startHover) nextState = GS_MODIFIERS;
+            else if (howToPlayHover) nextState = GS_HOWTOPLAY;
+            else if (settingsHover) nextState = GS_SETTINGS;
+            else if (exitHover) {
+                SFX_Play(SFX_HOVER);
+                showConfirm = true;
+            }
+        }
+    }
+    else {
+        if (IsHover(cursor, yesBtnPos) && click) {
+            SFX_Play(SFX_HOVER);
+            showConfirm = false;
+            nextState = GS_QUIT; // Exit game
+        }
+
+        if (IsHover(cursor, noBtnPos) && click) {
+            SFX_Play(SFX_HOVER);
+            showConfirm = false; // Stay in game
+        }
+
+        // Close prompt if ESC is pressed
+        if (AEInputCheckTriggered(AEVK_ESCAPE)) {
+            showConfirm = false;
+        }
     }
 }
 
@@ -170,7 +262,7 @@ void DrawMenuButton(AEVec2 pos, bool isHovered) {
 
     // --- BOBBING ANIMATION ---
     if (isHovered) {
-        bobOffset = sinf(bgAnimTime * 8.0f) * 5.0f;
+        bobOffset = sinf(bgAnimTime * BOB_SPEED) * BOB_AMPLITUDE;
     }
 
     AEMtx33 scale, trans, res;
@@ -194,29 +286,34 @@ void MainMenu_Draw() {
         AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
         AEGfxSetBlendMode(AE_GFX_BM_BLEND);
         AEGfxTextureSet(pTexBackground, 0, 0);
-        float pulse = 1.0f + 0.02f * sinf(bgAnimTime * 0.5f);
+
+        float pulse = 1.0f + BG_PULSE_AMOUNT * sinf(bgAnimTime * BG_PULSE_SPEED);
+
         AEMtx33 s, t, r;
-        AEMtx33Scale(&s, 1760.0f * pulse, 990.0f * pulse);
-        AEMtx33Trans(&t, 30.0f * sinf(bgAnimTime * 0.4f), 15.0f * cosf(bgAnimTime * 0.3f));
+        AEMtx33Scale(&s, BG_WIDTH_BASE * pulse, BG_HEIGHT_BASE * pulse);
+
+        AEMtx33Trans(&t, BG_DRIFT_X_AMP * sinf(bgAnimTime * BG_DRIFT_X_SPEED), BG_DRIFT_Y_AMP * cosf(bgAnimTime * BG_DRIFT_Y_SPEED));
+
         AEMtx33Concat(&r, &t, &s);
         AEGfxSetTransform(r.m);
         AEGfxMeshDraw(pMeshBackground, AE_GFX_MDM_TRIANGLES);
     }
 
     if (titleFont >= 0) {
-        AEGfxPrint(titleFont, "KABOOM ARENA", TITLE_TEXT_X, TITLE_TEXT_Y, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
+        PrintText(titleFont, "KABOOM ARENA", TITLE_TEXT_X, TITLE_TEXT_Y);
     }
 
     AEVec2 cursor = GetCursorPosition();
     bool startH = IsHover(cursor, startButtonPos);
     bool loadH = IsHover(cursor, howToPlayButtonPos);
     bool optH = IsHover(cursor, settingsButtonPos);
-    bool exitH = IsHover(cursor, )
+    bool exitH = IsHover(cursor, exitButtonPos);
 
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     DrawMenuButton(startButtonPos, startH);
     DrawMenuButton(howToPlayButtonPos, loadH);
     DrawMenuButton(settingsButtonPos, optH);
+    DrawMenuButton(exitButtonPos, exitH);
 
     // --- Centered Button Text ---
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
@@ -224,17 +321,42 @@ void MainMenu_Draw() {
     // Ensure text color is pure white
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
-    // Synchronize text bobbing with the button mesh
-    float startBob = startH ? sinf(bgAnimTime * 8.0f) * (5.0f / 450.0f) : 0.0f;
-    float loadBob = loadH ? sinf(bgAnimTime * 8.0f) * (5.0f / 450.0f) : 0.0f;
-    float optBob = optH ? sinf(bgAnimTime * 8.0f) * (5.0f / 450.0f) : 0.0f;
-    float exitBob = exitH ? sinf(bgAnimTime * 8.0f) * (5.0f / 450.0f) : 0.0f;
+    float normalizedBob = BOB_AMPLITUDE / HALF_SCREEN_H;
+    float startBob = startH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
+    float loadBob = loadH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
+    float optBob = optH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
+    float exitBob = exitH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
 
     // Print text with the dialed-in offsets
-    PrintText(gFont, "START GAME", TEXT_X_START, (startButtonPos.y / 450.0f) + TEXT_Y_ADJUST + startBob);
-    PrintText(gFont, "HOW TO PLAY", TEXT_X_HTP, (howToPlayButtonPos.y / 450.0f) + TEXT_Y_ADJUST + loadBob);
-    PrintText(gFont, "SETTINGS", TEXT_X_OPT, (settingsButtonPos.y / 450.0f) + TEXT_Y_ADJUST + optBob);
-    PrintText(gFont, "EXIT", TEXT_X_OPT, (settingsButtonPos.y / 450.0f) + TEXT_Y_ADJUST + optBob);
+    PrintText(gFont, "START GAME", TEXT_X_START, (startButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + startBob);
+    PrintText(gFont, "HOW TO PLAY", TEXT_X_HTP, (howToPlayButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + loadBob);
+    PrintText(gFont, "SETTINGS", TEXT_X_OPT, (settingsButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + optBob);
+    PrintText(gFont, "EXIT", TEXT_X_EXIT, (exitButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + exitBob);
+
+    if (showConfirm) {
+        // --- DRAW OVERLAY (Dim the background) ---
+        AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+        AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+        DrawMesh(overlayMesh, { 0, 0 }, FULL_SCREEN_W, FULL_SCREEN_H);
+
+        // --- DRAW CONFIRMATION BOX ---
+        DrawMesh(confirmBoxMesh, { 0, 0 }, CONFIRM_BOX_W, CONFIRM_BOX_H);
+
+        // --- DRAW BUTTONS ---
+        AEVec2 cursor = GetCursorPosition();
+        DrawButton(normalButton, hoverButton, yesBtnPos, IsHover(cursor, yesBtnPos));
+        DrawButton(normalButton, hoverButton, noBtnPos, IsHover(cursor, noBtnPos));
+
+        // --- DRAW TEXT ---
+        AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+
+        // Warning Text
+        PrintText(cfmFont, "CLOSE GAME?", CONFIRM_TITLE_X, CONFIRM_TITLE_Y, 1, 1, 1);
+
+        // Button Labels (Using black text for readability on buttons)
+        PrintText(cfmFont, "YES", (yesBtnPos.x / SCREEN_HALF_W) + YES_LABEL_OFFSET_X, (yesBtnPos.y / SCREEN_HALF_H) + YES_LABEL_OFFSET_Y, 0, 0, 0);
+        PrintText(cfmFont, "NO", (noBtnPos.x / SCREEN_HALF_W) + NO_LABEL_OFFSET_X, (noBtnPos.y / SCREEN_HALF_H) + NO_LABEL_OFFSET_Y, 0, 0, 0);
+    }
 }
 
 void MainMenu_Free() {

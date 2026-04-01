@@ -69,7 +69,7 @@ AEVec2 GetCursorPosition() {
     return cursor;
 }
 
-void PrintText(s8 font, const char* text, float x, float y, float r = 1.f, float g = 1.f, float b = 1.f, float a = 1.f) {
+void PrintText(s8 font, const char* text, float x, float y, float r = 0.4f, float g = 0.4f, float b = 0.4f, float a = 1.f) {
     if (font >= 0) {
         // We replace the hardcoded 1.f values with the variables r, g, b, a
         AEGfxPrint(font, text, x, y, 1.f, r, g, b, a);

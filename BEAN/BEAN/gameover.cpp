@@ -20,6 +20,7 @@ const float SCREEN_HALF_H = 450.0f;
 const float BG_R = 0.1f, BG_G = 0.1f, BG_B = 0.2f;
 
 const int FONT_SIZE_BODY = 23;
+static int FONT_SIZE_SUB = 13;
 const int FONT_SIZE_TITLE = 70;
 const float TEXT_Y_ADJUST = -0.025f;
 
@@ -59,8 +60,6 @@ static AEGfxVertexList* hoverButton = nullptr;
 static s8 fontTitle = -1;
 static s8 fontButton = -1;
 static s8 fontSub = -1;
-
-static float FONT_SIZE_SUB = 13;
 
 static AEVec2 restartBtnPos;
 static AEVec2 menuBtnPos;
