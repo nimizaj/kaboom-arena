@@ -2,24 +2,37 @@
 #include "AEEngine.h"
 #include <vector>
 
-enum PowerUpType {
-    PU_SNEAKER, // Speed Boost
-    PU_HELMET,   // Extra Hit Protection
-    PU_HOURGLASS // Resets Level Difficulty!
+struct Player;
+
+enum PowerUpType
+{
+    PU_SNEAKER = 0,
+    PU_HELMET,
+    PU_HOURGLASS
 };
-    
-struct PowerUp {
+
+struct PowerUp
+{
     PowerUpType type;
-    float x, y;
+    float x;
+    float y;
     float size;
     bool active;
 };
 
+struct PowerUpCollectEvent
+{
+    bool collected;
+    PowerUpType type;
+    float worldX;
+    float worldY;
+};
+
 void PowerUp_Load();
 void PowerUp_Init();
+void PowerUp_Spawn(float x, float y, PowerUpType type);
 void PowerUp_Update(float dt);
 void PowerUp_Draw();
-void PowerUp_Unload();
-void PowerUp_Spawn(float x, float y, PowerUpType type);
-
+bool PowerUp_HandlePlayerCollection(Player* pPlayer, PowerUpCollectEvent* outEvent);
 std::vector<PowerUp>& GetPowerUps();
+void PowerUp_Unload();

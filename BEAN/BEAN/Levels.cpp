@@ -21,6 +21,43 @@ const float FLASH_DURATION = 0.5f;
 static bool showDebugHitboxes = false;
 static float currentTimeScale = 1.0f;
 
+namespace
+{
+    static float WorldToUiX(float worldX)
+    {
+        const float halfW = (float)AEGfxGetWindowWidth() * 0.5f;
+        if (halfW <= 0.0f) {
+            return 0.0f;
+        }
+        return (worldX - Camera_GetX()) / halfW;
+    }
+
+    static float WorldToUiY(float worldY)
+    {
+        const float halfH = (float)AEGfxGetWindowHeight() * 0.5f;
+        if (halfH <= 0.0f) {
+            return 0.0f;
+        }
+        return (worldY - Camera_GetY()) / halfH;
+    }
+
+    static void SpawnPickupCollectText(const PowerUpCollectEvent& event)
+    {
+        const float uiX = WorldToUiX(event.worldX);
+        const float uiY = WorldToUiY(event.worldY) + 0.08f;
+
+        if (event.type == PU_SNEAKER) {
+            UI_SpawnFloatingText(uiX, uiY, "Triple Jump!", 0.0f, 1.0f, 0.2f);
+        }
+        else if (event.type == PU_HELMET) {
+            UI_SpawnFloatingText(uiX, uiY, "Shielded!", 0.2f, 0.6f, 1.0f);
+        }
+        else if (event.type == PU_HOURGLASS) {
+            UI_SpawnFloatingText(uiX, uiY, "Hazards Reset!", 1.0f, 0.9f, 0.0f);
+        }
+    }
+}
+
 void Level1_Load()
 {
     Player_Load(&hamster);
@@ -101,45 +138,14 @@ void Level1_Update()
 
     AABB playerAABB = Player_GetAABB(&hamster);
 
-    std::vector<PowerUp>& powerUps = GetPowerUps();
-    for (int i = 0; i < (int)powerUps.size(); ++i) {
-        if (!powerUps[i].active) continue;
-
-        AABB puAABB;
-        puAABB.min.x = powerUps[i].x - (powerUps[i].size / 2.0f);
-        puAABB.max.x = powerUps[i].x + (powerUps[i].size / 2.0f);
-        puAABB.min.y = powerUps[i].y - (powerUps[i].size / 2.0f);
-        puAABB.max.y = powerUps[i].y + (powerUps[i].size / 2.0f);
-
-        if (CollisionIntersection_RectRect(playerAABB, puAABB)) {
-            if (powerUps[i].type == PU_SNEAKER) {
-                UI_SpawnFloatingText(0.0f, 0.2f, "Triple Jump!", 0.0f, 1.0f, 0.2f);
-
-                if (hamster.maxAirJumps < 2) {
-                    hamster.maxAirJumps = 2;
-                    hamster.jumpsRemaining += 1;
-                    if (hamster.jumpsRemaining > hamster.maxAirJumps) {
-                        hamster.jumpsRemaining = hamster.maxAirJumps;
-                    }
-                }
-            }
-            else if (powerUps[i].type == PU_HELMET) {
-                UI_SpawnFloatingText(0.0f, 0.2f, "Shielded!", 0.2f, 0.6f, 1.0f);
-                hamster.helmetLives = 1;
-            }
-            else if (powerUps[i].type == PU_HOURGLASS) {
-                UI_SpawnFloatingText(0.0f, 0.2f, "Hazards Reset!", 1.0f, 0.9f, 0.0f);
-                Hazard_ApplyHourglassReset();
-            }
-
-            powerUps[i].active = false;
-        }
+    PowerUpCollectEvent collectEvent;
+    if (PowerUp_HandlePlayerCollection(&hamster, &collectEvent)) {
+        SpawnPickupCollectText(collectEvent);
     }
 
     if (!showDebugHitboxes && Hazard_CheckPlayerCollision(playerAABB)) {
         Player_TakeDamage(&hamster, 1, 0.0f);
     }
-
 
     if (!hamster.isFlying && hamster.position.y < -600.0f) {
         printf("Fell off the map! INSTANT GAME OVER!\n");
