@@ -1,5 +1,6 @@
 #include "Hazards.hpp"
 #include "GameConfig.hpp"
+#include "ChunkMap.hpp"
 #include <stdlib.h>
 #include <math.h>
 #include <stdio.h>
@@ -152,11 +153,14 @@ void Hazard_Update(float dt)
 
     spawnTimer -= dt;
     if (spawnTimer <= 0.0f) {
-        Telegraph t;
-        t.x = (float)((rand() % 1600) - 800);
-        t.timer = TELEGRAPH_DURATION;
-        t.active = true;
-        telegraphList.push_back(t);
+        float telegraphX = 0.0f;
+        if (ChunkMap_GetRandomHazardSpawnX(&telegraphX)) {
+            Telegraph t;
+            t.x = telegraphX;
+            t.timer = TELEGRAPH_DURATION;
+            t.active = true;
+            telegraphList.push_back(t);
+        }
 
         spawnTimer = GetCurrentSpawnRate();
     }
@@ -197,7 +201,7 @@ void Hazard_Update(float dt)
         p.active = true;
         particleList.push_back(p);
 
-        if (meteorList[i].y < -550.0f) {
+        if (meteorList[i].y < -650.0f) {
             meteorList[i].active = false;
         }
     }

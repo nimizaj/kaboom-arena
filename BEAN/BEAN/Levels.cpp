@@ -35,9 +35,18 @@ void Level1_Load()
 
 void Level1_Init()
 {
-    Player_Init(&hamster, -200.0f, 0.0f);
+    float spawnX = -200.0f;
+    float spawnY = 0.0f;
+
     Environment_Init();
     ChunkMap_Init();
+    if (ChunkMap_GetPlayerSpawnPosition(&spawnX, &spawnY)) {
+        Player_Init(&hamster, spawnX, spawnY);
+    }
+    else {
+        Player_Init(&hamster, -200.0f, 0.0f);
+    }
+
     Hazard_Init();
     PowerUp_Init();
     Score_Init();
@@ -148,7 +157,7 @@ void Level1_Update()
         }
     }
 
-    if (!hamster.isFlying && hamster.position.y < -550.0f) {
+    if (!hamster.isFlying && hamster.position.y < -600.0f) {
         printf("Fell off the map! INSTANT GAME OVER!\n");
         nextState = GS_GAMEOVER;
     }
@@ -184,7 +193,7 @@ void Level1_Draw()
         const int platformCount = ChunkMap_GetPlatformCount();
 
         for (int i = 0; i < platformCount; ++i) {
-            if (platforms[i].Current_State == 0) continue;
+            if (!platforms || platforms[i].Current_State == 0) continue;
 
             AABB platformAABB;
             platformAABB.min.x = platforms[i].position.x - (platforms[i].scale.x / 2.0f);
