@@ -21,11 +21,21 @@ static void DrawLayer(AEGfxTexture* pTex, float cameraX, float parallaxFactor, f
         return;
     }
 
-    const float winHeight = (float)AEGfxGetWindowHeight() * 1.5f;
     const float texWidth = 1600.0f;
+    const float winWidth = (float)AEGfxGetWindowWidth();
+    const float winHeight = (float)AEGfxGetWindowHeight() * 1.5f;
 
-    float relativeScroll = cameraX * parallaxFactor;
-    float offsetX = -fmodf(relativeScroll, texWidth);
+    // How much this layer should scroll on screen.
+    float scroll = cameraX * parallaxFactor;
+
+    // Screen-space starting position of the repeating texture strip.
+    float startScreenX = -fmodf(scroll, texWidth);
+    if (startScreenX > 0.0f) {
+        startScreenX -= texWidth;
+    }
+
+    // Enough tiles to fully cover the screen plus extra buffer.
+    const int tileCount = (int)(winWidth / texWidth) + 4;
 
     AEGfxTextureSet(pTex, 0, 0);
 
@@ -34,10 +44,14 @@ static void DrawLayer(AEGfxTexture* pTex, float cameraX, float parallaxFactor, f
     AEMtx33 m;
     AEMtx33Scale(&scale, texWidth, winHeight);
 
-    for (int i = -1; i <= 1; ++i) {
-        float finalX = offsetX + (i * texWidth);
+    for (int i = -1; i <= tileCount; ++i) {
+        const float screenX = startScreenX + (i * texWidth);
 
-        AEMtx33Trans(&trans, finalX, offsetY);
+        // Convert desired screen-space location into world-space
+        // because the gameplay camera is already active.
+        const float worldX = cameraX + screenX;
+
+        AEMtx33Trans(&trans, worldX, offsetY);
         AEMtx33Concat(&m, &trans, &scale);
 
         AEGfxSetTransform(m.m);

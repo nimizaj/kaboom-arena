@@ -6,6 +6,7 @@
 #include "Main.hpp"
 #include "SFX.hpp"
 #include "Mainmenu.hpp"
+#include "Camera.hpp"
 #include <math.h> 
 #include "Environment.hpp"
 
@@ -228,6 +229,26 @@ void MainMenu_Load() {
         fallingItems[i].size = 100.0f + (float)(rand() % 60);
         fallingItems[i].type = rand() % 3;
     }
+}
+
+void MainMenu_Init() {
+    Camera_SetPosition(0.0f, 0.0f);
+
+    bgAnimTime = 0.0f;
+    showConfirm = false;
+
+    prevStartHover = false;
+    prevHowToPlayHover = false;
+    prevSettingsHover = false;
+    prevExitHover = false;
+
+    startButtonPos = { 0, START_BTN_Y };
+    howToPlayButtonPos = { 0, HTP_BTN_Y };
+    settingsButtonPos = { 0, SETTINGS_BTN_Y };
+    exitButtonPos = { 0, EXIT_BTN_Y };
+
+    yesBtnPos = { YES_BTN_X, CONFIRM_BTNS_Y };
+    noBtnPos = { NO_BTN_X, CONFIRM_BTNS_Y };
 }
 
 void MainMenu_Update() {

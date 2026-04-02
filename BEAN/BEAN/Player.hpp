@@ -52,6 +52,11 @@ struct Player
     int helmetLives;        // 1 if wearing a helmet, 0 if not
     float speedMultiplier;  // 1.0 is normal speed
 
+    // --- Checkpoint Respawn ---
+    Vec2 respawnPosition;   // Last safe grounded checkpoint in world space
+    int hasCheckpoint;      // 1 once a valid checkpoint has been recorded
+    int checkpointPhaseIsA; // Phase state to restore on respawn
+
     // --- Graphics ---
     AEGfxTexture* pTexture;
     AEGfxTexture* pTexWalk;

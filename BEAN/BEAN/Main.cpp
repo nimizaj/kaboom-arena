@@ -84,6 +84,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             {
                 Gameover_Init();
             }
+            else if (currentState == GS_MENU)
+            {
+                MainMenu_Init();
+            }
             else if (currentState == GS_QUIT)
             {
                 gGameRunning = 0;
@@ -122,42 +126,20 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             break;
 
         case GS_GAMEOVER:
-            AEGfxSetCamPosition(Camera_GetX(), Camera_GetY());
-            Environment_Draw();
-
             AEGfxSetCamPosition(0.0f, 0.0f);
+            Environment_Draw();
             Gameover_Update();
             Gameover_Draw();
             break;
 
         case GS_HOWTOPLAY:
-            if (prevState == GS_PLAYING)
-            {
-                AEGfxSetCamPosition(Camera_GetX(), Camera_GetY());
-                Environment_Draw();
-            }
-            else
-            {
-                AEGfxSetCamPosition(0.0f, 0.0f);
-                Environment_Draw();
-            }
-
             AEGfxSetCamPosition(0.0f, 0.0f);
+            Environment_Draw();
             HowToPlay_Update();
             HowToPlay_Draw();
             break;
 
         case GS_SETTINGS:
-            if (prevState == GS_PLAYING)
-            {
-                AEGfxSetCamPosition(Camera_GetX(), Camera_GetY());
-                Environment_Draw();
-            }
-            else
-            {
-                AEGfxSetCamPosition(0.0f, 0.0f);
-            }
-
             AEGfxSetCamPosition(0.0f, 0.0f);
             Environment_Draw();
             Settings_Update();

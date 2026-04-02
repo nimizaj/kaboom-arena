@@ -1,13 +1,14 @@
 #include "Gameover.hpp"
 #include "AEEngine.h"
-#include "Main.hpp"   
-#include "Utils.hpp"  
+#include "Main.hpp"
+#include "Utils.hpp"
 #include "Player.hpp"
 #include "SFX.hpp"
 #include "Leaderboard.hpp"
+#include "Camera.hpp"
 #include <stdio.h>
 #include <string>
-#include <vector> 
+#include <vector>
 
 extern Player hamster;
 static char scoreBuffer[50];
@@ -111,9 +112,11 @@ void Gameover_Load() {
 }
 
 void Gameover_Init() {
+    Camera_SetPosition(0.0f, 0.0f);
+
     playerName = "";
     scoreSaved = false;
-    blinkTimer = 0.0f; // Reset timer
+    blinkTimer = 0.0f;
     cachedScores.clear();
     restartBtnPos = { 0.0f, RESTART_BTN_Y };
     menuBtnPos = { 0.0f, MENU_BTN_Y };

@@ -1,5 +1,6 @@
 #include "Camera.hpp"
 #include "Player.hpp"
+#include <math.h>
 #include <stdlib.h>
 
 namespace
@@ -10,8 +11,11 @@ namespace
     float gRenderY = 0.0f;
     float gScreenShakeTimer = 0.0f;
 
-    const float FOLLOW_SPEED = 0.1f;
-    const float CLAMP_X = 800.0f;
+    const float FOLLOW_SPEED_X = 0.10f;
+    const float FOLLOW_SPEED_Y = 0.10f;
+
+    // Endless corridor support:
+    // horizontal clamping is removed so the camera can keep following streamed chunks.
     const float CLAMP_Y = 150.0f;
     const int SHAKE_POWER = 15;
 }
@@ -50,16 +54,15 @@ void Camera_Update(const Player* pPlayer, float dt)
 
     Vec2 target = Player_GetCameraTarget(const_cast<Player*>(pPlayer));
 
-    gCamX += (target.x - gCamX) * FOLLOW_SPEED;
-    gCamY += (target.y - gCamY) * FOLLOW_SPEED;
+    gCamX += (target.x - gCamX) * FOLLOW_SPEED_X;
+    gCamY += (target.y - gCamY) * FOLLOW_SPEED_Y;
 
-    if (gCamX > CLAMP_X) gCamX = CLAMP_X;
-    if (gCamX < -CLAMP_X) gCamX = -CLAMP_X;
+    // Keep vertical framing stable, but do not clamp horizontally.
     if (gCamY > CLAMP_Y) gCamY = CLAMP_Y;
     if (gCamY < -CLAMP_Y) gCamY = -CLAMP_Y;
 
-    gRenderX = (float)((int)(gCamX + 0.5f));
-    gRenderY = (float)((int)(gCamY + 0.5f));
+    gRenderX = floorf(gCamX + 0.5f);
+    gRenderY = floorf(gCamY + 0.5f);
 
     if (gScreenShakeTimer > 0.0f) {
         gScreenShakeTimer -= dt;

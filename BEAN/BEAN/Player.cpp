@@ -5,6 +5,7 @@
 #include "Levels.hpp"
 #include "Main.hpp"
 #include "SFX.hpp"
+#include "Camera.hpp"
 #include <math.h>
 #include <vector>
 
@@ -28,6 +29,34 @@ Player hamster;
 // ========================================================
 const int WALK_FRAMES = 6;
 const float FRAME_TIME = 0.1f;
+
+namespace
+{
+    void Player_SetCheckpoint(Player* pPlayer, float checkpointX, float checkpointY)
+    {
+        if (!pPlayer) {
+            return;
+        }
+
+        pPlayer->respawnPosition.x = checkpointX;
+        pPlayer->respawnPosition.y = checkpointY;
+        pPlayer->hasCheckpoint = 1;
+        pPlayer->checkpointPhaseIsA = ChunkMap_IsPhaseA() ? 1 : 0;
+    }
+
+    void Player_SaveCheckpointIfSafe(Player* pPlayer)
+    {
+        if (!pPlayer) {
+            return;
+        }
+
+        if (!pPlayer->isGrounded) {
+            return;
+        }
+
+        Player_SetCheckpoint(pPlayer, pPlayer->position.x, pPlayer->position.y);
+    }
+}
 
 // ========================================================
 //                 LIFECYCLE FUNCTIONS
@@ -112,6 +141,12 @@ void Player_Init(Player* pPlayer, float startX, float startY)
     pPlayer->justTookDamage = 0;
     pPlayer->wasGroundedLast = 0;
     pPlayer->ghostIndex = 0;
+
+    pPlayer->respawnPosition.x = startX;
+    pPlayer->respawnPosition.y = startY;
+    pPlayer->hasCheckpoint = 0;
+    pPlayer->checkpointPhaseIsA = ChunkMap_IsPhaseA() ? 1 : 0;
+    Player_SetCheckpoint(pPlayer, startX, startY);
 
     for (int i = 0; i < 5; i++) {
         pPlayer->ghostPositions[i] = pPlayer->position;
@@ -387,6 +422,10 @@ void Player_Update(Player* pPlayer)
         }
     }
 
+    if (pPlayer->isGrounded) {
+        Player_SaveCheckpointIfSafe(pPlayer);
+    }
+
     // --- Animation State Progression ---
     if (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded) {
         pPlayer->frameTimer += g_dt;
@@ -411,7 +450,7 @@ void Player_TakeDamage(Player* pPlayer, int damageAmount, float knockbackX)
     if (pPlayer->helmetLives > 0)
     {
         pPlayer->helmetLives--;
-        pPlayer->invincibilityTimer = 1.0f; // Spec: 1 second after helmet intercept.
+        pPlayer->invincibilityTimer = 1.0f;
         pPlayer->justTookDamage = 1;
         return;
     }
@@ -426,15 +465,27 @@ void Player_Die(Player* pPlayer)
 
     if (pPlayer->lives > 0)
     {
-        pPlayer->position.x = -200.0f;
-        pPlayer->position.y = 0.0f;
+        float respawnX = pPlayer->position.x;
+        float respawnY = pPlayer->position.y;
+
+        if (pPlayer->hasCheckpoint) {
+            ChunkMap_ForcePhase(pPlayer->checkpointPhaseIsA != 0);
+            respawnX = pPlayer->respawnPosition.x;
+            respawnY = pPlayer->respawnPosition.y;
+        }
+        else if (!ChunkMap_GetPlayerSpawnPosition(&respawnX, &respawnY)) {
+            respawnX = -200.0f;
+            respawnY = 0.0f;
+        }
+
+        pPlayer->position.x = respawnX;
+        pPlayer->position.y = respawnY;
         pPlayer->velocity.x = 0.0f;
         pPlayer->velocity.y = 0.0f;
 
         pPlayer->speedMultiplier = 1.0f;
         pPlayer->helmetLives = 0;
 
-        // Sneaker upgrade is lost on death.
         pPlayer->maxAirJumps = 1;
         pPlayer->jumpsRemaining = pPlayer->maxAirJumps;
 
@@ -443,9 +494,12 @@ void Player_Die(Player* pPlayer)
         pPlayer->jumpBufferTimer = 0.0f;
         pPlayer->dashTimer = 0.0f;
         pPlayer->dashCooldown = 0.0f;
+        pPlayer->footstepTimer = 0.0f;
 
-        // Keep existing respawn grace period for now.
         pPlayer->invincibilityTimer = 2.0f;
+
+        Camera_SetPosition(respawnX, respawnY);
+        Player_SetCheckpoint(pPlayer, respawnX, respawnY);
     }
     else
     {
@@ -457,13 +511,9 @@ void Player_Draw(Player* pPlayer)
 {
     if (!pPlayer->pMeshWalk || !pPlayer->pMeshStand) return;
 
-    // ========================================================
-    //             1. PROCEDURAL ANIMATION MATH
-    // ========================================================
     float baseWidth = PLAYER_SIZE;
     float baseHeight = PLAYER_SIZE;
 
-    // [MODIFIER: CHONK MODE]
     if (activeMods.chonkMode) {
         baseWidth *= 1.5f;
         baseHeight *= 1.5f;
@@ -492,7 +542,6 @@ void Player_Draw(Player* pPlayer)
     float drawWidth = baseWidth * (float)pPlayer->facingDirection;
     float drawHeight = baseHeight;
 
-    // Plant feet so vertical scaling pushes upward.
     float drawY = pPlayer->position.y;
     if (pPlayer->isGrounded) {
         float heightDifference = baseHeight - PLAYER_SIZE;
@@ -500,9 +549,6 @@ void Player_Draw(Player* pPlayer)
         drawY += (heightDifference / 2.0f);
     }
 
-    // ========================================================
-    //             2. DETERMINE TEXTURE & MESH
-    // ========================================================
     const bool isMoving = (fabsf(pPlayer->velocity.x) > 0.1f && pPlayer->isGrounded);
     AEGfxVertexList* currentMesh = nullptr;
     AEGfxTexture* activeTex = nullptr;
@@ -512,7 +558,6 @@ void Player_Draw(Player* pPlayer)
     if (isMoving) {
         currentMesh = pPlayer->pMeshWalk;
 
-        // Sneaker upgrade now drives the "run" presentation instead of a timer.
         if (pPlayer->helmetLives > 0) {
             if (pPlayer->maxAirJumps > 1) activeTex = pPlayer->pTexHelmetRun;
             else                          activeTex = pPlayer->pTexHelmetWalk;
@@ -534,9 +579,6 @@ void Player_Draw(Player* pPlayer)
         texV = 0.0f;
     }
 
-    // ========================================================
-    //             3. DRAW EFFECTS (DUST)
-    // ========================================================
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
     if (pPlayer->squashTimer > 0.0f && pPlayer->isGrounded) {
@@ -552,9 +594,6 @@ void Player_Draw(Player* pPlayer)
         AEGfxMeshDraw(pPlayer->pMeshWalk, AE_GFX_MDM_TRIANGLES);
     }
 
-    // ========================================================
-    //             4. DRAW MIRAGE AFTERIMAGES (DASH)
-    // ========================================================
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
     AEGfxTextureSet(activeTex, texU, texV);
@@ -576,9 +615,6 @@ void Player_Draw(Player* pPlayer)
         }
     }
 
-    // ========================================================
-    //             5. DRAW MAIN PLAYER SPRITE
-    // ========================================================
     AEGfxSetTransparency(1.0f);
     AEGfxTextureSet(activeTex, texU, texV);
 
@@ -598,9 +634,6 @@ void Player_Draw(Player* pPlayer)
         AEGfxMeshDraw(currentMesh, AE_GFX_MDM_TRIANGLES);
     }
 
-    // ========================================================
-    //             6. CLEANUP GRAPHICS STATE
-    // ========================================================
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
     AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
     AEGfxSetTransparency(1.0f);

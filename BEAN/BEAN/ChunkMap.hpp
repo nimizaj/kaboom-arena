@@ -30,5 +30,6 @@ bool ChunkMap_GetRandomSpawnPlatformPosition(float* outX, float* outY);
 bool ChunkMap_GetRandomHazardSpawnX(float* outX);
 bool ChunkMap_GetPlayerSpawnPosition(float* outX, float* outY);
 
+void ChunkMap_ForcePhase(bool usePhaseA);
 bool ChunkMap_IsPhaseA();
 float ChunkMap_GetPhaseTimer();

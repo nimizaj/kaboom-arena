@@ -24,16 +24,22 @@ namespace
         std::vector<std::string> phaseBRows;
     };
 
+    struct ChunkInstance
+    {
+        int chunkIndex;
+        float centerX;
+    };
+
     static AEGfxVertexList* pMeshPlatform = nullptr;
     static AEGfxTexture* pTexPlatform = nullptr;
 
     static std::vector<ChunkDefinition> gChunkLibrary;
+    static std::vector<ChunkInstance> gChunkWindow;
     static std::vector<Platform> gActivePlatforms;
     static std::vector<AABB> gCollisionRects;
     static std::vector<AEVec2> gPickupAnchors;
     static std::vector<float> gHazardColumns;
 
-    static int gActiveChunkIndex = 0;
     static bool gIsPhaseA = true;
     static float gPhaseTimer = 0.0f;
 
@@ -41,15 +47,29 @@ namespace
     static const int CHUNK_HEIGHT = 12;
     static const float TILE_WIDTH = 64.0f;
     static const float TILE_HEIGHT = 60.0f;
+    static const float CHUNK_WORLD_WIDTH = CHUNK_WIDTH * TILE_WIDTH;
     static const float CHUNK_LEFT_X = -768.0f;
     static const float CHUNK_TOP_Y = 240.0f;
     static const float PLAYER_SPAWN_OFFSET_Y = 65.0f;
     static const float PICKUP_SPAWN_OFFSET_Y = 45.0f;
     static const float PHASE_SWITCH_INTERVAL = 15.0f;
+    static const int MAX_FORWARD_DROP_ROWS = 6;
+    static const float SEAM_PLATFORM_WIDTH = TILE_WIDTH * 6.0f;
 
-    static float TileCenterX(int column)
+    static int ClampRow(int row)
     {
-        return CHUNK_LEFT_X + ((float)column * TILE_WIDTH) + (TILE_WIDTH * 0.5f);
+        if (row < 0) {
+            return 0;
+        }
+        if (row > CHUNK_HEIGHT - 1) {
+            return CHUNK_HEIGHT - 1;
+        }
+        return row;
+    }
+
+    static float TileCenterX(float chunkCenterX, int column)
+    {
+        return chunkCenterX + CHUNK_LEFT_X + ((float)column * TILE_WIDTH) + (TILE_WIDTH * 0.5f);
     }
 
     static float TileCenterY(int row)
@@ -317,28 +337,115 @@ namespace
         }
     }
 
-    static const ChunkDefinition* GetActiveChunk()
+    static const ChunkDefinition* GetChunkDefinition(int chunkIndex)
     {
-        if (gChunkLibrary.empty()) {
+        if (chunkIndex < 0 || chunkIndex >= (int)gChunkLibrary.size()) {
             return nullptr;
         }
 
-        if (gActiveChunkIndex < 0 || gActiveChunkIndex >= (int)gChunkLibrary.size()) {
-            return &gChunkLibrary[0];
-        }
-
-        return &gChunkLibrary[gActiveChunkIndex];
+        return &gChunkLibrary[chunkIndex];
     }
 
-    static const std::vector<std::string>& GetActiveRows()
+    static const ChunkDefinition* GetCurrentPlayableChunk()
+    {
+        if (gChunkWindow.size() < 2) {
+            return nullptr;
+        }
+
+        return GetChunkDefinition(gChunkWindow[1].chunkIndex);
+    }
+
+    static const std::vector<std::string>& GetRowsForChunk(int chunkIndex)
     {
         static const std::vector<std::string> emptyRows;
-        const ChunkDefinition* activeChunk = GetActiveChunk();
-        if (!activeChunk) {
+        const ChunkDefinition* chunk = GetChunkDefinition(chunkIndex);
+        if (!chunk) {
             return emptyRows;
         }
 
-        return gIsPhaseA ? activeChunk->phaseARows : activeChunk->phaseBRows;
+        return gIsPhaseA ? chunk->phaseARows : chunk->phaseBRows;
+    }
+
+    static bool IsForwardCompatible(int fromChunkIndex, int toChunkIndex)
+    {
+        const ChunkDefinition* fromChunk = GetChunkDefinition(fromChunkIndex);
+        const ChunkDefinition* toChunk = GetChunkDefinition(toChunkIndex);
+        if (!fromChunk || !toChunk) {
+            return false;
+        }
+
+        const int exitRow = ClampRow(fromChunk->exitRow);
+        const int entryRow = ClampRow(toChunk->entryRow);
+        const int rowDrop = entryRow - exitRow;
+
+        return (rowDrop >= 0) && (rowDrop <= MAX_FORWARD_DROP_ROWS);
+    }
+
+    static int ChooseForwardCompatibleChunk(int fromChunkIndex)
+    {
+        std::vector<int> compatible;
+        for (int i = 0; i < (int)gChunkLibrary.size(); ++i) {
+            if (IsForwardCompatible(fromChunkIndex, i)) {
+                compatible.push_back(i);
+            }
+        }
+
+        if (compatible.empty()) {
+            return (gChunkLibrary.empty() ? 0 : rand() % (int)gChunkLibrary.size());
+        }
+
+        return compatible[rand() % (int)compatible.size()];
+    }
+
+    static int ChooseBackwardCompatibleChunk(int intoChunkIndex)
+    {
+        std::vector<int> compatible;
+        for (int i = 0; i < (int)gChunkLibrary.size(); ++i) {
+            if (IsForwardCompatible(i, intoChunkIndex)) {
+                compatible.push_back(i);
+            }
+        }
+
+        if (compatible.empty()) {
+            return (gChunkLibrary.empty() ? 0 : rand() % (int)gChunkLibrary.size());
+        }
+
+        return compatible[rand() % (int)compatible.size()];
+    }
+
+    static void AddPlatformRect(float centerX, float centerY, float width, float height)
+    {
+        Platform platform;
+        platform.Current_State = 1;
+        platform.rotation = 0.0f;
+        platform.pTex = pTexPlatform;
+        platform.color = 0xFFFFFFFF;
+        platform.scale.x = width;
+        platform.scale.y = height;
+        platform.position.x = centerX;
+        platform.position.y = centerY;
+        gActivePlatforms.push_back(platform);
+
+        AABB bounds;
+        bounds.min.x = centerX - (width * 0.5f);
+        bounds.max.x = centerX + (width * 0.5f);
+        bounds.min.y = centerY - (height * 0.5f);
+        bounds.max.y = centerY + (height * 0.5f);
+        gCollisionRects.push_back(bounds);
+    }
+
+    static void AddSeamCorrectionPlatform(const ChunkInstance& leftChunk, const ChunkInstance& rightChunk)
+    {
+        const ChunkDefinition* leftDef = GetChunkDefinition(leftChunk.chunkIndex);
+        const ChunkDefinition* rightDef = GetChunkDefinition(rightChunk.chunkIndex);
+        if (!leftDef || !rightDef) {
+            return;
+        }
+
+        const int exitRow = ClampRow(leftDef->exitRow);
+        const float seamCenterX = leftChunk.centerX + (CHUNK_WORLD_WIDTH * 0.5f);
+        const float seamCenterY = TileCenterY(exitRow);
+        AddPlatformRect(seamCenterX, seamCenterY, SEAM_PLATFORM_WIDTH, TILE_HEIGHT);
     }
 
     static void RebuildActiveCollisionAndSpawnData()
@@ -348,90 +455,145 @@ namespace
         gPickupAnchors.clear();
         gHazardColumns.clear();
 
-        const ChunkDefinition* activeChunk = GetActiveChunk();
-        if (!activeChunk) {
-            return;
-        }
-
-        const std::vector<std::string>& rows = GetActiveRows();
-        if (rows.empty()) {
-            return;
-        }
-
-        for (int col = 0; col < activeChunk->width; ++col) {
-            gHazardColumns.push_back(TileCenterX(col));
-        }
-
-        for (int row = 0; row < activeChunk->height; ++row) {
-            int runStart = -1;
-
-            for (int col = 0; col <= activeChunk->width; ++col) {
-                const bool isSolid = (col < activeChunk->width) && (rows[row][col] == '1');
-
-                if (isSolid && runStart < 0) {
-                    runStart = col;
-                }
-
-                if ((!isSolid || col == activeChunk->width) && runStart >= 0) {
-                    const int runEnd = col - 1;
-                    const int tileCount = (runEnd - runStart) + 1;
-
-                    Platform platform;
-                    platform.Current_State = 1;
-                    platform.rotation = 0.0f;
-                    platform.pTex = pTexPlatform;
-                    platform.color = 0xFFFFFFFF;
-                    platform.scale.x = tileCount * TILE_WIDTH;
-                    platform.scale.y = TILE_HEIGHT;
-                    platform.position.x = CHUNK_LEFT_X + ((float)runStart * TILE_WIDTH) + (platform.scale.x * 0.5f);
-                    platform.position.y = TileCenterY(row);
-                    gActivePlatforms.push_back(platform);
-
-                    AABB bounds;
-                    bounds.min.x = platform.position.x - (platform.scale.x * 0.5f);
-                    bounds.max.x = platform.position.x + (platform.scale.x * 0.5f);
-                    bounds.min.y = platform.position.y - (platform.scale.y * 0.5f);
-                    bounds.max.y = platform.position.y + (platform.scale.y * 0.5f);
-                    gCollisionRects.push_back(bounds);
-
-                    runStart = -1;
-                }
+        for (int chunkSlot = 0; chunkSlot < (int)gChunkWindow.size(); ++chunkSlot) {
+            const ChunkInstance& instance = gChunkWindow[chunkSlot];
+            const ChunkDefinition* activeChunk = GetChunkDefinition(instance.chunkIndex);
+            if (!activeChunk) {
+                continue;
             }
-        }
 
-        for (int row = 0; row < activeChunk->height; ++row) {
+            const std::vector<std::string>& rows = GetRowsForChunk(instance.chunkIndex);
+            if (rows.empty()) {
+                continue;
+            }
+
             for (int col = 0; col < activeChunk->width; ++col) {
-                if (rows[row][col] != '1') {
-                    continue;
-                }
-
-                const bool emptyAbove = (row == 0) || (rows[row - 1][col] == '0');
-                if (!emptyAbove) {
-                    continue;
-                }
-
-                if (row == activeChunk->height - 1) {
-                    continue;
-                }
-
-                AEVec2 anchor;
-                anchor.x = TileCenterX(col);
-                anchor.y = TileCenterY(row) + (TILE_HEIGHT * 0.5f) + PICKUP_SPAWN_OFFSET_Y;
-                gPickupAnchors.push_back(anchor);
+                gHazardColumns.push_back(TileCenterX(instance.centerX, col));
             }
+
+            for (int row = 0; row < activeChunk->height; ++row) {
+                int runStart = -1;
+
+                for (int col = 0; col <= activeChunk->width; ++col) {
+                    const bool isSolid = (col < activeChunk->width) && (rows[row][col] == '1');
+
+                    if (isSolid && runStart < 0) {
+                        runStart = col;
+                    }
+
+                    if ((!isSolid || col == activeChunk->width) && runStart >= 0) {
+                        const int runEnd = col - 1;
+                        const int tileCount = (runEnd - runStart) + 1;
+                        const float width = tileCount * TILE_WIDTH;
+                        const float centerX = instance.centerX + CHUNK_LEFT_X + ((float)runStart * TILE_WIDTH) + (width * 0.5f);
+                        const float centerY = TileCenterY(row);
+                        AddPlatformRect(centerX, centerY, width, TILE_HEIGHT);
+                        runStart = -1;
+                    }
+                }
+            }
+
+            for (int row = 0; row < activeChunk->height; ++row) {
+                for (int col = 0; col < activeChunk->width; ++col) {
+                    if (rows[row][col] != '1') {
+                        continue;
+                    }
+
+                    const bool emptyAbove = (row == 0) || (rows[row - 1][col] == '0');
+                    if (!emptyAbove) {
+                        continue;
+                    }
+
+                    if (row == activeChunk->height - 1) {
+                        continue;
+                    }
+
+                    AEVec2 anchor;
+                    anchor.x = TileCenterX(instance.centerX, col);
+                    anchor.y = TileCenterY(row) + (TILE_HEIGHT * 0.5f) + PICKUP_SPAWN_OFFSET_Y;
+                    gPickupAnchors.push_back(anchor);
+                }
+            }
+        }
+
+        for (int i = 0; i + 1 < (int)gChunkWindow.size(); ++i) {
+            AddSeamCorrectionPlatform(gChunkWindow[i], gChunkWindow[i + 1]);
         }
 
         if (gPickupAnchors.empty()) {
-            for (int col = 0; col < activeChunk->width; ++col) {
-                if (rows[activeChunk->height - 1][col] != '1') {
+            for (int chunkSlot = 0; chunkSlot < (int)gChunkWindow.size(); ++chunkSlot) {
+                const ChunkInstance& instance = gChunkWindow[chunkSlot];
+                const ChunkDefinition* activeChunk = GetChunkDefinition(instance.chunkIndex);
+                if (!activeChunk) {
                     continue;
                 }
 
-                AEVec2 anchor;
-                anchor.x = TileCenterX(col);
-                anchor.y = TileCenterY(activeChunk->height - 1) + (TILE_HEIGHT * 0.5f) + PICKUP_SPAWN_OFFSET_Y;
-                gPickupAnchors.push_back(anchor);
+                const std::vector<std::string>& rows = GetRowsForChunk(instance.chunkIndex);
+                if (rows.empty()) {
+                    continue;
+                }
+
+                for (int col = 0; col < activeChunk->width; ++col) {
+                    if (rows[activeChunk->height - 1][col] != '1') {
+                        continue;
+                    }
+
+                    AEVec2 anchor;
+                    anchor.x = TileCenterX(instance.centerX, col);
+                    anchor.y = TileCenterY(activeChunk->height - 1) + (TILE_HEIGHT * 0.5f) + PICKUP_SPAWN_OFFSET_Y;
+                    gPickupAnchors.push_back(anchor);
+                }
             }
+        }
+    }
+
+    static void BuildInitialWindow()
+    {
+        gChunkWindow.clear();
+        if (gChunkLibrary.empty()) {
+            return;
+        }
+
+        const int currentIndex = rand() % (int)gChunkLibrary.size();
+        const int previousIndex = ChooseBackwardCompatibleChunk(currentIndex);
+        const int nextIndex = ChooseForwardCompatibleChunk(currentIndex);
+
+        ChunkInstance previousChunk{ previousIndex, -CHUNK_WORLD_WIDTH };
+        ChunkInstance currentChunk{ currentIndex, 0.0f };
+        ChunkInstance nextChunk{ nextIndex, CHUNK_WORLD_WIDTH };
+
+        gChunkWindow.push_back(previousChunk);
+        gChunkWindow.push_back(currentChunk);
+        gChunkWindow.push_back(nextChunk);
+    }
+
+    static void ShiftWindowForward()
+    {
+        if (gChunkWindow.size() < 3) {
+            return;
+        }
+
+        gChunkWindow.erase(gChunkWindow.begin());
+
+        const ChunkInstance& currentChunk = gChunkWindow[1];
+        const int newNextIndex = ChooseForwardCompatibleChunk(currentChunk.chunkIndex);
+        const float newNextCenterX = currentChunk.centerX + CHUNK_WORLD_WIDTH;
+        gChunkWindow.push_back(ChunkInstance{ newNextIndex, newNextCenterX });
+
+        RebuildActiveCollisionAndSpawnData();
+    }
+
+    static void MaintainStreamingWindow(float playerX)
+    {
+        if (gChunkWindow.size() < 3) {
+            return;
+        }
+
+        const ChunkInstance& currentChunk = gChunkWindow[1];
+        const float currentRightEdge = currentChunk.centerX + (CHUNK_WORLD_WIDTH * 0.5f);
+
+        if (playerX > currentRightEdge) {
+            ShiftWindowForward();
         }
     }
 
@@ -440,7 +602,7 @@ namespace
         gIsPhaseA = !gIsPhaseA;
         RebuildActiveCollisionAndSpawnData();
 
-        const ChunkDefinition* activeChunk = GetActiveChunk();
+        const ChunkDefinition* activeChunk = GetCurrentPlayableChunk();
         if (activeChunk) {
             std::printf("Chunk phase switched: %s -> %s\n",
                 activeChunk->name,
@@ -474,31 +636,22 @@ void ChunkMap_Init()
 
     gIsPhaseA = true;
     gPhaseTimer = 0.0f;
-
-    if (!gChunkLibrary.empty()) {
-        gActiveChunkIndex = rand() % (int)gChunkLibrary.size();
-    }
-    else {
-        gActiveChunkIndex = 0;
-    }
-
+    BuildInitialWindow();
     RebuildActiveCollisionAndSpawnData();
 }
 
 void ChunkMap_Update(float dt, float playerX)
 {
-    (void)playerX;
+    if (dt > 0.0f && !gChunkLibrary.empty()) {
+        gPhaseTimer += dt;
 
-    if (dt <= 0.0f || gChunkLibrary.empty()) {
-        return;
+        while (gPhaseTimer >= PHASE_SWITCH_INTERVAL) {
+            gPhaseTimer -= PHASE_SWITCH_INTERVAL;
+            ApplyPhaseSwitch();
+        }
     }
 
-    gPhaseTimer += dt;
-
-    while (gPhaseTimer >= PHASE_SWITCH_INTERVAL) {
-        gPhaseTimer -= PHASE_SWITCH_INTERVAL;
-        ApplyPhaseSwitch();
-    }
+    MaintainStreamingWindow(playerX);
 }
 
 void ChunkMap_Draw()
@@ -536,6 +689,7 @@ void ChunkMap_Draw()
 
 void ChunkMap_Unload()
 {
+    gChunkWindow.clear();
     gActivePlatforms.clear();
     gCollisionRects.clear();
     gPickupAnchors.clear();
@@ -609,34 +763,29 @@ bool ChunkMap_GetRandomHazardSpawnX(float* outX)
 
 bool ChunkMap_GetPlayerSpawnPosition(float* outX, float* outY)
 {
-    if (!outX || !outY) {
+    if (!outX || !outY || gChunkWindow.size() < 2) {
         return false;
     }
 
-    const ChunkDefinition* activeChunk = GetActiveChunk();
+    const ChunkInstance& currentChunkInstance = gChunkWindow[1];
+    const ChunkDefinition* activeChunk = GetChunkDefinition(currentChunkInstance.chunkIndex);
     if (!activeChunk) {
         return false;
     }
 
-    const std::vector<std::string>& rows = GetActiveRows();
+    const std::vector<std::string>& rows = GetRowsForChunk(currentChunkInstance.chunkIndex);
     if (rows.empty()) {
         return false;
     }
 
-    int spawnRow = activeChunk->spawnRow;
-    if (spawnRow < 0) {
-        spawnRow = 0;
-    }
-    if (spawnRow > activeChunk->height - 1) {
-        spawnRow = activeChunk->height - 1;
-    }
+    int spawnRow = ClampRow(activeChunk->spawnRow);
 
     for (int col = 0; col < activeChunk->width; ++col) {
         if (rows[spawnRow][col] != '1') {
             continue;
         }
 
-        *outX = TileCenterX(col);
+        *outX = TileCenterX(currentChunkInstance.centerX, col);
         *outY = TileCenterY(spawnRow) + (TILE_HEIGHT * 0.5f) + PLAYER_SPAWN_OFFSET_Y;
         return true;
     }
@@ -652,7 +801,7 @@ bool ChunkMap_GetPlayerSpawnPosition(float* outX, float* outY)
                 continue;
             }
 
-            *outX = TileCenterX(col);
+            *outX = TileCenterX(currentChunkInstance.centerX, col);
             *outY = TileCenterY(row) + (TILE_HEIGHT * 0.5f) + PLAYER_SPAWN_OFFSET_Y;
             return true;
         }
@@ -669,4 +818,15 @@ bool ChunkMap_IsPhaseA()
 float ChunkMap_GetPhaseTimer()
 {
     return gPhaseTimer;
+}
+
+void ChunkMap_ForcePhase(bool usePhaseA)
+{
+    if (gChunkLibrary.empty()) {
+        return;
+    }
+
+    gIsPhaseA = usePhaseA;
+    gPhaseTimer = 0.0f;
+    RebuildActiveCollisionAndSpawnData();
 }
