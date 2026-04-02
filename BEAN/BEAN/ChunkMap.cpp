@@ -45,6 +45,7 @@ namespace
     static const float CHUNK_TOP_Y = 240.0f;
     static const float PLAYER_SPAWN_OFFSET_Y = 65.0f;
     static const float PICKUP_SPAWN_OFFSET_Y = 45.0f;
+    static const float PHASE_SWITCH_INTERVAL = 15.0f;
 
     static float TileCenterX(int column)
     {
@@ -433,6 +434,19 @@ namespace
             }
         }
     }
+
+    static void ApplyPhaseSwitch()
+    {
+        gIsPhaseA = !gIsPhaseA;
+        RebuildActiveCollisionAndSpawnData();
+
+        const ChunkDefinition* activeChunk = GetActiveChunk();
+        if (activeChunk) {
+            std::printf("Chunk phase switched: %s -> %s\n",
+                activeChunk->name,
+                gIsPhaseA ? "A" : "B");
+        }
+    }
 }
 
 void ChunkMap_Load()
@@ -473,8 +487,18 @@ void ChunkMap_Init()
 
 void ChunkMap_Update(float dt, float playerX)
 {
-    (void)dt;
     (void)playerX;
+
+    if (dt <= 0.0f || gChunkLibrary.empty()) {
+        return;
+    }
+
+    gPhaseTimer += dt;
+
+    while (gPhaseTimer >= PHASE_SWITCH_INTERVAL) {
+        gPhaseTimer -= PHASE_SWITCH_INTERVAL;
+        ApplyPhaseSwitch();
+    }
 }
 
 void ChunkMap_Draw()
