@@ -1,5 +1,6 @@
 #pragma once
 #include "AEEngine.h"
+#include "Collision.hpp"
 #include <vector>
 
 struct Meteor
@@ -25,9 +26,13 @@ void Hazard_Init();
 void Hazard_Update(float dt);
 void Hazard_Draw();
 void Hazard_DrawOverlay(float playerX, float playerY);
+float Hazard_GetMeteorSpeed();
 void Hazard_ResetDifficulty();
 void Hazard_ApplyHourglassReset();
-float Hazard_GetMeteorSpeed();
-void Hazard_Unload();
 
+bool Hazard_CheckPlayerCollision(const AABB& playerAABB);
+void Hazard_GetDebugAABBs(std::vector<AABB>& outAABBs);
+void Hazard_ClearAll();
+
+void Hazard_Unload();
 std::vector<Meteor>& GetMeteors();

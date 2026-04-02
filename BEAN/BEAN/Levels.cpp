@@ -79,10 +79,7 @@ void Level1_Update()
         if (AEInputCheckTriggered(AEVK_3)) PowerUp_Spawn(hamster.position.x, hamster.position.y + 100.0f, PU_HOURGLASS);
 
         if (AEInputCheckTriggered(AEVK_BACK)) {
-            std::vector<Meteor>& meteors = GetMeteors();
-            for (auto& m : meteors) {
-                m.active = false;
-            }
+            Hazard_ClearAll();
         }
     }
 
@@ -139,23 +136,10 @@ void Level1_Update()
         }
     }
 
-    std::vector<Meteor>& meteors = GetMeteors();
-    for (int i = 0; i < (int)meteors.size(); ++i) {
-        if (!meteors[i].active) continue;
-
-        AABB meteorAABB;
-        meteorAABB.min.x = meteors[i].x - (meteors[i].size / 2.0f);
-        meteorAABB.max.x = meteors[i].x + (meteors[i].size / 2.0f);
-        meteorAABB.min.y = meteors[i].y - (meteors[i].size / 2.0f);
-        meteorAABB.max.y = meteors[i].y + (meteors[i].size / 2.0f);
-
-        if (CollisionIntersection_RectRect(playerAABB, meteorAABB)) {
-            if (!showDebugHitboxes) {
-                Player_TakeDamage(&hamster, 1, 0.0f);
-                break;
-            }
-        }
+    if (!showDebugHitboxes && Hazard_CheckPlayerCollision(playerAABB)) {
+        Player_TakeDamage(&hamster, 1, 0.0f);
     }
+
 
     if (!hamster.isFlying && hamster.position.y < -600.0f) {
         printf("Fell off the map! INSTANT GAME OVER!\n");
@@ -203,15 +187,10 @@ void Level1_Draw()
             Debug_DrawAABB(platformAABB, 0.0f, 0.0f, 1.0f);
         }
 
-        std::vector<Meteor>& meteors = GetMeteors();
-        for (int i = 0; i < (int)meteors.size(); ++i) {
-            if (!meteors[i].active) continue;
-            AABB meteorAABB;
-            meteorAABB.min.x = meteors[i].x - (meteors[i].size / 2.0f);
-            meteorAABB.max.x = meteors[i].x + (meteors[i].size / 2.0f);
-            meteorAABB.min.y = meteors[i].y - (meteors[i].size / 2.0f);
-            meteorAABB.max.y = meteors[i].y + (meteors[i].size / 2.0f);
-            Debug_DrawAABB(meteorAABB, 1.0f, 0.0f, 0.0f);
+        std::vector<AABB> hazardDebugAABBs;
+        Hazard_GetDebugAABBs(hazardDebugAABBs);
+        for (int i = 0; i < (int)hazardDebugAABBs.size(); ++i) {
+            Debug_DrawAABB(hazardDebugAABBs[i], 1.0f, 0.0f, 0.0f);
         }
 
         std::vector<PowerUp>& powerUps = GetPowerUps();
