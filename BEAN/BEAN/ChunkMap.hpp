@@ -14,6 +14,12 @@ typedef struct Platform
     int Current_State;
     AEGfxTexture* pTex;
     u32 color;
+
+    // --- Floor-Is-Lava Runtime State ---
+    float standTimer;
+    float respawnTimer;
+    int isCollapsed;
+    int isTimedPlatform;
 } Platform;
 
 void ChunkMap_Load();

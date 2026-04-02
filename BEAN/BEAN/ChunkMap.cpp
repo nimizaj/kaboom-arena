@@ -1,8 +1,8 @@
 // ============================================================
 // path: BEAN/BEAN/ChunkMap.cpp
-// PART 1 OF 2
 // ============================================================
 #include "ChunkMap.hpp"
+#include "Player.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -11,6 +11,9 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <algorithm>
+
+extern Player hamster;
 
 namespace
 {
@@ -86,17 +89,18 @@ namespace
     static const float WARNING_DURATION = 2.0f;
     static const float TRANSITION_DURATION = 0.75f;
     static const int MAX_FORWARD_DROP_ROWS = 6;
-    static const float SEAM_PLATFORM_WIDTH = TILE_WIDTH * 6.0f;
     static const float WARNING_FLASH_SPEED = 10.0f;
+
+    // Floor-is-lava tuning
+    static const float PLATFORM_STAND_LIMIT = 1.35f;
+    static const float PLATFORM_WARNING_WINDOW = 0.75f;
+    static const float PLATFORM_RESPAWN_TIME = 2.2f;
+    static const float PLATFORM_STAND_EPSILON_Y = 10.0f;
 
     static int ClampRow(int row)
     {
-        if (row < 0) {
-            return 0;
-        }
-        if (row > CHUNK_HEIGHT - 1) {
-            return CHUNK_HEIGHT - 1;
-        }
+        if (row < 0) return 0;
+        if (row > CHUNK_HEIGHT - 1) return CHUNK_HEIGHT - 1;
         return row;
     }
 
@@ -146,6 +150,25 @@ namespace
         gWarningGhostPlatforms.clear();
         gWarningTimer = 0.0f;
         gTransitionTimer = 0.0f;
+    }
+
+    static void RebuildCollisionRectsFromActivePlatforms()
+    {
+        gCollisionRects.clear();
+
+        for (size_t i = 0; i < gActivePlatforms.size(); ++i) {
+            const Platform& platform = gActivePlatforms[i];
+            if (platform.Current_State == 0 || platform.isCollapsed) {
+                continue;
+            }
+
+            AABB bounds;
+            bounds.min.x = platform.position.x - (platform.scale.x * 0.5f);
+            bounds.max.x = platform.position.x + (platform.scale.x * 0.5f);
+            bounds.min.y = platform.position.y - (platform.scale.y * 0.5f);
+            bounds.max.y = platform.position.y + (platform.scale.y * 0.5f);
+            gCollisionRects.push_back(bounds);
+        }
     }
 
     static bool ParseChunkFile(
@@ -272,60 +295,60 @@ namespace
             "000000000000000000000000",
             "000000000000000000000000",
             "000000000000000000000000",
-            "000000000000000000111000",
+            "000000000000000000000111",
+            "000000000000000011100000",
             "000000000001110000000000",
-            "000000111000000000000000",
-            "000000000000000111000000",
-            "000111000000000000000000",
-            "000000000111000000000000",
-            "011100000000001110000000",
+            "000000001110000000000000",
+            "000011100000000111000000",
             "000000000000000000000000",
-            "111111111111111111111111"
+            "111000000000000000000000",
+            "000000000000000000000000",
+            "000000000000000000000000"
         };
 
         static const char* chunk01B[CHUNK_HEIGHT] = {
             "000000000000000000000000",
             "000000000000000000000000",
             "000000000000000000000000",
-            "000000000000000001110000",
-            "000000001110000000000000",
-            "000111000000000000000000",
+            "000000000000000000111000",
             "000000000000111000000000",
             "000000111000000000000000",
-            "000000000001110000000000",
-            "000001110000000001110000",
+            "000000000000000111000000",
+            "000111000000111000000000",
             "000000000000000000000000",
-            "111111111111111111111111"
+            "111000000000000000000000",
+            "000000000000000000000000",
+            "000000000000000000000000"
         };
 
         static const char* chunk02A[CHUNK_HEIGHT] = {
             "000000000000000000000000",
             "000000000000000000000000",
             "000000000000000000000000",
+            "000000000000000000000111",
+            "000000000000000000111000",
+            "000000000000000111000000",
             "000000000111000000000000",
-            "000000000000000000001110",
-            "000111000000000111000000",
+            "000001110000000000000000",
             "000000000000000000000000",
-            "000000111000000000000000",
-            "000000000000111000000000",
-            "000001110000000000000111",
+            "111000000000000000000000",
             "000000000000000000000000",
-            "111111111111111111111111"
+            "000000000000000000000000"
         };
 
         static const char* chunk02B[CHUNK_HEIGHT] = {
             "000000000000000000000000",
             "000000000000000000000000",
             "000000000000000000000000",
+            "000000000000000000000111",
             "000000000000000111000000",
-            "000000001110000000000000",
-            "000000000000000000001110",
-            "000111000000111000000000",
-            "000000000000000000000000",
+            "000000000111000000000000",
+            "000000000000111000000000",
+            "000111000000000111000000",
             "000000111000000000000000",
-            "011100000000000111000000",
+            "111000000000000000000000",
             "000000000000000000000000",
-            "111111111111111111111111"
+            "000000000000000000000000"
         };
 
         AddFallbackChunk("chunk_01", 9, 3, 9, chunk01A, chunk01B);
@@ -402,7 +425,6 @@ namespace
         if (chunkIndex < 0 || chunkIndex >= (int)gChunkLibrary.size()) {
             return nullptr;
         }
-
         return &gChunkLibrary[chunkIndex];
     }
 
@@ -411,7 +433,6 @@ namespace
         if (gChunkWindow.size() < 2) {
             return nullptr;
         }
-
         return GetChunkDefinition(gChunkWindow[1].chunkIndex);
     }
 
@@ -422,7 +443,6 @@ namespace
         if (!chunk) {
             return emptyRows;
         }
-
         return usePhaseA ? chunk->phaseARows : chunk->phaseBRows;
     }
 
@@ -437,7 +457,6 @@ namespace
         const int exitRow = ClampRow(fromChunk->exitRow);
         const int entryRow = ClampRow(toChunk->entryRow);
         const int rowDrop = entryRow - exitRow;
-
         return (rowDrop >= 0) && (rowDrop <= MAX_FORWARD_DROP_ROWS);
     }
 
@@ -473,10 +492,16 @@ namespace
         return compatible[rand() % (int)compatible.size()];
     }
 
-    static void AddPlatformRect(std::vector<Platform>& outPlatforms, std::vector<AABB>& outCollisionRects,
-        float centerX, float centerY, float width, float height)
+    static void AddPlatformRect(
+        std::vector<Platform>& outPlatforms,
+        std::vector<AABB>& outCollisionRects,
+        float centerX,
+        float centerY,
+        float width,
+        float height,
+        bool isTimedPlatform)
     {
-        Platform platform;
+        Platform platform{};
         platform.Current_State = 1;
         platform.rotation = 0.0f;
         platform.pTex = pTexPlatform;
@@ -485,32 +510,24 @@ namespace
         platform.scale.y = height;
         platform.position.x = centerX;
         platform.position.y = centerY;
+        platform.standTimer = 0.0f;
+        platform.respawnTimer = 0.0f;
+        platform.isCollapsed = 0;
+        platform.isTimedPlatform = isTimedPlatform ? 1 : 0;
         outPlatforms.push_back(platform);
 
-        AABB bounds;
-        bounds.min.x = centerX - (width * 0.5f);
-        bounds.max.x = centerX + (width * 0.5f);
-        bounds.min.y = centerY - (height * 0.5f);
-        bounds.max.y = centerY + (height * 0.5f);
-        outCollisionRects.push_back(bounds);
-    }
-
-    static void AddSeamCorrectionPlatform(std::vector<Platform>& outPlatforms, std::vector<AABB>& outCollisionRects,
-        const ChunkInstance& leftChunk, const ChunkInstance& rightChunk)
-    {
-        const ChunkDefinition* leftDef = GetChunkDefinition(leftChunk.chunkIndex);
-        const ChunkDefinition* rightDef = GetChunkDefinition(rightChunk.chunkIndex);
-        if (!leftDef || !rightDef) {
-            return;
+        if (platform.Current_State != 0 && !platform.isCollapsed) {
+            AABB bounds;
+            bounds.min.x = centerX - (width * 0.5f);
+            bounds.max.x = centerX + (width * 0.5f);
+            bounds.min.y = centerY - (height * 0.5f);
+            bounds.max.y = centerY + (height * 0.5f);
+            outCollisionRects.push_back(bounds);
         }
-
-        const int exitRow = ClampRow(leftDef->exitRow);
-        const float seamCenterX = leftChunk.centerX + (CHUNK_WORLD_WIDTH * 0.5f);
-        const float seamCenterY = TileCenterY(exitRow);
-        AddPlatformRect(outPlatforms, outCollisionRects, seamCenterX, seamCenterY, SEAM_PLATFORM_WIDTH, TILE_HEIGHT);
     }
 
-    static void BuildWorldForPhase(bool usePhaseA,
+    static void BuildWorldForPhase(
+        bool usePhaseA,
         std::vector<Platform>& outPlatforms,
         std::vector<AABB>& outCollisionRects,
         std::vector<AEVec2>& outPickupAnchors,
@@ -553,7 +570,7 @@ namespace
                         const float width = tileCount * TILE_WIDTH;
                         const float centerX = instance.centerX + CHUNK_LEFT_X + ((float)runStart * TILE_WIDTH) + (width * 0.5f);
                         const float centerY = TileCenterY(row);
-                        AddPlatformRect(outPlatforms, outCollisionRects, centerX, centerY, width, TILE_HEIGHT);
+                        AddPlatformRect(outPlatforms, outCollisionRects, centerX, centerY, width, TILE_HEIGHT, true);
                         runStart = -1;
                     }
                 }
@@ -570,43 +587,9 @@ namespace
                         continue;
                     }
 
-                    if (row == activeChunk->height - 1) {
-                        continue;
-                    }
-
                     AEVec2 anchor;
                     anchor.x = TileCenterX(instance.centerX, col);
                     anchor.y = TileCenterY(row) + (TILE_HEIGHT * 0.5f) + PICKUP_SPAWN_OFFSET_Y;
-                    outPickupAnchors.push_back(anchor);
-                }
-            }
-        }
-
-        for (int i = 0; i + 1 < (int)gChunkWindow.size(); ++i) {
-            AddSeamCorrectionPlatform(outPlatforms, outCollisionRects, gChunkWindow[i], gChunkWindow[i + 1]);
-        }
-
-        if (outPickupAnchors.empty()) {
-            for (int chunkSlot = 0; chunkSlot < (int)gChunkWindow.size(); ++chunkSlot) {
-                const ChunkInstance& instance = gChunkWindow[chunkSlot];
-                const ChunkDefinition* activeChunk = GetChunkDefinition(instance.chunkIndex);
-                if (!activeChunk) {
-                    continue;
-                }
-
-                const std::vector<std::string>& rows = GetRowsForChunk(instance.chunkIndex, usePhaseA);
-                if (rows.empty()) {
-                    continue;
-                }
-
-                for (int col = 0; col < activeChunk->width; ++col) {
-                    if (rows[activeChunk->height - 1][col] != '1') {
-                        continue;
-                    }
-
-                    AEVec2 anchor;
-                    anchor.x = TileCenterX(instance.centerX, col);
-                    anchor.y = TileCenterY(activeChunk->height - 1) + (TILE_HEIGHT * 0.5f) + PICKUP_SPAWN_OFFSET_Y;
                     outPickupAnchors.push_back(anchor);
                 }
             }
@@ -668,11 +651,18 @@ namespace
 
         for (int sourceIndex = 0; sourceIndex < (int)gActivePlatforms.size(); ++sourceIndex) {
             const Platform& sourcePlatform = gActivePlatforms[sourceIndex];
+            if (sourcePlatform.Current_State == 0 || sourcePlatform.isCollapsed) {
+                continue;
+            }
+
             int bestTargetIndex = -1;
             float bestCost = 1000000.0f;
 
             for (int targetIndex = 0; targetIndex < (int)gTargetPlatforms.size(); ++targetIndex) {
                 if (targetUsed[targetIndex]) {
+                    continue;
+                }
+                if (gTargetPlatforms[targetIndex].Current_State == 0) {
                     continue;
                 }
 
@@ -711,7 +701,7 @@ namespace
         }
 
         for (int targetIndex = 0; targetIndex < (int)gTargetPlatforms.size(); ++targetIndex) {
-            if (targetUsed[targetIndex]) {
+            if (targetUsed[targetIndex] || gTargetPlatforms[targetIndex].Current_State == 0) {
                 continue;
             }
 
@@ -735,13 +725,6 @@ namespace
         BuildTransitionPlan();
         gPhaseState = PHASE_STATE_WARNING;
         gWarningTimer = 0.0f;
-
-        const ChunkDefinition* activeChunk = GetCurrentPlayableChunk();
-        if (activeChunk) {
-            std::printf("Phase warning: %s preparing to switch to %s\n",
-                activeChunk->name,
-                gIsPhaseA ? "B" : "A");
-        }
     }
 
     static Platform LerpPlatform(const Platform& startPlatform, const Platform& endPlatform, float t)
@@ -751,6 +734,11 @@ namespace
         current.position.y = startPlatform.position.y + ((endPlatform.position.y - startPlatform.position.y) * t);
         current.scale.x = startPlatform.scale.x + ((endPlatform.scale.x - startPlatform.scale.x) * t);
         current.scale.y = startPlatform.scale.y + ((endPlatform.scale.y - startPlatform.scale.y) * t);
+        current.Current_State = 1;
+        current.isCollapsed = 0;
+        current.respawnTimer = 0.0f;
+        current.standTimer = 0.0f;
+        current.isTimedPlatform = endPlatform.isTimedPlatform;
         return current;
     }
 
@@ -772,7 +760,6 @@ namespace
         if (t > 1.0f) t = 1.0f;
 
         gActivePlatforms.clear();
-        gCollisionRects.clear();
 
         for (int i = 0; i < (int)gAnimatedPlatforms.size(); ++i) {
             const AnimatedPlatform& animated = gAnimatedPlatforms[i];
@@ -786,6 +773,9 @@ namespace
                 current = animated.startPlatform;
                 current.scale.x = animated.startPlatform.scale.x * (1.0f - t);
                 current.scale.y = animated.startPlatform.scale.y * (1.0f - (t * 0.5f));
+                current.standTimer = 0.0f;
+                current.respawnTimer = 0.0f;
+                current.isCollapsed = 0;
                 if (current.scale.x > 5.0f && current.scale.y > 5.0f) {
                     gActivePlatforms.push_back(current);
                 }
@@ -794,20 +784,16 @@ namespace
                 current = animated.endPlatform;
                 current.scale.x = animated.endPlatform.scale.x * t;
                 current.scale.y = animated.endPlatform.scale.y * (0.5f + (0.5f * t));
+                current.standTimer = 0.0f;
+                current.respawnTimer = 0.0f;
+                current.isCollapsed = 0;
                 if (current.scale.x > 5.0f && current.scale.y > 5.0f) {
                     gActivePlatforms.push_back(current);
                 }
             }
         }
 
-        for (int i = 0; i < (int)gActivePlatforms.size(); ++i) {
-            AABB bounds;
-            bounds.min.x = gActivePlatforms[i].position.x - (gActivePlatforms[i].scale.x * 0.5f);
-            bounds.max.x = gActivePlatforms[i].position.x + (gActivePlatforms[i].scale.x * 0.5f);
-            bounds.min.y = gActivePlatforms[i].position.y - (gActivePlatforms[i].scale.y * 0.5f);
-            bounds.max.y = gActivePlatforms[i].position.y + (gActivePlatforms[i].scale.y * 0.5f);
-            gCollisionRects.push_back(bounds);
-        }
+        RebuildCollisionRectsFromActivePlatforms();
     }
 
     static void FinishPhaseTransition()
@@ -817,13 +803,6 @@ namespace
         gPhaseState = PHASE_STATE_STABLE;
         gPhaseTimer = 0.0f;
         ClearPhaseTransitionData();
-
-        const ChunkDefinition* activeChunk = GetCurrentPlayableChunk();
-        if (activeChunk) {
-            std::printf("Chunk phase switched: %s -> %s\n",
-                activeChunk->name,
-                gIsPhaseA ? "A" : "B");
-        }
     }
 
     static void BuildInitialWindow()
@@ -882,9 +861,81 @@ namespace
         }
     }
 
+    static bool IsPlayerStandingOnPlatform(const Platform& platform, const AABB& playerAABB)
+    {
+        if (platform.Current_State == 0 || platform.isCollapsed || platform.isTimedPlatform == 0) {
+            return false;
+        }
+
+        if (!hamster.isGrounded) {
+            return false;
+        }
+
+        const float platformTop = platform.position.y + (platform.scale.y * 0.5f);
+        const bool feetNearTop = std::fabs(playerAABB.min.y - platformTop) <= PLATFORM_STAND_EPSILON_Y;
+        const bool overlapX = (playerAABB.max.x > (platform.position.x - (platform.scale.x * 0.5f) + 4.0f)) &&
+            (playerAABB.min.x < (platform.position.x + (platform.scale.x * 0.5f) - 4.0f));
+
+        return feetNearTop && overlapX;
+    }
+
+    static void UpdateTimedPlatforms(float dt)
+    {
+        if (gPhaseState != PHASE_STATE_STABLE) {
+            return;
+        }
+
+        if (gActivePlatforms.empty()) {
+            return;
+        }
+
+        const AABB playerAABB = Player_GetAABB(&hamster);
+        int standingIndex = -1;
+
+        for (int i = 0; i < (int)gActivePlatforms.size(); ++i) {
+            if (IsPlayerStandingOnPlatform(gActivePlatforms[i], playerAABB)) {
+                standingIndex = i;
+                break;
+            }
+        }
+
+        for (int i = 0; i < (int)gActivePlatforms.size(); ++i) {
+            Platform& platform = gActivePlatforms[i];
+            if (platform.isTimedPlatform == 0) {
+                continue;
+            }
+
+            if (platform.isCollapsed) {
+                platform.respawnTimer -= dt;
+                if (platform.respawnTimer <= 0.0f) {
+                    platform.isCollapsed = 0;
+                    platform.Current_State = 1;
+                    platform.respawnTimer = 0.0f;
+                    platform.standTimer = 0.0f;
+                }
+                continue;
+            }
+
+            if (i == standingIndex) {
+                platform.standTimer += dt;
+                if (platform.standTimer >= PLATFORM_STAND_LIMIT) {
+                    platform.isCollapsed = 1;
+                    platform.Current_State = 0;
+                    platform.respawnTimer = PLATFORM_RESPAWN_TIME;
+                    platform.standTimer = 0.0f;
+                }
+            }
+            else {
+                platform.standTimer = 0.0f;
+            }
+        }
+
+        RebuildCollisionRectsFromActivePlatforms();
+    }
+
     static void DrawSinglePlatform(const Platform& platform, float alpha, float multiplyR, float multiplyG, float multiplyB)
     {
-        if (!pMeshPlatform || platform.Current_State == 0) {
+        if (!pMeshPlatform || platform.Current_State == 0 || platform.isCollapsed) {
             return;
         }
 
@@ -913,7 +964,6 @@ namespace
                 return true;
             }
         }
-
         return false;
     }
 }
@@ -947,6 +997,7 @@ void ChunkMap_Init()
     ClearPhaseTransitionData();
     BuildInitialWindow();
     BuildCurrentPhaseWorld();
+    RebuildCollisionRectsFromActivePlatforms();
 }
 
 void ChunkMap_Update(float dt, float playerX)
@@ -958,6 +1009,7 @@ void ChunkMap_Update(float dt, float playerX)
     if (!gChunkLibrary.empty()) {
         if (gPhaseState == PHASE_STATE_STABLE) {
             gPhaseTimer += dt;
+            UpdateTimedPlatforms(dt);
             if (gPhaseTimer >= GetStableDuration()) {
                 BeginPhaseWarning();
             }
@@ -994,6 +1046,10 @@ void ChunkMap_Draw()
         const float pulse = 0.65f + (0.35f * (0.5f + 0.5f * sinf(gWarningTimer * WARNING_FLASH_SPEED)));
 
         for (int i = 0; i < (int)gActivePlatforms.size(); ++i) {
+            if (gActivePlatforms[i].Current_State == 0 || gActivePlatforms[i].isCollapsed) {
+                continue;
+            }
+
             if (ShouldFlashWarningPlatform(i)) {
                 DrawSinglePlatform(gActivePlatforms[i], 1.0f, 1.0f, pulse, pulse);
             }
@@ -1020,6 +1076,8 @@ void ChunkMap_Draw()
                 Platform current = animated.startPlatform;
                 current.scale.x = animated.startPlatform.scale.x * (1.0f - t);
                 current.scale.y = animated.startPlatform.scale.y * (1.0f - (t * 0.5f));
+                current.isCollapsed = 0;
+                current.Current_State = 1;
                 if (current.scale.x > 5.0f && current.scale.y > 5.0f) {
                     DrawSinglePlatform(current, 1.0f - t, 1.0f, 0.8f, 0.8f);
                 }
@@ -1028,6 +1086,8 @@ void ChunkMap_Draw()
                 Platform current = animated.endPlatform;
                 current.scale.x = animated.endPlatform.scale.x * t;
                 current.scale.y = animated.endPlatform.scale.y * (0.5f + (0.5f * t));
+                current.isCollapsed = 0;
+                current.Current_State = 1;
                 if (current.scale.x > 5.0f && current.scale.y > 5.0f) {
                     DrawSinglePlatform(current, t, 0.8f, 1.0f, 0.8f);
                 }
@@ -1036,7 +1096,18 @@ void ChunkMap_Draw()
     }
     else {
         for (int i = 0; i < (int)gActivePlatforms.size(); ++i) {
-            DrawSinglePlatform(gActivePlatforms[i], 1.0f, 1.0f, 1.0f, 1.0f);
+            if (gActivePlatforms[i].Current_State == 0 || gActivePlatforms[i].isCollapsed) {
+                continue;
+            }
+
+            if (gActivePlatforms[i].isTimedPlatform &&
+                gActivePlatforms[i].standTimer >= (PLATFORM_STAND_LIMIT - PLATFORM_WARNING_WINDOW)) {
+                const float pulse = 0.65f + (0.35f * (0.5f + 0.5f * sinf(gActivePlatforms[i].standTimer * 18.0f)));
+                DrawSinglePlatform(gActivePlatforms[i], 1.0f, 1.0f, pulse * 0.35f, pulse * 0.35f);
+            }
+            else {
+                DrawSinglePlatform(gActivePlatforms[i], 1.0f, 1.0f, 1.0f, 1.0f);
+            }
         }
     }
 
@@ -1070,7 +1141,6 @@ const Platform* ChunkMap_GetPlatforms()
     if (gActivePlatforms.empty()) {
         return nullptr;
     }
-
     return &gActivePlatforms[0];
 }
 
@@ -1098,13 +1168,26 @@ void ChunkMap_GetCollisionRectsNear(const AABB& area, std::vector<AABB>& outRect
 
 bool ChunkMap_GetRandomSpawnPlatformPosition(float* outX, float* outY)
 {
-    if (!outX || !outY || gPickupAnchors.empty()) {
+    if (!outX || !outY) {
         return false;
     }
 
-    const int index = rand() % (int)gPickupAnchors.size();
-    *outX = gPickupAnchors[index].x;
-    *outY = gPickupAnchors[index].y;
+    std::vector<int> candidates;
+    for (int i = 0; i < (int)gActivePlatforms.size(); ++i) {
+        if (gActivePlatforms[i].Current_State == 0 || gActivePlatforms[i].isCollapsed) {
+            continue;
+        }
+        candidates.push_back(i);
+    }
+
+    if (candidates.empty()) {
+        return false;
+    }
+
+    const int index = candidates[rand() % (int)candidates.size()];
+    const Platform& platform = gActivePlatforms[index];
+    *outX = platform.position.x;
+    *outY = platform.position.y + (platform.scale.y * 0.5f) + PICKUP_SPAWN_OFFSET_Y;
     return true;
 }
 
@@ -1179,6 +1262,7 @@ void ChunkMap_ForcePhase(bool usePhaseA)
     gPhaseTimer = 0.0f;
     ClearPhaseTransitionData();
     BuildCurrentPhaseWorld();
+    RebuildCollisionRectsFromActivePlatforms();
 }
 
 bool ChunkMap_IsPhaseA()
@@ -1229,3 +1313,5 @@ float ChunkMap_GetPhaseTransitionProgress()
     if (progress > 1.0f) progress = 1.0f;
     return progress;
 }
+
+
