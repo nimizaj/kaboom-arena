@@ -4,8 +4,10 @@
 #include <math.h>
 #include "GameConfig.hpp"
 #include "Camera.hpp"
+#include "ChunkMap.hpp"
 
 static s8 fontId = -1;
+static s8 warningFontId = -1;
 static char strBuffer[256];
 extern GameModifiers activeMods;
 
@@ -25,9 +27,12 @@ struct FloatingText {
 };
 static FloatingText floatingTexts[MAX_FLOATING_TEXTS] = { 0 };
 
+static float gUiPulseTime = 0.0f;
+
 void UI_Load()
 {
     fontId = AEGfxCreateFont("Assets/buggy-font.ttf", 30);
+    warningFontId = AEGfxCreateFont("Assets/buggy-font.ttf", 34);
 
     // Map heart mesh to the top half of the sprite sheet (V: 0.0 to 0.5)
     AEGfxMeshStart();
@@ -41,6 +46,7 @@ void UI_Load()
     pMeshHeart = AEGfxMeshEnd();
 
     pTexHearts = AEGfxTextureLoad("Assets/hearts.png");
+    gUiPulseTime = 0.0f;
 }
 
 void UI_SpawnFloatingText(float screenX, float screenY, const char* text, float r, float g, float b)
@@ -66,6 +72,8 @@ void UI_SpawnFloatingText(float screenX, float screenY, const char* text, float 
 
 void UI_UpdateFloatingTexts(float dt)
 {
+    gUiPulseTime += dt;
+
     for (int i = 0; i < MAX_FLOATING_TEXTS; ++i) {
         if (floatingTexts[i].active) {
             floatingTexts[i].lifeTime += dt;
@@ -140,6 +148,40 @@ void UI_Draw(Player* pPlayer, bool isDebugMode, bool isFlying, float timeScale, 
     sprintf_s(strBuffer, "Score: %d", (int)pPlayer->score);
     AEGfxPrint(fontId, strBuffer, 0.50f, 0.90f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
 
+    // --- Warning-only Phase Countdown ---
+    if (ChunkMap_IsPhaseWarning()) {
+        char phaseBuffer[64];
+        float remaining = ChunkMap_GetPhaseWarningTimeRemaining();
+        int secondsLeft = (int)ceilf(remaining);
+        if (secondsLeft < 1) {
+            secondsLeft = 1;
+        }
+
+        float pulse = 0.70f + 0.30f * (0.5f + 0.5f * sinf(gUiPulseTime * 10.0f));
+
+        sprintf_s(phaseBuffer, "PHASE SHIFT IN %d", secondsLeft);
+        AEGfxPrint(
+            warningFontId >= 0 ? warningFontId : fontId,
+            phaseBuffer,
+            -0.16f, 0.90f,
+            1.0f,
+            1.0f, pulse, 0.2f,
+            1.0f
+        );
+    }
+    else if (ChunkMap_IsPhaseTransition()) {
+        float pulse = 0.70f + 0.30f * (0.5f + 0.5f * sinf(gUiPulseTime * 14.0f));
+
+        AEGfxPrint(
+            warningFontId >= 0 ? warningFontId : fontId,
+            "SHIFTING...",
+            -0.05f, 0.90f,
+            1.0f,
+            1.0f, pulse, 0.2f,
+            1.0f
+        );
+    }
+
     // --- Draw Floating Texts ---
     for (int i = 0; i < MAX_FLOATING_TEXTS; ++i) {
         if (floatingTexts[i].active) {
@@ -155,7 +197,7 @@ void UI_Draw(Player* pPlayer, bool isDebugMode, bool isFlying, float timeScale, 
             float centerX = floatingTexts[i].x - (textLen * 0.015f);
 
             AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, alpha);
-            AEGfxPrint(fontId, floatingTexts[i].text, centerX, floatingTexts[i].y, 0.7f, 0.7f, 1.0f, 1.0f, 1.0f);
+            AEGfxPrint(fontId, floatingTexts[i].text, centerX, floatingTexts[i].y, 0.7f, floatingTexts[i].r, floatingTexts[i].g, floatingTexts[i].b, alpha);
         }
     }
 
@@ -187,6 +229,8 @@ void UI_Draw(Player* pPlayer, bool isDebugMode, bool isFlying, float timeScale, 
 
         AEGfxPrint(fontId, "NUKE: BACKSPACE", -0.95f, debugY, 0.8f, 1.0f, 1.0f, 1.0f, 1.0f);
     }
+
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 void UI_Unload()
@@ -194,6 +238,10 @@ void UI_Unload()
     if (fontId >= 0) {
         AEGfxDestroyFont(fontId);
         fontId = -1;
+    }
+    if (warningFontId >= 0) {
+        AEGfxDestroyFont(warningFontId);
+        warningFontId = -1;
     }
     if (pMeshHeart) {
         AEGfxMeshFree(pMeshHeart);

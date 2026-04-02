@@ -32,4 +32,8 @@ bool ChunkMap_GetPlayerSpawnPosition(float* outX, float* outY);
 
 void ChunkMap_ForcePhase(bool usePhaseA);
 bool ChunkMap_IsPhaseA();
+bool ChunkMap_IsPhaseWarning();
+bool ChunkMap_IsPhaseTransition();
 float ChunkMap_GetPhaseTimer();
+float ChunkMap_GetPhaseWarningTimeRemaining();
+float ChunkMap_GetPhaseTransitionProgress();
