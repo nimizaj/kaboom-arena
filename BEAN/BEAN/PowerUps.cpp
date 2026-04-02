@@ -2,11 +2,12 @@
 // path: BEAN/BEAN/PowerUps.cpp
 // ============================================================
 #include "PowerUps.hpp"
-#include "Environment.hpp"
+#include "ChunkMap.hpp"
 #include "GameConfig.hpp"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <vector>
 
 static std::vector<PowerUp> powerUpList;
 static AEGfxVertexList* pMeshPowerUp = nullptr;
@@ -65,8 +66,6 @@ void PowerUp_Update(float dt)
 {
     totalSessionTime += dt;
 
-    // Commit 5: make Item Drought truthful.
-    // The modifier says power-ups are disabled, so we skip all timed spawning.
     if (activeMods.itemDrought) {
         return;
     }
@@ -84,9 +83,9 @@ void PowerUp_Update(float dt)
             return;
         }
 
-        // Floating platforms only.
-        int randIndex = (rand() % 5) + 1;
-        if (Platforms[randIndex].Current_State == 0) {
+        float spawnX = 0.0f;
+        float spawnY = 0.0f;
+        if (!ChunkMap_GetRandomSpawnPlatformPosition(&spawnX, &spawnY)) {
             return;
         }
 
@@ -102,8 +101,6 @@ void PowerUp_Update(float dt)
             newType = (rand() % 2 == 0) ? PU_SNEAKER : PU_HELMET;
         }
 
-        float spawnX = Platforms[randIndex].position.x;
-        float spawnY = Platforms[randIndex].position.y + 60.0f;
         PowerUp_Spawn(spawnX, spawnY, newType);
     }
 }
@@ -139,14 +136,18 @@ void PowerUp_Draw()
         float hoverYOffset = sinf(totalSessionTime * 4.0f) * 8.0f;
         float finalDrawY = powerUpList[i].y + hoverYOffset;
 
-        AEMtx33 scale, trans, result;
+        AEMtx33 scale, trans, final;
         AEMtx33Scale(&scale, powerUpList[i].size, powerUpList[i].size);
         AEMtx33Trans(&trans, powerUpList[i].x, finalDrawY);
-        AEMtx33Concat(&result, &trans, &scale);
-
-        AEGfxSetTransform(result.m);
+        AEMtx33Concat(&final, &trans, &scale);
+        AEGfxSetTransform(final.m);
         AEGfxMeshDraw(pMeshPowerUp, AE_GFX_MDM_TRIANGLES);
     }
+}
+
+std::vector<PowerUp>& GetPowerUps()
+{
+    return powerUpList;
 }
 
 void PowerUp_Unload()
@@ -167,11 +168,4 @@ void PowerUp_Unload()
         AEGfxTextureUnload(pTexHourglass);
         pTexHourglass = nullptr;
     }
-
-    powerUpList.clear();
-}
-
-std::vector<PowerUp>& GetPowerUps()
-{
-    return powerUpList;
 }

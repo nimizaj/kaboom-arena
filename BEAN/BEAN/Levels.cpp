@@ -4,15 +4,17 @@
 #include "Player.hpp"
 #include "Hazards.hpp"
 #include "Environment.hpp"
+#include "ChunkMap.hpp"
 #include "UI.hpp"
 #include "PowerUps.hpp"
 #include "Score.hpp"
 #include "Camera.hpp"
+#include "Utils.hpp"
 #include <stdio.h>
 #include <math.h>
+#include <vector>
 
 extern Player hamster;
-AEGfxVertexList* pMeshSquare = nullptr;
 static float hitFlashTimer = 0.0f;
 const float FLASH_DURATION = 0.5f;
 
@@ -21,15 +23,9 @@ static float currentTimeScale = 1.0f;
 
 void Level1_Load()
 {
-    AEGfxMeshStart();
-    AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 1.0f, 0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
-    AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f, 0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 0.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
-    pMeshSquare = AEGfxMeshEnd();
-
-    pTexPlatform = AEGfxTextureLoad("Assets/ground_green.png");
-
     Player_Load(&hamster);
     Environment_Load();
+    ChunkMap_Load();
     Hazard_Load();
     UI_Load();
     PowerUp_Load();
@@ -41,46 +37,13 @@ void Level1_Init()
 {
     Player_Init(&hamster, -200.0f, 0.0f);
     Environment_Init();
+    ChunkMap_Init();
     Hazard_Init();
     PowerUp_Init();
     Score_Init();
 
     hamster.score = 0.0f;
     hitFlashTimer = 0.0f;
-
-    Platforms[0].Current_State = 1;
-    Platforms[0].position.x = 0.0f;
-    Platforms[0].position.y = -450.0f;
-    Platforms[0].scale.x = 1800.0f;
-    Platforms[0].scale.y = 100.0f;
-    Platforms[0].pTex = pTexPlatform;
-
-    float platformPositions[14][2] = {
-        {-550.0f, -300.0f},
-        {-400.0f, -150.0f},
-        {-150.0f, -150.0f},
-        {-250.0f,   -0.0f},
-        {  50.0f,   -0.0f},
-        { 200.0f, -300.0f},
-        { 300.0f, -150.0f},
-        { 550.0f,   -0.0f},
-        { 620.0f, -250.0f},
-        {-550.0f,    0.0f},
-        {-250.0f,  250.0f},
-        { 200.0f,  100.0f},
-        { 300.0f,  150.0f},
-        { 550.0f,    0.0f},
-    };
-
-    for (int i = 0; i < 14; ++i) {
-        int a = i + 1;
-        Platforms[a].Current_State = 1;
-        Platforms[a].position.x = platformPositions[i][0];
-        Platforms[a].position.y = platformPositions[i][1];
-        Platforms[a].scale.x = 180.0f;
-        Platforms[a].scale.y = 40.0f;
-        Platforms[a].pTex = pTexPlatform;
-    }
 }
 
 void Level1_Update()
@@ -119,6 +82,7 @@ void Level1_Update()
 
     Player_Update(&hamster);
     Environment_Update();
+    ChunkMap_Update(g_dt, hamster.position.x);
     Hazard_Update(g_dt);
     PowerUp_Update(g_dt);
 
@@ -205,27 +169,7 @@ void Level1_Draw()
     Environment_Draw();
     AEGfxSetBackgroundColor(0.0f, 0.0f, 0.0f);
 
-    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
-    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
-
-    AEGfxTextureSet(pTexPlatform, 0, 0);
-
-    for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
-        if (Platforms[i].Current_State == 0) continue;
-
-        AEGfxTextureSet(Platforms[i].pTex, 0, 0);
-        AEMtx33 scale, rot, trans, result;
-        AEMtx33Scale(&scale, Platforms[i].scale.x, Platforms[i].scale.y);
-        AEMtx33Rot(&rot, Platforms[i].rotation);
-        AEMtx33Trans(&trans, Platforms[i].position.x, Platforms[i].position.y);
-        AEMtx33Concat(&result, &rot, &scale);
-        AEMtx33Concat(&result, &trans, &result);
-        AEGfxSetTransform(result.m);
-        AEGfxMeshDraw(pMeshSquare, AE_GFX_MDM_TRIANGLES);
-    }
-
+    ChunkMap_Draw();
     Hazard_Draw();
     PowerUp_Draw();
     Player_Draw(&hamster);
@@ -236,13 +180,17 @@ void Level1_Draw()
         AABB playerAABB = Player_GetAABB(&hamster);
         Debug_DrawAABB(playerAABB, 0.0f, 1.0f, 0.0f);
 
-        for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i) {
-            if (Platforms[i].Current_State == 0) continue;
+        const Platform* platforms = ChunkMap_GetPlatforms();
+        const int platformCount = ChunkMap_GetPlatformCount();
+
+        for (int i = 0; i < platformCount; ++i) {
+            if (platforms[i].Current_State == 0) continue;
+
             AABB platformAABB;
-            platformAABB.min.x = Platforms[i].position.x - (Platforms[i].scale.x / 2.0f);
-            platformAABB.max.x = Platforms[i].position.x + (Platforms[i].scale.x / 2.0f);
-            platformAABB.min.y = Platforms[i].position.y - (Platforms[i].scale.y / 2.0f);
-            platformAABB.max.y = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
+            platformAABB.min.x = platforms[i].position.x - (platforms[i].scale.x / 2.0f);
+            platformAABB.max.x = platforms[i].position.x + (platforms[i].scale.x / 2.0f);
+            platformAABB.min.y = platforms[i].position.y - (platforms[i].scale.y / 2.0f);
+            platformAABB.max.y = platforms[i].position.y + (platforms[i].scale.y / 2.0f);
             Debug_DrawAABB(platformAABB, 0.0f, 0.0f, 1.0f);
         }
 
@@ -275,16 +223,8 @@ void Level1_Draw()
 
 void Level1_Unload()
 {
-    if (pMeshSquare) {
-        AEGfxMeshFree(pMeshSquare);
-        pMeshSquare = 0;
-    }
-    if (pTexPlatform) {
-        AEGfxTextureUnload(pTexPlatform);
-        pTexPlatform = 0;
-    }
-
     Environment_Unload();
+    ChunkMap_Unload();
     Hazard_Unload();
     UI_Unload();
     PowerUp_Unload();

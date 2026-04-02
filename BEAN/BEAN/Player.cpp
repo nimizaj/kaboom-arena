@@ -1,11 +1,12 @@
 #include "Player.hpp"
-#include "Environment.hpp"
+#include "ChunkMap.hpp"
 #include "Hazards.hpp"
 #include "GameConfig.hpp"
 #include "Levels.hpp"
 #include "Main.hpp"
 #include "SFX.hpp"
 #include <math.h>
+#include <vector>
 
 // ========================================================
 //                 CORE PHYSICS SETTINGS
@@ -321,16 +322,12 @@ void Player_Update(Player* pPlayer)
     pPlayer->isGrounded = 0;
 
     AABB playerAABB = Player_GetAABB(pPlayer);
+    std::vector<AABB> collisionRects;
+    ChunkMap_GetCollisionRectsNear(playerAABB, collisionRects);
 
-    for (int i = 0; i < GET_PLATFORM_INSTANCE_NUM; ++i)
+    for (size_t i = 0; i < collisionRects.size(); ++i)
     {
-        if (Platforms[i].Current_State == 0) continue;
-
-        AABB platAABB;
-        platAABB.min.x = Platforms[i].position.x - (Platforms[i].scale.x / 2.0f);
-        platAABB.max.x = Platforms[i].position.x + (Platforms[i].scale.x / 2.0f);
-        platAABB.min.y = Platforms[i].position.y - (Platforms[i].scale.y / 2.0f);
-        platAABB.max.y = Platforms[i].position.y + (Platforms[i].scale.y / 2.0f);
+        const AABB& platAABB = collisionRects[i];
 
         if (CollisionIntersection_RectRect(playerAABB, platAABB))
         {
@@ -342,11 +339,10 @@ void Player_Update(Player* pPlayer)
             float minOverlap = overlapLeft;
             int resolveDirection = 0;
 
-            if (overlapRight < minOverlap) { minOverlap = overlapRight;  resolveDirection = 1; }
-            if (overlapTop < minOverlap) { minOverlap = overlapTop;    resolveDirection = 2; }
+            if (overlapRight < minOverlap) { minOverlap = overlapRight; resolveDirection = 1; }
+            if (overlapTop < minOverlap) { minOverlap = overlapTop; resolveDirection = 2; }
             if (overlapBottom < minOverlap) { minOverlap = overlapBottom; resolveDirection = 3; }
 
-            // Resolve path of least resistance.
             if (resolveDirection == 0) {
                 pPlayer->position.x -= overlapLeft;
                 pPlayer->velocity.x = 0.0f;

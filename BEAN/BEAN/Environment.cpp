@@ -1,15 +1,12 @@
 // path: BEAN/BEAN/Environment.cpp
 #include "Environment.hpp"
-#include "AEFrameRateController.h"
 #include "Main.hpp"
 #include "Utils.hpp"
 #include "Camera.hpp"
-#include <stdio.h>
 #include <math.h>
+#include <stdio.h>
 
-Platform Platforms[GET_PLATFORM_INSTANCE_NUM];
-
-// Internal Mesh variables
+// Internal mesh variable
 static AEGfxVertexList* pMeshBG = 0;
 
 // --- Textures ---
@@ -17,6 +14,36 @@ static AEGfxTexture* pTexBG1 = 0; // Farthest (sky)
 static AEGfxTexture* pTexBG2 = 0; // Far
 static AEGfxTexture* pTexBG3 = 0; // Mid
 static AEGfxTexture* pTexBG4 = 0; // Near
+
+static void DrawLayer(AEGfxTexture* pTex, float cameraX, float parallaxFactor, float offsetY)
+{
+    if (!pTex || !pMeshBG) {
+        return;
+    }
+
+    const float winHeight = (float)AEGfxGetWindowHeight() * 1.5f;
+    const float texWidth = 1600.0f;
+
+    float relativeScroll = cameraX * parallaxFactor;
+    float offsetX = -fmodf(relativeScroll, texWidth);
+
+    AEGfxTextureSet(pTex, 0, 0);
+
+    AEMtx33 scale;
+    AEMtx33 trans;
+    AEMtx33 m;
+    AEMtx33Scale(&scale, texWidth, winHeight);
+
+    for (int i = -1; i <= 1; ++i) {
+        float finalX = offsetX + (i * texWidth);
+
+        AEMtx33Trans(&trans, finalX, offsetY);
+        AEMtx33Concat(&m, &trans, &scale);
+
+        AEGfxSetTransform(m.m);
+        AEGfxMeshDraw(pMeshBG, AE_GFX_MDM_TRIANGLES);
+    }
+}
 
 void Environment_Load()
 {
@@ -27,11 +54,8 @@ void Environment_Load()
     AEGfxTriAdd(0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
         0.5f, 0.5f, 0xFFFFFFFF, 1.0f, 0.0f,
         -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
-    pMeshPlatform = AEGfxMeshEnd();
+    pMeshBG = AEGfxMeshEnd();
 
-    pMeshBG = pMeshPlatform;
-
-    // Load Background Layers
     pTexBG1 = AEGfxTextureLoad("Assets/bg_layer1.png");
     pTexBG2 = AEGfxTextureLoad("Assets/bg_layer2.png");
     pTexBG3 = AEGfxTextureLoad("Assets/bg_layer3.png");
@@ -49,35 +73,11 @@ void Environment_Update()
     goToSettings(currentState);
 }
 
-static void DrawLayer(AEGfxTexture* pTex, float cameraX, float parallaxFactor, float offsetY)
-{
-    if (!pTex) return;
-
-    const float winHeight = (float)AEGfxGetWindowHeight() * 1.5f;
-    const float texWidth = 1600.0f;
-
-    float relativeScroll = cameraX * parallaxFactor;
-    float offsetX = -fmodf(relativeScroll, texWidth);
-
-    AEGfxTextureSet(pTex, 0, 0);
-
-    AEMtx33 scale, trans, m;
-    AEMtx33Scale(&scale, texWidth, winHeight);
-
-    for (int i = -1; i <= 1; ++i) {
-        float finalX = offsetX + (i * texWidth);
-
-        AEMtx33Trans(&trans, finalX, offsetY);
-        AEMtx33Concat(&m, &trans, &scale);
-
-        AEGfxSetTransform(m.m);
-        AEGfxMeshDraw(pMeshBG, AE_GFX_MDM_TRIANGLES);
-    }
-}
-
 void Environment_Draw()
 {
-    if (!pMeshBG) return;
+    if (!pMeshBG) {
+        return;
+    }
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
@@ -111,6 +111,11 @@ void Environment_Free() {}
 
 void Environment_Unload()
 {
+    if (pMeshBG) {
+        AEGfxMeshFree(pMeshBG);
+        pMeshBG = 0;
+    }
+
     if (pTexBG1) { AEGfxTextureUnload(pTexBG1); pTexBG1 = 0; }
     if (pTexBG2) { AEGfxTextureUnload(pTexBG2); pTexBG2 = 0; }
     if (pTexBG3) { AEGfxTextureUnload(pTexBG3); pTexBG3 = 0; }
