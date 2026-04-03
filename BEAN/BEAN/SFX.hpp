@@ -10,14 +10,15 @@ enum SoundID
     SFX_FOOTSTEPS,      // Walking sound
     SFX_DASH,           // Meteor dash swoosh
     SFX_LAND,           // Heavy thud for ground pound/landing
-    SFX_HIT,            // Hit impact sound
+    SFX_HIT,            // Hit impact sound (meteor/rocket/player collision)
     SFX_POWERUP,        // Collecting a helmet/speed boost
+    SFX_HAMSTER_BALL,   // Collecting a hamster ball for score
     SFX_DAMAGED,        // Hamster falling off screen or getting hit
     SFX_DEATH,          // When all lives are used
     SFX_HOVER,          // When user is hovering on a button
     BGM_GAMEPLAY,       // Background music
-    SFX_WIN,             // When user makes it onto the leaderboard
-    SFX_MAX            // Automatically count how many items are in an enum list
+    SFX_WIN,            // When user makes it onto the leaderboard
+    SFX_MAX             // Automatically count how many items are in an enum list
 };
 
 extern AEAudioGroup bgmGroup;

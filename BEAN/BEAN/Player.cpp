@@ -413,11 +413,9 @@ void Player_Update(Player* pPlayer)
                 pPlayer->velocity.y = 800.0f;
                 pPlayer->isGrounded = 0;
                 pPlayer->squashTimer = 0.25f;
-                SFX_Play(SFX_LAND, 1.0f);
             }
             else {
                 pPlayer->squashTimer = 0.15f;
-                SFX_Play(SFX_LAND, 0.7f);
             }
         }
     }

@@ -1,5 +1,5 @@
 #include "sfx.hpp"
-#include <stdio.h> 
+#include <stdio.h>
 
 // --- Audio Memory ---
 // Removed the pointers (*). Initialized with 0.
@@ -8,7 +8,6 @@ static AEAudio gSounds[SFX_MAX] = { 0 };
 // We create two dedicated groups: one for music, one for sound effects.
 AEAudioGroup bgmGroup = { 0 };
 AEAudioGroup sfxGroup = { 0 };
-
 
 // Audio volume
 float gBGMVolume = 1;
@@ -27,6 +26,7 @@ void SFX_Load()
     gSounds[SFX_LAND] = AEAudioLoadSound("Assets/Audio/land.wav");
     gSounds[SFX_HIT] = AEAudioLoadSound("Assets/Audio/hit.wav");
     gSounds[SFX_POWERUP] = AEAudioLoadSound("Assets/Audio/powerup.wav");
+    gSounds[SFX_HAMSTER_BALL] = AEAudioLoadSound("Assets/Audio/hamster_ball.wav");
     gSounds[SFX_DAMAGED] = AEAudioLoadSound("Assets/Audio/damaged.mp3");
     gSounds[SFX_DEATH] = AEAudioLoadSound("Assets/Audio/death.mp3");
     gSounds[SFX_HOVER] = AEAudioLoadSound("Assets/Audio/hover.wav");
@@ -34,6 +34,11 @@ void SFX_Load()
 
     // Load Long Background Music (Using AEAudioLoadMusic instead of Sound)
     gSounds[BGM_GAMEPLAY] = AEAudioLoadMusic("Assets/Audio/mainmenu.mp3");
+
+    // Fallback: if hamster ball pickup sound is missing, reuse the powerup sound.
+    if (!AEAudioIsValidAudio(gSounds[SFX_HAMSTER_BALL]) && AEAudioIsValidAudio(gSounds[SFX_POWERUP])) {
+        gSounds[SFX_HAMSTER_BALL] = gSounds[SFX_POWERUP];
+    }
 
     // Error Checking (Using the engine's built-in validation)
     for (int i = 0; i < SFX_MAX; ++i) {
@@ -52,7 +57,7 @@ void SFX_Play(int soundID, float volume)
     if (AEAudioIsValidAudio(gSounds[soundID]) && AEAudioIsValidGroup(sfxGroup))
     {
         // Play the sound on the SFX group. 0 loops = play once.
-        AEAudioPlay(gSounds[soundID], sfxGroup, volume*gEffectsVolume, 1.0f, 0);
+        AEAudioPlay(gSounds[soundID], sfxGroup, volume * gEffectsVolume, 1.0f, 0);
     }
 }
 
@@ -66,7 +71,7 @@ void SFX_PlayBGM(int soundID, float volume)
         AEAudioStopGroup(bgmGroup);
 
         // Play the new music! -1 loops = loop infinitely.
-        AEAudioPlay(gSounds[soundID], bgmGroup, volume*gBGMVolume, 1.0f, -1);
+        AEAudioPlay(gSounds[soundID], bgmGroup, volume * gBGMVolume, 1.0f, -1);
     }
 }
 

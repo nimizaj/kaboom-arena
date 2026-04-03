@@ -11,6 +11,7 @@
 #include "Score.hpp"
 #include "Camera.hpp"
 #include "Utils.hpp"
+#include "SFX.hpp"
 #include <stdio.h>
 #include <math.h>
 #include <vector>
@@ -155,18 +156,21 @@ void Level1_Update()
 
     PowerUpCollectEvent collectEvent;
     if (PowerUp_HandlePlayerCollection(&hamster, &collectEvent)) {
+        SFX_Play(SFX_POWERUP);
         SpawnPickupCollectText(collectEvent);
     }
 
     HamsterBallCollectEvent ballEvent;
     if (HamsterBall_HandlePlayerCollection(&hamster, &ballEvent)) {
         gBonusScore += ballEvent.points;
+        SFX_Play(SFX_HAMSTER_BALL);
         SpawnHamsterBallCollectText(ballEvent);
     }
 
     hamster.score = (float)Score_GetCurrent() + (float)gBonusScore;
 
     if (!showDebugHitboxes && Hazard_CheckPlayerCollision(playerAABB)) {
+        SFX_Play(SFX_HIT);
         Player_TakeDamage(&hamster, 1, 0.0f);
     }
 
