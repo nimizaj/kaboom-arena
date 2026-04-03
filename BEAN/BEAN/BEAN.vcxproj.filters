@@ -78,6 +78,9 @@
     <ClCompile Include="ChunkMap.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="HamsterBalls.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="SFX.hpp">
@@ -141,6 +144,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ChunkMap.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="HamsterBalls.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

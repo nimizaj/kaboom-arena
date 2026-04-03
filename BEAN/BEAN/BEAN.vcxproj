@@ -102,6 +102,7 @@ xcopy "$(SolutionDir)Extern\AlphaEngine\lib\fmod.dll" "$(OutDir)" /s /r /y /q</C
     <ClCompile Include="Environment.cpp" />
     <ClCompile Include="GameConfig.cpp" />
     <ClCompile Include="gameover.cpp" />
+    <ClCompile Include="HamsterBalls.cpp" />
     <ClCompile Include="Hazards.cpp" />
     <ClCompile Include="HowToPlay.cpp" />
     <ClCompile Include="Leaderboard.cpp" />
@@ -127,6 +128,7 @@ xcopy "$(SolutionDir)Extern\AlphaEngine\lib\fmod.dll" "$(OutDir)" /s /r /y /q</C
     <ClInclude Include="Environment.hpp" />
     <ClInclude Include="GameConfig.hpp" />
     <ClInclude Include="gameover.hpp" />
+    <ClInclude Include="HamsterBalls.hpp" />
     <ClInclude Include="Hazards.hpp" />
     <ClInclude Include="HowToPlay.hpp" />
     <ClInclude Include="Leaderboard.hpp" />

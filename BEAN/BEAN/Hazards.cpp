@@ -694,36 +694,63 @@ void Hazard_DrawOverlay(float playerX, float playerY)
     if (!isDarknessActive || !pMeshHazard) return;
 
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
-    AEGfxSetColorToMultiply(0.0f, 0.0f, 0.0f, 1.0f);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
 
-    const float holeRad = 300.0f;
+    const float pulse = 1.0f + (0.04f * sinf(survivalTime * 2.5f));
+
+    // Outer fully dark mask
+    const float outerHoleX = 290.0f * pulse;
+    const float outerHoleY = 250.0f * pulse;
+
+    // Mid ring for softer edge
+    const float midHoleX = 235.0f * pulse;
+    const float midHoleY = 205.0f * pulse;
+
+    // Inner ring keeps the center readable
+    const float innerHoleX = 185.0f * pulse;
+    const float innerHoleY = 165.0f * pulse;
+
     const float bigSize = 4000.0f;
 
-    AEMtx33 s, tr, m;
+    auto DrawMaskBand = [&](float holeX, float holeY, float alpha)
+        {
+            AEMtx33 s, tr, m;
+            AEGfxSetColorToMultiply(0.0f, 0.0f, 0.0f, alpha);
 
-    AEMtx33Scale(&s, bigSize * 2.0f, bigSize);
-    AEMtx33Trans(&tr, playerX, playerY + holeRad + (bigSize / 2.0f));
-    AEMtx33Concat(&m, &tr, &s);
-    AEGfxSetTransform(m.m);
-    AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
+            // top
+            AEMtx33Scale(&s, bigSize * 2.0f, bigSize);
+            AEMtx33Trans(&tr, playerX, playerY + holeY + (bigSize * 0.5f));
+            AEMtx33Concat(&m, &tr, &s);
+            AEGfxSetTransform(m.m);
+            AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
 
-    AEMtx33Trans(&tr, playerX, playerY - holeRad - (bigSize / 2.0f));
-    AEMtx33Concat(&m, &tr, &s);
-    AEGfxSetTransform(m.m);
-    AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
+            // bottom
+            AEMtx33Trans(&tr, playerX, playerY - holeY - (bigSize * 0.5f));
+            AEMtx33Concat(&m, &tr, &s);
+            AEGfxSetTransform(m.m);
+            AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
 
-    AEMtx33Scale(&s, bigSize, holeRad * 2.0f);
-    AEMtx33Trans(&tr, playerX - holeRad - (bigSize / 2.0f), playerY);
-    AEMtx33Concat(&m, &tr, &s);
-    AEGfxSetTransform(m.m);
-    AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
+            // left
+            AEMtx33Scale(&s, bigSize, holeY * 2.0f);
+            AEMtx33Trans(&tr, playerX - holeX - (bigSize * 0.5f), playerY);
+            AEMtx33Concat(&m, &tr, &s);
+            AEGfxSetTransform(m.m);
+            AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
 
-    AEMtx33Trans(&tr, playerX + holeRad + (bigSize / 2.0f), playerY);
-    AEMtx33Concat(&m, &tr, &s);
-    AEGfxSetTransform(m.m);
-    AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
+            // right
+            AEMtx33Trans(&tr, playerX + holeX + (bigSize * 0.5f), playerY);
+            AEMtx33Concat(&m, &tr, &s);
+            AEGfxSetTransform(m.m);
+            AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
+        };
+
+    // Draw from darkest outer band to lighter inner feather
+    DrawMaskBand(outerHoleX, outerHoleY, 0.92f);
+    DrawMaskBand(midHoleX, midHoleY, 0.55f);
+    DrawMaskBand(innerHoleX, innerHoleY, 0.28f);
+
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 float Hazard_GetMeteorSpeed()

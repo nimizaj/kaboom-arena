@@ -16,7 +16,7 @@ static AEGfxVertexList* pMeshHeart = nullptr;
 static AEGfxTexture* pTexHearts = nullptr;
 
 // Floating text buffer
-#define MAX_FLOATING_TEXTS 5
+#define MAX_FLOATING_TEXTS 8
 struct FloatingText {
     bool active;
     char text[64];
@@ -51,23 +51,33 @@ void UI_Load()
 
 void UI_SpawnFloatingText(float screenX, float screenY, const char* text, float r, float g, float b)
 {
-    for (int i = 0; i < MAX_FLOATING_TEXTS; ++i) {
-        // Don't stack duplicate texts
-        if (floatingTexts[i].active && strcmp(floatingTexts[i].text, text) == 0) return;
+    int freeIndex = -1;
+    int oldestIndex = 0;
+    float oldestLife = -1.0f;
 
+    for (int i = 0; i < MAX_FLOATING_TEXTS; ++i) {
         if (!floatingTexts[i].active) {
-            floatingTexts[i].active = true;
-            strcpy_s(floatingTexts[i].text, text);
-            floatingTexts[i].x = screenX;
-            floatingTexts[i].y = screenY;
-            floatingTexts[i].lifeTime = 0.0f;
-            floatingTexts[i].maxLifeTime = 2.0f;
-            floatingTexts[i].r = r;
-            floatingTexts[i].g = g;
-            floatingTexts[i].b = b;
+            freeIndex = i;
             break;
         }
+
+        if (floatingTexts[i].lifeTime > oldestLife) {
+            oldestLife = floatingTexts[i].lifeTime;
+            oldestIndex = i;
+        }
     }
+
+    const int slot = (freeIndex >= 0) ? freeIndex : oldestIndex;
+
+    floatingTexts[slot].active = true;
+    strcpy_s(floatingTexts[slot].text, text);
+    floatingTexts[slot].x = screenX;
+    floatingTexts[slot].y = screenY;
+    floatingTexts[slot].lifeTime = 0.0f;
+    floatingTexts[slot].maxLifeTime = 2.0f;
+    floatingTexts[slot].r = r;
+    floatingTexts[slot].g = g;
+    floatingTexts[slot].b = b;
 }
 
 void UI_UpdateFloatingTexts(float dt)

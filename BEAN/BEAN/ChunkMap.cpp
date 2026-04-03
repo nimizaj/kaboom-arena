@@ -92,8 +92,10 @@ namespace
     static const float WARNING_FLASH_SPEED = 10.0f;
 
     // Floor-is-lava tuning
-    static const float PLATFORM_STAND_LIMIT = 1.35f;
-    static const float PLATFORM_WARNING_WINDOW = 0.75f;
+    static const float PLATFORM_STAND_LIMIT = 0.95f;
+    static const int PLATFORM_BLINK_COUNT = 3;
+    static const float PLATFORM_BLINK_INTERVAL = 0.12f;
+    static const float PLATFORM_WARNING_WINDOW = PLATFORM_BLINK_COUNT * PLATFORM_BLINK_INTERVAL;
     static const float PLATFORM_RESPAWN_TIME = 2.2f;
     static const float PLATFORM_STAND_EPSILON_Y = 10.0f;
 
@@ -641,6 +643,27 @@ namespace
             NearlyEqual(a.scale.y, b.scale.y, 1.0f);
     }
 
+    static void PreserveRuntimeStateForMatchedPlatforms(std::vector<Platform>& finalPlatforms)
+    {
+        for (int i = 0; i < (int)gAnimatedPlatforms.size(); ++i) {
+            const AnimatedPlatform& animated = gAnimatedPlatforms[i];
+            if (!animated.hasStart || !animated.hasEnd) {
+                continue;
+            }
+
+            for (int j = 0; j < (int)finalPlatforms.size(); ++j) {
+                if (PlatformsEquivalent(finalPlatforms[j], animated.endPlatform)) {
+                    finalPlatforms[j].standTimer = animated.startPlatform.standTimer;
+                    finalPlatforms[j].respawnTimer = animated.startPlatform.respawnTimer;
+                    finalPlatforms[j].isCollapsed = animated.startPlatform.isCollapsed;
+                    finalPlatforms[j].Current_State = animated.startPlatform.Current_State;
+                    finalPlatforms[j].isTimedPlatform = animated.startPlatform.isTimedPlatform;
+                    break;
+                }
+            }
+        }
+    }
+
     static void BuildTransitionPlan()
     {
         gAnimatedPlatforms.clear();
@@ -651,9 +674,6 @@ namespace
 
         for (int sourceIndex = 0; sourceIndex < (int)gActivePlatforms.size(); ++sourceIndex) {
             const Platform& sourcePlatform = gActivePlatforms[sourceIndex];
-            if (sourcePlatform.Current_State == 0 || sourcePlatform.isCollapsed) {
-                continue;
-            }
 
             int bestTargetIndex = -1;
             float bestCost = 1000000.0f;
@@ -734,10 +754,11 @@ namespace
         current.position.y = startPlatform.position.y + ((endPlatform.position.y - startPlatform.position.y) * t);
         current.scale.x = startPlatform.scale.x + ((endPlatform.scale.x - startPlatform.scale.x) * t);
         current.scale.y = startPlatform.scale.y + ((endPlatform.scale.y - startPlatform.scale.y) * t);
-        current.Current_State = 1;
-        current.isCollapsed = 0;
-        current.respawnTimer = 0.0f;
-        current.standTimer = 0.0f;
+
+        current.standTimer = startPlatform.standTimer;
+        current.respawnTimer = startPlatform.respawnTimer;
+        current.isCollapsed = startPlatform.isCollapsed;
+        current.Current_State = startPlatform.Current_State;
         current.isTimedPlatform = endPlatform.isTimedPlatform;
         return current;
     }
@@ -773,9 +794,6 @@ namespace
                 current = animated.startPlatform;
                 current.scale.x = animated.startPlatform.scale.x * (1.0f - t);
                 current.scale.y = animated.startPlatform.scale.y * (1.0f - (t * 0.5f));
-                current.standTimer = 0.0f;
-                current.respawnTimer = 0.0f;
-                current.isCollapsed = 0;
                 if (current.scale.x > 5.0f && current.scale.y > 5.0f) {
                     gActivePlatforms.push_back(current);
                 }
@@ -787,6 +805,7 @@ namespace
                 current.standTimer = 0.0f;
                 current.respawnTimer = 0.0f;
                 current.isCollapsed = 0;
+                current.Current_State = 1;
                 if (current.scale.x > 5.0f && current.scale.y > 5.0f) {
                     gActivePlatforms.push_back(current);
                 }
@@ -799,7 +818,13 @@ namespace
     static void FinishPhaseTransition()
     {
         gIsPhaseA = !gIsPhaseA;
-        CopyWorldState(gTargetPlatforms, gTargetCollisionRects, gTargetPickupAnchors, gTargetHazardColumns);
+
+        std::vector<Platform> finalPlatforms = gTargetPlatforms;
+        PreserveRuntimeStateForMatchedPlatforms(finalPlatforms);
+
+        CopyWorldState(finalPlatforms, gTargetCollisionRects, gTargetPickupAnchors, gTargetHazardColumns);
+        RebuildCollisionRectsFromActivePlatforms();
+
         gPhaseState = PHASE_STATE_STABLE;
         gPhaseTimer = 0.0f;
         ClearPhaseTransitionData();
@@ -924,9 +949,6 @@ namespace
                     platform.respawnTimer = PLATFORM_RESPAWN_TIME;
                     platform.standTimer = 0.0f;
                 }
-            }
-            else {
-                platform.standTimer = 0.0f;
             }
         }
 
@@ -1100,14 +1122,24 @@ void ChunkMap_Draw()
                 continue;
             }
 
-            if (gActivePlatforms[i].isTimedPlatform &&
-                gActivePlatforms[i].standTimer >= (PLATFORM_STAND_LIMIT - PLATFORM_WARNING_WINDOW)) {
-                const float pulse = 0.65f + (0.35f * (0.5f + 0.5f * sinf(gActivePlatforms[i].standTimer * 18.0f)));
-                DrawSinglePlatform(gActivePlatforms[i], 1.0f, 1.0f, pulse * 0.35f, pulse * 0.35f);
+            if (gActivePlatforms[i].isTimedPlatform) {
+                const float warningStart = PLATFORM_STAND_LIMIT - PLATFORM_WARNING_WINDOW;
+
+                if (gActivePlatforms[i].standTimer >= warningStart) {
+                    const float warningElapsed = gActivePlatforms[i].standTimer - warningStart;
+                    int blinkIndex = (int)(warningElapsed / PLATFORM_BLINK_INTERVAL);
+                    if (blinkIndex < 0) blinkIndex = 0;
+                    if (blinkIndex >= PLATFORM_BLINK_COUNT) blinkIndex = PLATFORM_BLINK_COUNT - 1;
+
+                    const bool blinkOn = (blinkIndex % 2) == 0;
+                    const float alpha = blinkOn ? 1.0f : 0.25f;
+
+                    DrawSinglePlatform(gActivePlatforms[i], alpha, 1.0f, 0.35f, 0.35f);
+                    continue;
+                }
             }
-            else {
-                DrawSinglePlatform(gActivePlatforms[i], 1.0f, 1.0f, 1.0f, 1.0f);
-            }
+
+            DrawSinglePlatform(gActivePlatforms[i], 1.0f, 1.0f, 1.0f, 1.0f);
         }
     }
 
@@ -1313,5 +1345,3 @@ float ChunkMap_GetPhaseTransitionProgress()
     if (progress > 1.0f) progress = 1.0f;
     return progress;
 }
-
-

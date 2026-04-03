@@ -7,6 +7,7 @@
 #include "ChunkMap.hpp"
 #include "UI.hpp"
 #include "PowerUps.hpp"
+#include "HamsterBalls.hpp"
 #include "Score.hpp"
 #include "Camera.hpp"
 #include "Utils.hpp"
@@ -20,6 +21,7 @@ const float FLASH_DURATION = 0.5f;
 
 static bool showDebugHitboxes = false;
 static float currentTimeScale = 1.0f;
+static int gBonusScore = 0;
 
 namespace
 {
@@ -56,6 +58,16 @@ namespace
             UI_SpawnFloatingText(uiX, uiY, "Hazards Reset!", 1.0f, 0.9f, 0.0f);
         }
     }
+
+    static void SpawnHamsterBallCollectText(const HamsterBallCollectEvent& event)
+    {
+        char buffer[32];
+        sprintf_s(buffer, "+%d", event.points);
+
+        const float uiX = WorldToUiX(event.worldX);
+        const float uiY = WorldToUiY(event.worldY) + 0.10f;
+        UI_SpawnFloatingText(uiX, uiY, buffer, 1.0f, 0.95f, 0.25f);
+    }
 }
 
 void Level1_Load()
@@ -66,6 +78,7 @@ void Level1_Load()
     Hazard_Load();
     UI_Load();
     PowerUp_Load();
+    HamsterBall_Load();
 
     Debug_Load();
 }
@@ -86,8 +99,10 @@ void Level1_Init()
 
     Hazard_Init();
     PowerUp_Init();
+    HamsterBall_Init();
     Score_Init();
 
+    gBonusScore = 0;
     hamster.score = 0.0f;
     hitFlashTimer = 0.0f;
 }
@@ -121,13 +136,13 @@ void Level1_Update()
     }
 
     Score_Update(g_dt);
-    hamster.score = (float)Score_GetCurrent();
 
     Player_Update(&hamster);
     Environment_Update();
     ChunkMap_Update(g_dt, hamster.position.x);
     Hazard_Update(g_dt);
     PowerUp_Update(g_dt);
+    HamsterBall_Update(g_dt);
 
     if (hitFlashTimer > 0.0f) {
         hitFlashTimer -= g_dt;
@@ -142,6 +157,14 @@ void Level1_Update()
     if (PowerUp_HandlePlayerCollection(&hamster, &collectEvent)) {
         SpawnPickupCollectText(collectEvent);
     }
+
+    HamsterBallCollectEvent ballEvent;
+    if (HamsterBall_HandlePlayerCollection(&hamster, &ballEvent)) {
+        gBonusScore += ballEvent.points;
+        SpawnHamsterBallCollectText(ballEvent);
+    }
+
+    hamster.score = (float)Score_GetCurrent() + (float)gBonusScore;
 
     if (!showDebugHitboxes && Hazard_CheckPlayerCollision(playerAABB)) {
         Player_TakeDamage(&hamster, 1, 0.0f);
@@ -171,6 +194,7 @@ void Level1_Draw()
     ChunkMap_Draw();
     Hazard_Draw();
     PowerUp_Draw();
+    HamsterBall_Draw();
     Player_Draw(&hamster);
 
     Hazard_DrawOverlay(hamster.position.x, hamster.position.y);
@@ -222,6 +246,7 @@ void Level1_Unload()
     Hazard_Unload();
     UI_Unload();
     PowerUp_Unload();
+    HamsterBall_Unload();
     Debug_Unload();
 }
 
