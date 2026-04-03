@@ -64,6 +64,7 @@ struct Player
     AEGfxTexture* pTexRun;
     AEGfxTexture* pTexHelmetRun;
     AEGfxTexture* pTexHelmetWalk;
+    AEGfxTexture* pTexHelmetStand;
     AEGfxVertexList* pMeshWalk;
     AEGfxVertexList* pMeshStand;
 

@@ -93,6 +93,7 @@ void Player_Load(Player* pPlayer)
     pPlayer->pTexRun = AEGfxTextureLoad("Assets/run.png");
     pPlayer->pTexHelmetWalk = AEGfxTextureLoad("Assets/helmetwalk.png");
     pPlayer->pTexHelmetRun = AEGfxTextureLoad("Assets/helmetrun.png");
+    pPlayer->pTexHelmetStand = AEGfxTextureLoad("Assets/standhelmet.png");
 }
 
 void Player_Init(Player* pPlayer, float startX, float startY)
@@ -571,8 +572,16 @@ void Player_Draw(Player* pPlayer)
         texV = row * 0.333f;
     }
     else {
+        // --- IDLE STATE ---
         currentMesh = pPlayer->pMeshStand;
-        activeTex = pPlayer->pTexStand;
+
+        if (pPlayer->helmetLives > 0) {
+            activeTex = pPlayer->pTexHelmetStand;
+        }
+        else {
+            activeTex = pPlayer->pTexStand;
+        }
+
         texU = 0.0f;
         texV = 0.0f;
     }
