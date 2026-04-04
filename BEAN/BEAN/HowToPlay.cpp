@@ -19,9 +19,9 @@ const float SCREEN_HALF_H = 450.0f;
 const float BG_R = 0.1f, BG_G = 0.1f, BG_B = 0.2f;
 const float TRACK_COLOR[4] = { 0.15f, 0.15f, 0.20f, 0.8f };
 const float THUMB_COLOR[4] = { 0.95f, 0.45f, 0.87f, 1.0f };
-const float COLOR_WHITE = 1.0f; // --- ADDED: Constant for white color ---
-const float COLOR_BLACK = 0.0f; // --- ADDED: Constant for black color ---
-const float COLOR_RED_DARK = 0.7f; // --- ADDED: Constant for warning red ---
+const float COLOR_WHITE = 1.0f;
+const float COLOR_BLACK = 0.0f;
+const float COLOR_RED_DARK = 0.7f;
 
 // --- Fonts ---
 const int FONT_SIZE_BODY = 23;
@@ -49,11 +49,10 @@ const float GOAL_X = -0.4f;
 const float CONTROLS_X = -0.12f;
 const float ESC_X = -0.77f;
 const float ITEMS_X = -0.21f;
-const float WARNING_TITLE_X = -0.75f;
+const float WARNING_TITLE_X = -0.8f;
 const float BACK_TEXT_X = -0.05f;
 
 // --- Instructional Text ---
-// --- ADDED: Constant for the new ESC instruction string ---
 const char* ESC_INSTRUCTION = "Press 'Esc' to access Settings in-game or return to the previous page.";
 
 // --- Interactive Keys Visuals ---
@@ -339,7 +338,7 @@ void HowToPlay_Draw()
 
     // Warning!
     float warningY = (WARNING_TITLE_Y + scrollWorld) / SCREEN_HALF_H;
-    PrintText(warningFont, "Danger: Platforms turn red and vanish if you stand on them too long!", WARNING_TITLE_X, warningY, COLOR_RED_DARK, COLOR_BLACK, COLOR_BLACK);
+    PrintText(warningFont, "Danger: Platforms turn red and vanish if you stand on them for too long!", WARNING_TITLE_X, warningY, COLOR_RED_DARK, COLOR_BLACK, COLOR_BLACK);
 
     // --- Back Button ---
     AEVec2 scrolledBackBtn = { 0.f, BACK_BTN_BASE_Y + scrollWorld };
