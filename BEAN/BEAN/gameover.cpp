@@ -238,8 +238,8 @@ void Gameover_Draw() {
     AEGfxSetColorToMultiply(0.0f, 0.0f, 0.0f, 1.0f);
     float restartTextY = (restartBtnPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
     float menuTextY = (menuBtnPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
-    PrintText(fontButton, "Restart", RESTART_TEXT_X, restartTextY);
-    PrintText(fontButton, "Menu", MENU_TEXT_X, menuTextY);
+    PrintText(fontButton, "Restart", RESTART_TEXT_X, restartTextY, 1.0f, 1.0f, 1.0f);
+    PrintText(fontButton, "Menu", MENU_TEXT_X, menuTextY, 1.0f, 1.0f, 1.0f);
 
     // Final Cleanup
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
