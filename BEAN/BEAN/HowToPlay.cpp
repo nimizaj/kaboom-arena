@@ -15,10 +15,13 @@
 const float SCREEN_HALF_W = 800.0f;
 const float SCREEN_HALF_H = 450.0f;
 
-// --- Colors ---
+// --- Colors & Alpha Values ---
 const float BG_R = 0.1f, BG_G = 0.1f, BG_B = 0.2f;
 const float TRACK_COLOR[4] = { 0.15f, 0.15f, 0.20f, 0.8f };
 const float THUMB_COLOR[4] = { 0.95f, 0.45f, 0.87f, 1.0f };
+const float COLOR_WHITE = 1.0f;
+const float COLOR_BLACK = 0.0f;
+const float COLOR_RED_DARK = 0.7f;
 
 // --- Fonts ---
 const int FONT_SIZE_BODY = 23;
@@ -38,16 +41,19 @@ const float CONTROLS_BASE_Y = -110.0f;
 const float ESC_Y = -250.0f;
 const float ITEMS_TITLE_OFFSET = 230.0f;
 const float WARNING_TITLE_Y = -630.0f;
-const float BACK_BTN_BASE_Y = -730.0f;
+const float BACK_BTN_BASE_Y = -780.0f;
 
 // --- Layout Offsets (X-Axis) ---
 const float TITLE_X = -0.45f;
 const float GOAL_X = -0.4f;
 const float CONTROLS_X = -0.12f;
-const float ESC_X = -0.4f;
+const float ESC_X = -0.77f;
 const float ITEMS_X = -0.21f;
-const float WARNING_TITLE_X = -0.75f;
+const float WARNING_TITLE_X = -0.8f;
 const float BACK_TEXT_X = -0.05f;
+
+// --- Instructional Text ---
+const char* ESC_INSTRUCTION = "Press 'Esc' to access Settings in-game or return to the previous page.";
 
 // --- Interactive Keys Visuals ---
 const float KEY_SIZE = 60.0f;
@@ -82,17 +88,19 @@ const float THUMB_TRAVEL_DIST = 500.0f;
 const float ANIM_FRAME_TIME = 0.1f;
 const float ANIM_MESH_COLS = 4.0f;
 const float ANIM_MESH_ROWS = 1.0f;
+const int HAZARD_FRAME_SPEED = 10;
 
 // ========================================================
 //                 VARIABLES & ARRAYS
 // ========================================================
 
-static const int textCountGoal = 4;
+static const int textCountGoal = 5;
 static const char* goalTexts[textCountGoal] = {
     "Goal:",
     "Survive as long as you can!",
     "Avoid hazards and enemies,",
-    "collect powerups to help you!"
+    "Collect powerups to help you!",
+    "Be quick and don't fall..."
 };
 
 static s8 gFont = -1;
@@ -110,7 +118,6 @@ static AEGfxTexture* pTexShieldIcon = nullptr;
 static AEGfxTexture* pTexShieldAnim = nullptr;
 static AEGfxTexture* pTexSneaker = nullptr;
 static AEGfxTexture* pTexHourglass = nullptr;
-//static AEGfxTexture* pTexMeteor = nullptr;
 static AEGfxTexture* pTexHazardCycle = nullptr;
 static AEGfxVertexList* pMeshAnim = nullptr;
 
@@ -124,7 +131,7 @@ static int globalAnimFrame = 0;
 static void DrawInteractiveKey(const char* label, AEVec2 worldPos, float width, float height, bool isPressed, float textOffsetX) {
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     AEGfxTextureSet(nullptr, 0, 0);
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+    AEGfxSetColorToMultiply(COLOR_WHITE, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE); // --- EDITED: Using constant ---
 
     DrawButton(normalButton, hoverButton, worldPos, isPressed, width, height);
 
@@ -132,24 +139,22 @@ static void DrawInteractiveKey(const char* label, AEVec2 worldPos, float width, 
     float ndcY = (worldPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    PrintText(gFont, label, ndcX, ndcY, 1.0f, 1.0f, 1.0f);
+    PrintText(gFont, label, ndcX, ndcY, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE); 
 }
 
 static void DrawHoverSpriteSheet(AEVec2 worldPos, float width, float height, AEGfxTexture* staticIcon, AEGfxTexture* spriteSheet, int columns, int totalFrames)
 {
     AEVec2 cursor = GetCursorPosition();
 
-    // reset state and flush pipeline
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     AEGfxTextureSet(nullptr, 0, 0);
-    AEGfxSetColorToMultiply(0.0f, 0.0f, 0.0f, 0.0f);
-    DrawMesh(whiteMesh, worldPos, 0.0f, 0.0f);
+    AEGfxSetColorToMultiply(COLOR_BLACK, COLOR_BLACK, COLOR_BLACK, COLOR_BLACK); 
+    DrawMesh(whiteMesh, worldPos, COLOR_BLACK, COLOR_BLACK); 
 
-    // prepare for Texture Drawing
-    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE); 
-    AEGfxSetBlendMode(AE_GFX_BM_BLEND);   
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
-    AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+    AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+    AEGfxSetColorToMultiply(COLOR_WHITE, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE);
+    AEGfxSetColorToAdd(COLOR_BLACK, COLOR_BLACK, COLOR_BLACK, COLOR_BLACK); 
 
     if (spriteSheet != nullptr && pMeshAnim != nullptr)
     {
@@ -167,32 +172,21 @@ static void DrawHoverSpriteSheet(AEVec2 worldPos, float width, float height, AEG
         AEGfxTextureSet(staticIcon, 0, 0);
         DrawMesh(whiteMesh, worldPos, width, height);
     }
-    else
-    {
-        AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-        AEGfxTextureSet(nullptr, 0, 0);
-        DrawMesh(normalButton, worldPos, width, height);
-    }
 
     AEGfxTextureSet(nullptr, 0, 0);
 }
 
 static void DrawCyclingHazard(AEVec2 worldPos, float width, float height, AEGfxTexture* hazardSpriteSheet, int totalHazards)
 {
-    // 1. Setup GPU for Texture Mode
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+    AEGfxSetColorToMultiply(COLOR_WHITE, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE); 
 
     if (hazardSpriteSheet != nullptr && pMeshAnim != nullptr)
     {
-        // Calculate which hazard to show
-        // use a slower speed than the player animation so players can actually read the hazard
-        int currentHazard = (globalAnimFrame / 10) % totalHazards;
-
+        int currentHazard = (globalAnimFrame / HAZARD_FRAME_SPEED) % totalHazards;
         float uStep = 1.0f / (float)totalHazards;
 
-        // 3. Bind the specific hazard frame from your sheet
         AEGfxTextureSet(hazardSpriteSheet, (float)currentHazard * uStep, 1.0f);
         DrawMesh(pMeshAnim, worldPos, width, height);
     }
@@ -239,7 +233,6 @@ void HowToPlay_Load()
 void HowToPlay_Update()
 {
     AEVec2 cursor = GetCursorPosition();
-
     bool click = AEInputCheckTriggered(AEVK_LBUTTON);
 
     float scrollWorld = scrollAmount * SCREEN_HALF_H;
@@ -257,7 +250,7 @@ void HowToPlay_Update()
         nextState = GS_MENU;
     }
 
-    if (AEInputCheckTriggered(AEVK_ESCAPE)) nextState = GS_MENU;
+    if (AEInputCheckTriggered(AEVK_ESCAPE)) nextState = prevState;
 
     s32 scrollDelta = 0;
     AEInputMouseWheelDelta(&scrollDelta);
@@ -283,7 +276,7 @@ void HowToPlay_Draw()
         AEGfxSetBackgroundColor(BG_R, BG_G, BG_B);
     }
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+    AEGfxSetColorToMultiply(COLOR_WHITE, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE);
 
     if (titleFont >= 0)
     {
@@ -317,8 +310,9 @@ void HowToPlay_Draw()
     // Spacebar visual keys
     DrawInteractiveKey("SPACE", { 0.f, keysBaseY - KEY_GAP }, SPACEBAR_W, SPACEBAR_H, AEInputCheckCurr(AEVK_SPACE), SPACE_OFFSET_X);
 
-    float escY = (ESC_Y + scrollWorld)/SCREEN_HALF_H;
-    PrintText(warningFont, "Press \"Esc\" to access settings in game!", ESC_X, escY);
+    // ESC Instruction
+    float escY = (ESC_Y + scrollWorld) / SCREEN_HALF_H;
+    PrintText(warningFont, ESC_INSTRUCTION, ESC_X, escY);
 
     // --- Power-Ups & Hazards 2x2 Grid ---
     float itemsTitleY = keysBaseY - ITEMS_TITLE_OFFSET;
@@ -343,23 +337,22 @@ void HowToPlay_Draw()
     PrintText(gFont, "Hazards (Avoid!)", GRID_COL_2_TEXT, (row2Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
 
     // Warning!
-    float warningY = (WARNING_TITLE_Y + scrollWorld)/SCREEN_HALF_H;
-    PrintText(warningFont, "Warning: You will lose ALL lives if you fall off the main platform!", WARNING_TITLE_X, warningY, 0.7f, 0.0f, 0.0f);
+    float warningY = (WARNING_TITLE_Y + scrollWorld) / SCREEN_HALF_H;
+    PrintText(warningFont, "Danger: Platforms turn red and vanish if you stand on them for too long!", WARNING_TITLE_X, warningY, COLOR_RED_DARK, COLOR_BLACK, COLOR_BLACK);
 
     // --- Back Button ---
     AEVec2 scrolledBackBtn = { 0.f, BACK_BTN_BASE_Y + scrollWorld };
     AEVec2 cursor = GetCursorPosition();
     bool hoverBack = IsHover(cursor, scrolledBackBtn);
 
-    // FIX: Forcefully clear texture and reset color multiplier so the back button draws perfectly!
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     AEGfxTextureSet(nullptr, 0, 0);
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+    AEGfxSetColorToMultiply(COLOR_WHITE, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE);
     DrawButton(normalButton, hoverButton, scrolledBackBtn, hoverBack);
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     float backTextY = (scrolledBackBtn.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
-    PrintText(gFont, "Back", BACK_TEXT_X, backTextY, 1.0f, 1.0f, 1.0f);
+    PrintText(gFont, "Back", BACK_TEXT_X, backTextY, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE);
 
     // --- Scrollbar UI ---
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
@@ -367,7 +360,7 @@ void HowToPlay_Draw()
 
     // Track
     AEGfxSetColorToMultiply(TRACK_COLOR[0], TRACK_COLOR[1], TRACK_COLOR[2], TRACK_COLOR[3]);
-    DrawMesh(whiteMesh, { SCROLLBAR_X, 0.f }, SCROLLBAR_WIDTH, TRACK_HEIGHT);
+    DrawMesh(whiteMesh, { SCROLLBAR_X, COLOR_BLACK }, SCROLLBAR_WIDTH, TRACK_HEIGHT);
 
     // Thumb
     float scrollPercent = scrollAmount / MAX_SCROLL;
@@ -376,8 +369,7 @@ void HowToPlay_Draw()
     AEGfxSetColorToMultiply(THUMB_COLOR[0], THUMB_COLOR[1], THUMB_COLOR[2], THUMB_COLOR[3]);
     DrawMesh(whiteMesh, { SCROLLBAR_X, thumbY }, SCROLLBAR_WIDTH, THUMB_HEIGHT);
 
-    // Reset color
-    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+    AEGfxSetColorToMultiply(COLOR_WHITE, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE);
 }
 
 void HowToPlay_Unload()

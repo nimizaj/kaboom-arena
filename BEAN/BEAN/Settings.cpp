@@ -248,7 +248,7 @@ void Settings_Draw() {
         PrintText(fontBody, "Sound Effects:", EFFECTS_TEXT_X, EFFECTS_LABEL_Y);
 
         float backTextY = (backButtonPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
-        PrintText(fontBody, "Back", BACK_TEXT_X, backTextY);
+        PrintText(fontBody, "Back", BACK_TEXT_X, backTextY, 1.0f, 1.0f, 1.0f);
     }
 
     AEGfxTextureSet(nullptr, 0, 0);
