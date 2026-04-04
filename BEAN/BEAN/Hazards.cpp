@@ -9,6 +9,10 @@
 
 extern Player hamster;
 
+#ifndef PI
+#define PI 3.1415926535f
+#endif
+
 namespace
 {
     struct FlameParticle
@@ -60,6 +64,8 @@ namespace
 
     static AEGfxVertexList* pMeshHazard = nullptr;
     static AEGfxTexture* pTexMeteor = nullptr;
+    static AEGfxTexture* pTexToiletPaper = nullptr;
+    static AEGfxTexture* pTexIron = nullptr;
     static AEGfxTexture* pTexTrail = nullptr;
     static AEGfxTexture* pTexWarning = nullptr;
     static AEGfxTexture* pTexMissileLeft = nullptr;
@@ -377,6 +383,7 @@ namespace
     static AABB MakeMeteorAABB(const Meteor& meteor)
     {
         AABB aabb;
+        // Hitbox remains identical for fairness, regardless of sprite
         aabb.min.x = meteor.x - (meteor.size * 0.5f);
         aabb.max.x = meteor.x + (meteor.size * 0.5f);
         aabb.min.y = meteor.y - (meteor.size * 0.5f);
@@ -407,12 +414,15 @@ void Hazard_Load()
     pMeshHazard = AEGfxMeshEnd();
 
     pTexMeteor = AEGfxTextureLoad("Assets/meteor.png");
+    pTexToiletPaper = AEGfxTextureLoad("Assets/toiletpaper.png");
+    pTexIron = AEGfxTextureLoad("Assets/iron.png");
+
     pTexTrail = AEGfxTextureLoad("Assets/PNG/Particles/flame.png");
     pTexWarning = AEGfxTextureLoad("Assets/warning.png");
     pTexMissileLeft = AEGfxTextureLoad("Assets/missile_left.png");
     pTexMissileRight = AEGfxTextureLoad("Assets/missile_right.png");
 
-    if (!pTexMeteor || !pTexTrail || !pTexWarning || !pTexMissileLeft || !pTexMissileRight) {
+    if (!pTexMeteor || !pTexTrail || !pTexWarning || !pTexMissileLeft || !pTexMissileRight || !pTexToiletPaper || !pTexIron) {
         printf("ERROR: Failed to load Hazard textures\n");
     }
 }
@@ -508,8 +518,12 @@ void Hazard_Update(float dt)
             m.velocityY = GetCurrentMeteorSpeedInternal();
             m.size = 80.0f;
             m.speed = fabsf(m.velocityY);
-            m.active = true;
             m.flickerTimer = 0.0f;
+            m.active = true;
+
+            // Assign Random Hazard Type
+            m.type = rand() % 3;
+
             meteorList.push_back(m);
             telegraphList[i].active = false;
         }
@@ -658,21 +672,35 @@ void Hazard_Draw()
         }
     }
 
-    if (pTexMeteor) {
-        AEGfxTextureSet(pTexMeteor, 0, 0);
-        AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+    // --- Draw the Random Hazards! ---
+    for (size_t i = 0; i < meteorList.size(); ++i) {
+        if (!meteorList[i].active) continue;
 
-        for (size_t i = 0; i < meteorList.size(); ++i) {
-            if (!meteorList[i].active) continue;
-
-            AEMtx33 s, tr, res;
-            AEMtx33Scale(&s, meteorList[i].size, meteorList[i].size);
-            AEMtx33Trans(&tr, meteorList[i].x, meteorList[i].y);
-            AEMtx33Concat(&res, &tr, &s);
-            AEGfxSetTransform(res.m);
-            AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
+        // Pick the right texture and color tint based on type
+        if (meteorList[i].type == 0 && pTexMeteor) {
+            AEGfxTextureSet(pTexMeteor, 0, 0);
+            AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
         }
+        else if (meteorList[i].type == 1 && pTexToiletPaper) {
+            AEGfxTextureSet(pTexToiletPaper, 0, 0);
+            AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); // White tint for Toilet Paper
+        }
+        else if (meteorList[i].type == 2 && pTexIron) {
+            AEGfxTextureSet(pTexIron, 0, 0);
+            AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+        }
+
+        AEMtx33 s, tr, res;
+        AEMtx33Scale(&s, meteorList[i].size, meteorList[i].size);
+        AEMtx33Trans(&tr, meteorList[i].x, meteorList[i].y);
+        AEMtx33Concat(&res, &tr, &s);
+
+        AEGfxSetTransform(res.m);
+        AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
     }
+
+    // Reset Color Multiplier after drawing hazards
+    AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
     for (size_t i = 0; i < sideProjectileList.size(); ++i) {
         if (!sideProjectileList[i].active) continue;
@@ -816,6 +844,14 @@ void Hazard_Unload()
         AEGfxTextureUnload(pTexMeteor);
         pTexMeteor = nullptr;
     }
+    if (pTexToiletPaper) {
+        AEGfxTextureUnload(pTexToiletPaper);
+        pTexToiletPaper = nullptr;
+    }
+    if (pTexIron) {
+        AEGfxTextureUnload(pTexIron);
+        pTexIron = nullptr;
+    }
     if (pTexTrail) {
         AEGfxTextureUnload(pTexTrail);
         pTexTrail = nullptr;
@@ -839,4 +875,4 @@ void Hazard_Unload()
 std::vector<Meteor>& GetMeteors()
 {
     return meteorList;
-}
+}   

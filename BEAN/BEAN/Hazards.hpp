@@ -12,6 +12,9 @@ struct Meteor
     float speed;
     float flickerTimer;
     bool active;
+
+    // --- Hazard Type ---
+    int type; // 0 = Meteor, 1 = ToiletPaper, 2 = Iron
 };
 
 struct Telegraph
@@ -29,10 +32,9 @@ void Hazard_DrawOverlay(float playerX, float playerY);
 float Hazard_GetMeteorSpeed();
 void Hazard_ResetDifficulty();
 void Hazard_ApplyHourglassReset();
-
 bool Hazard_CheckPlayerCollision(const AABB& playerAABB);
 void Hazard_GetDebugAABBs(std::vector<AABB>& outAABBs);
 void Hazard_ClearAll();
-
 void Hazard_Unload();
+
 std::vector<Meteor>& GetMeteors();
