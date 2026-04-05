@@ -92,7 +92,7 @@ const float THUMB_TRAVEL_DIST = 500.0f;
 
 // --- Animation Settings ---
 const float ANIM_FRAME_TIME = 0.1f;
-const float ANIM_MESH_COLS = 4.0f;
+const float ANIM_MESH_COLS = 2.0f;
 const float ANIM_MESH_ROWS = 1.0f;
 const int HAZARD_FRAME_SPEED = 10;
 
@@ -225,7 +225,7 @@ void HowToPlay_Load()
     pTexShieldAnim = AEGfxTextureLoad("Assets/helmetrun.png");
     pTexSneaker = AEGfxTextureLoad("Assets/speed.png");
     pTexHourglass = AEGfxTextureLoad("Assets/PNG/Items/hourglass.png");
-    pTexHazardCycle = AEGfxTextureLoad("Assets/Untitled.png");
+    pTexHazardCycle = AEGfxTextureLoad("Assets/hazards.png");
 
     float u = 1.0f / ANIM_MESH_COLS;
     float v = 1.0f / ANIM_MESH_ROWS;
@@ -342,7 +342,7 @@ void HowToPlay_Draw()
     DrawHoverSpriteSheet({ GRID_COL_1_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexSneaker, nullptr, 1, 1);
     DrawHoverSpriteSheet({ GRID_COL_1_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexShieldIcon, nullptr, 1, 1);
     DrawHoverSpriteSheet({ GRID_COL_2_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHourglass, nullptr, 1, 1);
-    DrawCyclingHazard({ GRID_COL_2_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHazardCycle, 4);
+    DrawCyclingHazard({ GRID_COL_2_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHazardCycle, 2);
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     PrintText(gFont, "Triple Jump", GRID_COL_1_TEXT, (row1Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
