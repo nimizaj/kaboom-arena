@@ -499,7 +499,7 @@ void Hazard_Update(float dt)
         columnLocks[i].timer -= dt;
     }
 
-    // --- Darkness Modifier Logic ---
+    // Darkness Modifier Logic
     // If darkness is active, tick down until we turn the lights back on.
     if (isDarknessActive) {
         darknessTimer -= dt;
@@ -523,7 +523,7 @@ void Hazard_Update(float dt)
         }
     }
 
-    // --- Top-Down Falling Hazards Spawner ---
+    // Top-Down Falling Hazards Spawner
     meteorSpawnTimer -= dt;
     if (meteorSpawnTimer <= 0.0f) {
         float telegraphX = 0.0f;
@@ -540,15 +540,14 @@ void Hazard_Update(float dt)
         meteorSpawnTimer = GetCurrentSpawnRate();
     }
 
-    // --- Side Missiles Spawner ---
+    // Side Missles Spawner
     sideSpawnTimer -= dt;
-    // Interestingly, if Item Drought is on, we skip side missiles entirely based on this logic
     if (!activeMods.itemDrought && sideSpawnTimer <= 0.0f) {
         SpawnSideWarningPair();
         sideSpawnTimer = GetCurrentSideSpawnRate();
     }
 
-    // Check if any telegraphs finished their warning phase. If so, drop the hazard!
+    // Check if any telegraphs finished their warning phase
     for (size_t i = 0; i < telegraphList.size(); ++i) {
         if (!telegraphList[i].active) continue;
 
@@ -598,7 +597,7 @@ void Hazard_Update(float dt)
         meteorList[i].speed = fabsf(meteorList[i].velocityY);
         meteorList[i].flickerTimer += dt;
 
-        // Give them a cool flaming trail as they fall
+		// Flaming trail particles
         SpawnFlameParticle(
             meteorList[i].x + ((rand() % 20) - 10.0f),
             meteorList[i].y + 20.0f,
@@ -664,7 +663,7 @@ void Hazard_Draw()
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-    // --- DRAW LAYER 1: WARNINGS ---
+    // Draw Layer 1: Warnings
     if (pTexWarning) {
         AEGfxTextureSet(pTexWarning, 0, 0);
 
@@ -698,7 +697,7 @@ void Hazard_Draw()
         }
     }
 
-    // --- DRAW LAYER 2: PARTICLES (FLAMES) ---
+    // Draw Layer 2: Flame Particles
     // We draw these before the main objects so the trails render *behind* the meteors/missiles
     if (pTexTrail) {
         AEGfxTextureSet(pTexTrail, 0, 0);
@@ -729,7 +728,7 @@ void Hazard_Draw()
         }
     }
 
-    // --- DRAW LAYER 3: FALLING HAZARDS ---
+	// Draw Layer 3: Falling Hazards
     for (size_t i = 0; i < meteorList.size(); ++i) {
         if (!meteorList[i].active) continue;
 
@@ -755,7 +754,7 @@ void Hazard_Draw()
     // Reset Color Multiplier to safety before drawing the final batch
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
-    // --- DRAW LAYER 4: SIDE MISSILES ---
+	// Draw Layer 4: Side Missiles
     for (size_t i = 0; i < sideProjectileList.size(); ++i) {
         if (!sideProjectileList[i].active) continue;
 

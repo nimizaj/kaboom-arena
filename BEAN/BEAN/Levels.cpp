@@ -29,9 +29,7 @@ static int gBonusScore = 0;
 
 namespace
 {
-    // ==========================================
-    // --- TRANSITION EFFECT VARIABLES ---
-    // ==========================================
+    // Transtition Effect Variables
     static AEGfxVertexList* pMeshIris = nullptr;
     static AEGfxVertexList* pMeshSolidBlack = nullptr;
 
@@ -119,7 +117,7 @@ void Level1_Load()
     HamsterBall_Load();
     Debug_Load();
 
-    // --- Load Transition Meshes ---
+    // Load Transition Meshes
     pMeshIris = CreateIrisMesh(0xFF000000);
 
     AEGfxMeshStart();
@@ -151,7 +149,7 @@ void Level1_Init()
     hamster.score = 0.0f;
     hitFlashTimer = 0.0f;
 
-    // --- Trigger Spawn Transition ---
+    // Trigger Spawn Transition
     currentTransition = TRANS_IN;
     transitionTimer = 0.0f;
     irisRadius = 0.0f;
@@ -185,9 +183,7 @@ void Level1_Update()
         }
     }
 
-    // ==========================================
-    // ---> THE FREEZE: ONLY UPDATE GAMEPLAY IF ALIVE <---
-    // ==========================================
+    // Screen Freeze
     if (currentTransition != TRANS_OUT) {
         Score_Update(g_dt);
         Player_Update(&hamster);
@@ -230,25 +226,18 @@ void Level1_Update()
             hamster.justTookDamage = 0;
         }
 
-        // ==========================================
-        // --- DEATH CHECK & INSTANT-GAMEOVER INTERCEPT ---
-        // ==========================================
+		// Death Check & Instant-Gameover Intercept
         // Check for death immediately after collisions are resolved
         bool isDead = (!hamster.isFlying && hamster.position.y < -600.0f) || (hamster.lives <= 0);
 
         if (isDead) {
             currentTransition = TRANS_OUT;
             transitionTimer = 0.0f;
-
-            // CRITICAL FIX: If Player.cpp tries to automatically force the game over screen 
-            // when lives hit 0, we intercept and cancel it here so our animation can play!
             nextState = currentState;
         }
     }
 
-    // ==========================================
-    // --- UPDATE TRANSITION ANIMATIONS ---
-    // ==========================================
+    // Update Transition Animations
     if (currentTransition == TRANS_IN) {
         transitionTimer += original_dt;
         float progress = transitionTimer / TRANSITION_DURATION;
@@ -263,7 +252,7 @@ void Level1_Update()
         float progress = transitionTimer / TRANSITION_DURATION;
         if (progress > 1.0f) {
             progress = 1.0f;
-            nextState = GS_GAMEOVER; // Transition finished, NOW swap states!
+            nextState = GS_GAMEOVER; // Transition finished, now swap states
         }
         irisRadius = (1.0f - sinf(progress * PI * 0.5f)) * 1500.0f;
     }
@@ -324,9 +313,7 @@ void Level1_Draw()
     float currentMeteorSpeed = Hazard_GetMeteorSpeed();
     UI_Draw(&hamster, showDebugHitboxes, hamster.isFlying, currentTimeScale, currentMeteorSpeed);
 
-    // ==========================================
-    // --- DRAW TRANSITION EFFECT LAST ---
-    // ==========================================
+    // Draw Transition Effect Last
     if (currentTransition != TRANS_NONE) {
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
         AEGfxSetBlendMode(AE_GFX_BM_BLEND);
