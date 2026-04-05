@@ -1,25 +1,30 @@
 #include "sfx.hpp"
 #include <stdio.h>
 
-// --- Audio Memory ---
-// Removed the pointers (*). Initialized with 0.
+// Internal Audio State
+
+// We store all loaded audio assets in a single flat array for fast indexed lookup.
+// Initialized with 0 instead of pointers to match the AEAudio struct definition.
 static AEAudio gSounds[SFX_MAX] = { 0 };
 
-// We create two dedicated groups: one for music, one for sound effects.
+// Dedicated groups allow us to adjust the volume of all music or all sound effects
+// simultaneously without looping through every individual playing sound.
 AEAudioGroup bgmGroup = { 0 };
 AEAudioGroup sfxGroup = { 0 };
 
-// Audio volume
-float gBGMVolume = 1;
-float gEffectsVolume = 1;
+// Global Volume Multipliers (Accessed by the Settings Menu)
+float gBGMVolume = 1.0f;
+float gEffectsVolume = 1.0f;
+
+// System Functions
 
 void SFX_Load()
 {
-    // Create the Audio Groups First!
+    // Audio groups must be created before any sound can be played through them
     bgmGroup = AEAudioCreateGroup();
     sfxGroup = AEAudioCreateGroup();
 
-    // Load Short Sound Effects
+    // Load Short Sound Effects (Memory-resident, fast playback)
     gSounds[SFX_JUMP] = AEAudioLoadSound("Assets/Audio/jump.wav");
     gSounds[SFX_FOOTSTEPS] = AEAudioLoadSound("Assets/Audio/footsteps.wav");
     gSounds[SFX_DASH] = AEAudioLoadSound("Assets/Audio/dash.wav");
@@ -33,15 +38,16 @@ void SFX_Load()
     gSounds[SFX_WIN] = AEAudioLoadSound("Assets/Audio/win.wav");
     gSounds[SFX_PICKUP] = AEAudioLoadSound("Assets/Audio/ball.wav");
 
-    // Load Long Background Music (Using AEAudioLoadMusic instead of Sound)
+    // Load Long Background Music (Streamed from disk to save RAM)
     gSounds[BGM_GAMEPLAY] = AEAudioLoadMusic("Assets/Audio/mainmenu.mp3");
 
-    // Fallback: if hamster ball pickup sound is missing, reuse the powerup sound.
+    // Fallback Logic: If a specific sound file is missing from the folder, 
+    // gracefully route it to a similar-sounding asset to prevent silent errors.
     if (!AEAudioIsValidAudio(gSounds[SFX_HAMSTER_BALL]) && AEAudioIsValidAudio(gSounds[SFX_POWERUP])) {
         gSounds[SFX_HAMSTER_BALL] = gSounds[SFX_PICKUP];
     }
 
-    // Error Checking (Using the engine's built-in validation)
+    // Print exactly which sound IDs failed to load to the console
     for (int i = 0; i < SFX_MAX; ++i) {
         if (!AEAudioIsValidAudio(gSounds[i])) {
             printf("AUDIO WARNING: Failed to load sound ID %d\n", i);
@@ -51,13 +57,13 @@ void SFX_Load()
 
 void SFX_Play(int soundID, float volume)
 {
-    // Safety Checks
+    // Bounds check to prevent array out-of-bounds crashes if a bad ID is passed
     if (soundID < 0 || soundID >= SFX_MAX) return;
 
-    // Check if the audio is valid and the SFX group was created properly
     if (AEAudioIsValidAudio(gSounds[soundID]) && AEAudioIsValidGroup(sfxGroup))
     {
-        // Play the sound on the SFX group. 0 loops = play once.
+        // Multiply the requested volume by the global user setting.
+        // 1.0f is the pitch multiplier (normal speed). 0 loops means it plays exactly once.
         AEAudioPlay(gSounds[soundID], sfxGroup, volume * gEffectsVolume, 1.0f, 0);
     }
 }
@@ -68,39 +74,38 @@ void SFX_PlayBGM(int soundID, float volume)
 
     if (AEAudioIsValidAudio(gSounds[soundID]) && AEAudioIsValidGroup(bgmGroup))
     {
-        // Stop any currently playing music on this group
+        // Crossfading isn't natively supported, so we hard-stop the old track 
+        // before starting the new one to prevent chaotic overlapping music.
         AEAudioStopGroup(bgmGroup);
 
-        // Play the new music! -1 loops = loop infinitely.
+        // -1 loops tells the engine to loop this track infinitely.
         AEAudioPlay(gSounds[soundID], bgmGroup, volume * gBGMVolume, 1.0f, -1);
     }
 }
 
 void SFX_StopAll()
 {
-    // Stop all audio on both groups immediately
     if (AEAudioIsValidGroup(bgmGroup)) AEAudioStopGroup(bgmGroup);
     if (AEAudioIsValidGroup(sfxGroup)) AEAudioStopGroup(sfxGroup);
 }
 
 void SFX_Unload()
 {
-    // Stop all audio before unloading
+    // Must stop all actively playing voices before unloading 
+    // the memory they are reading from, otherwise the engine will crash.
     SFX_StopAll();
 
-    // Unload every individual sound
     for (int i = 0; i < SFX_MAX; ++i)
     {
         if (AEAudioIsValidAudio(gSounds[i]))
         {
             AEAudioUnloadAudio(gSounds[i]);
 
-            // Wipe the struct clean manually for safety
+            // Wipe the struct clean manually to prevent dangling pointers
             gSounds[i].fmod_sound = 0;
         }
     }
 
-    // Unload the Audio Groups
     if (AEAudioIsValidGroup(bgmGroup))
     {
         AEAudioUnloadAudioGroup(bgmGroup);

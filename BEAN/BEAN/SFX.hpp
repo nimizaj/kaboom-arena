@@ -1,7 +1,7 @@
 #pragma once
 #include "AEEngine.h"
 
-// --- Sound ID List ---
+// Sound ID List
 // Using an enum makes playing sounds super easy and prevents typos.
 // SFX_MAX automatically equals the total number of sounds in the list!
 enum SoundID
@@ -27,7 +27,7 @@ extern AEAudioGroup sfxGroup;
 extern float gBGMVolume;
 extern float gEffectsVolume;
 
-// --- Audio Manager Functions ---
+// Audio Manager Functions
 void SFX_Load();                                    // Load all .wav/.ogg files from Assets
 void SFX_Play(int soundID, float volume = 1.0f);    // Play a one-shot sound effect
 void SFX_PlayBGM(int soundID, float volume = 0.5f); // Play background music (loops endlessly)

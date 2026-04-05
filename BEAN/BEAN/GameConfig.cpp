@@ -1,4 +1,3 @@
-// path: BEAN/BEAN/GameConfig.cpp
 #include "GameConfig.hpp"
 
 GameModifiers activeMods = {

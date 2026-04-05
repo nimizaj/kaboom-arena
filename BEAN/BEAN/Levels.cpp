@@ -23,13 +23,17 @@
 extern Player hamster;
 static float hitFlashTimer = 0.0f;
 const float FLASH_DURATION = 0.5f;
+
+// Debug State
 static bool showDebugHitboxes = false;
 static float currentTimeScale = 1.0f;
+
 static int gBonusScore = 0;
 
+// Internal State
 namespace
 {
-    // Transtition Effect Variables
+    // --- Transition Effect Variables ---
     static AEGfxVertexList* pMeshIris = nullptr;
     static AEGfxVertexList* pMeshSolidBlack = nullptr;
 
@@ -39,6 +43,10 @@ namespace
     static const float TRANSITION_DURATION = 2.5f;
     static float irisRadius = 0.0f;
 
+    // Helper Functions
+
+    // Creates a hollow ring mesh that we scale up massively to create the "Iris" effect
+    // used when starting a level or dying.
     static AEGfxVertexList* CreateIrisMesh(unsigned int color) {
         AEGfxMeshStart();
         int segments = 40;
@@ -65,6 +73,8 @@ namespace
         return AEGfxMeshEnd();
     }
 
+    // Converts a World-Space X coordinate (e.g., 2500.0f) into a 
+    // Normalized Device Coordinate (-1.0 to 1.0) relative to the Camera so the UI can draw it.
     static float WorldToUiX(float worldX)
     {
         const float halfW = (float)AEGfxGetWindowWidth() * 0.5f;
@@ -79,6 +89,7 @@ namespace
         return (worldY - Camera_GetY()) / halfH;
     }
 
+    // Floating Combat Text Dispatchers
     static void SpawnPickupCollectText(const PowerUpCollectEvent& event)
     {
         const float uiX = WorldToUiX(event.worldX);
@@ -106,8 +117,11 @@ namespace
     }
 }
 
+// System Functions
+
 void Level1_Load()
 {
+    // Boot up all subsystems
     Player_Load(&hamster);
     Environment_Load();
     ChunkMap_Load();
@@ -117,9 +131,9 @@ void Level1_Load()
     HamsterBall_Load();
     Debug_Load();
 
-    // Load Transition Meshes
     pMeshIris = CreateIrisMesh(0xFF000000);
 
+    // Simple black quad used to cover the screen entirely when the iris is fully closed
     AEGfxMeshStart();
     AEGfxTriAdd(-0.5f, -0.5f, 0xFF000000, 0, 0, 0.5f, -0.5f, 0xFF000000, 0, 0, -0.5f, 0.5f, 0xFF000000, 0, 0);
     AEGfxTriAdd(0.5f, -0.5f, 0xFF000000, 0, 0, 0.5f, 0.5f, 0xFF000000, 0, 0, -0.5f, 0.5f, 0xFF000000, 0, 0);
@@ -133,6 +147,8 @@ void Level1_Init()
 
     Environment_Init();
     ChunkMap_Init();
+
+    // Attempt to query the map for a safe starting platform, otherwise fallback
     if (ChunkMap_GetPlayerSpawnPosition(&spawnX, &spawnY)) {
         Player_Init(&hamster, spawnX, spawnY);
     }
@@ -149,7 +165,7 @@ void Level1_Init()
     hamster.score = 0.0f;
     hitFlashTimer = 0.0f;
 
-    // Trigger Spawn Transition
+    // Trigger the level fade-in effect
     currentTransition = TRANS_IN;
     transitionTimer = 0.0f;
     irisRadius = 0.0f;
@@ -157,6 +173,7 @@ void Level1_Init()
 
 void Level1_Update()
 {
+    // Debug Input Handling
     if (AEInputCheckTriggered(AEVK_TAB)) {
         showDebugHitboxes = !showDebugHitboxes;
         if (!showDebugHitboxes) hamster.isFlying = false;
@@ -164,9 +181,12 @@ void Level1_Update()
 
     currentTimeScale = 1.0f;
     if (showDebugHitboxes && AEInputCheckCurr(AEVK_LSHIFT)) {
-        currentTimeScale = 0.1f;
+        currentTimeScale = 0.1f; // Slow motion mode for testing physics
     }
 
+    // Time Scaling
+    // We scale the global delta time here so all systems (physics, animations, timers) 
+    // slow down together automatically. We MUST restore original_dt at the end of the frame.
     extern float g_dt;
     float original_dt = g_dt;
     g_dt *= currentTimeScale;
@@ -183,7 +203,8 @@ void Level1_Update()
         }
     }
 
-    // Screen Freeze
+    // Core Game Loop
+    // If we are playing the death animation (TRANS_OUT), freeze the world state entirely.
     if (currentTransition != TRANS_OUT) {
         Score_Update(g_dt);
         Player_Update(&hamster);
@@ -198,6 +219,7 @@ void Level1_Update()
             if (hitFlashTimer < 0.0f) hitFlashTimer = 0.0f;
         }
 
+        // Interaction & Collision Processing
         AABB playerAABB = Player_GetAABB(&hamster);
 
         PowerUpCollectEvent collectEvent;
@@ -213,6 +235,7 @@ void Level1_Update()
             SpawnHamsterBallCollectText(ballEvent);
         }
 
+        // Tally up passive time score + active ball collection score
         hamster.score = (float)Score_GetCurrent() + (float)gBonusScore;
 
         if (!showDebugHitboxes && Hazard_CheckPlayerCollision(playerAABB)) {
@@ -228,18 +251,20 @@ void Level1_Update()
             hamster.justTookDamage = 0;
         }
 
-		// Death Check & Instant-Gameover Intercept
-        // Check for death immediately after collisions are resolved
+        // Death Check
+        // Falling past Y:-600 or losing all lives triggers Game Over
         bool isDead = (!hamster.isFlying && hamster.position.y < -600.0f) || (hamster.lives <= 0);
 
         if (isDead) {
             currentTransition = TRANS_OUT;
             transitionTimer = 0.0f;
-            nextState = currentState;
+            nextState = currentState; // Prevent immediate state swap so animation can play
         }
     }
 
-    // Update Transition Animations
+    // Transition Animations
+    // We use original_dt here so the iris animation plays at normal speed, 
+    // even if the user is holding Shift for slow-motion testing.
     if (currentTransition == TRANS_IN) {
         transitionTimer += original_dt;
         float progress = transitionTimer / TRANSITION_DURATION;
@@ -247,6 +272,7 @@ void Level1_Update()
             progress = 1.0f;
             currentTransition = TRANS_NONE;
         }
+        // Expand the hole to reveal the level
         irisRadius = sinf(progress * PI * 0.5f) * 1500.0f;
     }
     else if (currentTransition == TRANS_OUT) {
@@ -254,19 +280,24 @@ void Level1_Update()
         float progress = transitionTimer / TRANSITION_DURATION;
         if (progress > 1.0f) {
             progress = 1.0f;
-            nextState = GS_GAMEOVER; // Transition finished, now swap states
+            nextState = GS_GAMEOVER; // Animation finished, trigger state switch
         }
+        // Shrink the hole down to the hamster
         irisRadius = (1.0f - sinf(progress * PI * 0.5f)) * 1500.0f;
     }
 
+    // MUST restore global delta time for the rest of the engine!
     g_dt = original_dt;
-    goToSettings(currentState);
+
+    goToSettings(currentState); // Global hotkey hook for Settings Menu
 }
 
 void Level1_Draw()
 {
+    // Draw order is critical: Background -> World -> Interactive -> Player -> Foreground -> Overlay
+
     Environment_Draw();
-    AEGfxSetBackgroundColor(0.0f, 0.0f, 0.0f);
+    AEGfxSetBackgroundColor(0.0f, 0.0f, 0.0f); // Solid black behind the environment
 
     ChunkMap_Draw();
     Hazard_Draw();
@@ -274,11 +305,13 @@ void Level1_Draw()
     HamsterBall_Draw();
     Player_Draw(&hamster);
 
+    // Weather effects and dark overlays go over the world but under the UI
     Hazard_DrawOverlay(hamster.position.x, hamster.position.y);
 
+    // Debug Visualization
     if (showDebugHitboxes) {
         AABB playerAABB = Player_GetAABB(&hamster);
-        Debug_DrawAABB(playerAABB, 0.0f, 1.0f, 0.0f);
+        Debug_DrawAABB(playerAABB, 0.0f, 1.0f, 0.0f); // Player is Green
 
         const Platform* platforms = ChunkMap_GetPlatforms();
         const int platformCount = ChunkMap_GetPlatformCount();
@@ -291,13 +324,13 @@ void Level1_Draw()
             platformAABB.max.x = platforms[i].position.x + (platforms[i].scale.x / 2.0f);
             platformAABB.min.y = platforms[i].position.y - (platforms[i].scale.y / 2.0f);
             platformAABB.max.y = platforms[i].position.y + (platforms[i].scale.y / 2.0f);
-            Debug_DrawAABB(platformAABB, 0.0f, 0.0f, 1.0f);
+            Debug_DrawAABB(platformAABB, 0.0f, 0.0f, 1.0f); // Platforms are Blue
         }
 
         std::vector<AABB> hazardDebugAABBs;
         Hazard_GetDebugAABBs(hazardDebugAABBs);
         for (int i = 0; i < (int)hazardDebugAABBs.size(); ++i) {
-            Debug_DrawAABB(hazardDebugAABBs[i], 1.0f, 0.0f, 0.0f);
+            Debug_DrawAABB(hazardDebugAABBs[i], 1.0f, 0.0f, 0.0f); // Hazards are Red
         }
 
         std::vector<PowerUp>& powerUps = GetPowerUps();
@@ -308,14 +341,15 @@ void Level1_Draw()
             puAABB.max.x = powerUps[i].x + (powerUps[i].size / 2.0f);
             puAABB.min.y = powerUps[i].y - (powerUps[i].size / 2.0f);
             puAABB.max.y = powerUps[i].y + (powerUps[i].size / 2.0f);
-            Debug_DrawAABB(puAABB, 1.0f, 1.0f, 0.0f);
+            Debug_DrawAABB(puAABB, 1.0f, 1.0f, 0.0f); // Pickups are Yellow
         }
     }
 
     float currentMeteorSpeed = Hazard_GetMeteorSpeed();
     UI_Draw(&hamster, showDebugHitboxes, hamster.isFlying, currentTimeScale, currentMeteorSpeed);
 
-    // Draw Transition Effect Last
+    // Cinematic Screen Transition
+    // Always drawn absolutely last so it covers the entire screen, including UI.
     if (currentTransition != TRANS_NONE) {
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
         AEGfxSetBlendMode(AE_GFX_BM_BLEND);
@@ -323,6 +357,7 @@ void Level1_Draw()
         AEGfxSetColorToMultiply(0.0f, 0.0f, 0.0f, 1.0f);
         AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
 
+        // If the hole is microscopic, skip the heavy geometry and just draw a big black square
         if (irisRadius <= 2.0f) {
             AEMtx33 scale, trans, res;
             AEMtx33Scale(&scale, 4000.0f, 4000.0f);
@@ -334,7 +369,7 @@ void Level1_Draw()
         else {
             AEMtx33 scale, trans, res;
             AEMtx33Scale(&scale, irisRadius * 2.0f, irisRadius * 2.0f);
-            AEMtx33Trans(&trans, hamster.position.x, hamster.position.y);
+            AEMtx33Trans(&trans, hamster.position.x, hamster.position.y); // Center transition on player
             AEMtx33Concat(&res, &trans, &scale);
             AEGfxSetTransform(res.m);
             AEGfxMeshDraw(pMeshIris, AE_GFX_MDM_TRIANGLES);

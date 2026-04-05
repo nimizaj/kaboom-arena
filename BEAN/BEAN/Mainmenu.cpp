@@ -10,9 +10,7 @@
 #include "Environment.hpp"
 #include <stdlib.h>
 
-// ========================================================
-//                 GLOBAL UI CONSTANTS
-// ========================================================
+// Global UI Constants
 #ifndef PI
 #define PI 3.1415926535f
 #endif
@@ -83,9 +81,7 @@ struct FallingItem {
     float colorR, colorG, colorB;
 };
 
-// ========================================================
-//                 GLOBAL VARIABLES
-// ========================================================
+// Global Variables
 extern GameState currentState;
 extern GameState nextState;
 extern GameState prevState;
@@ -131,9 +127,7 @@ static AEGfxTexture* pTexToiletPaper = nullptr;
 static AEGfxTexture* pTexIron = nullptr;
 static AEGfxVertexList* pMeshFallingItem = nullptr;
 
-// ========================================================
-//                 MESH HELPER FUNCTIONS
-// ========================================================
+// Mesh Helper Functions
 AEGfxVertexList* CreateRoundedRectMesh(float width, float height, float radius, unsigned int color) {
     AEGfxMeshStart();
     float halfW = width / 2.0f;
@@ -173,9 +167,8 @@ void AssignFallingItemType(int itemIndex, int type) {
     else if (type == 2) { fallingItems[itemIndex].colorR = 1.0f; fallingItems[itemIndex].colorG = 1.0f; fallingItems[itemIndex].colorB = 1.0f; } // Iron
 }
 
-// ========================================================
-//                 LIFECYCLE FUNCTIONS
-// ========================================================
+// Lifecycle Functions
+
 void MainMenu_Load() {
     pMeshNormal = CreateRoundedRectMesh(BTN_WIDTH, BTN_HEIGHT, BTN_RADIUS, MENU_BTN_NORMAL);
     pMeshHover = CreateRoundedRectMesh(BTN_WIDTH, BTN_HEIGHT, BTN_RADIUS, MENU_BTN_HOVER);
@@ -227,7 +220,7 @@ void MainMenu_Update() {
     AEVec2 cursor = GetCursorPosition();
     bool mouseTriggered = AEInputCheckTriggered(AEVK_LBUTTON);
 
-    // --- Update Falling Items ---
+    // Update Falling Items
     for (int i = 0; i < MAX_FALLING_ITEMS; i++) {
         fallingItems[i].y -= fallingItems[i].speed * dt;
         fallingItems[i].rot += fallingItems[i].rotSpeed * dt;
@@ -239,7 +232,7 @@ void MainMenu_Update() {
         }
     }
 
-    // --- Hover Logic ---
+    // Hover Logic
     bool playHover = IsHover(cursor, playButtonPos);
     bool controlsHover = IsHover(cursor, controlsButtonPos);
     bool creditsHover = IsHover(cursor, creditsButtonPos);
@@ -260,7 +253,7 @@ void MainMenu_Update() {
     prevSettingsHover = settingsHover;
     prevQuitHover = quitHover;
 
-    // --- Click Logic ---
+    // Click Logic
     if (!showConfirm) {
         if (mouseTriggered) {
             if (playHover) nextState = GS_MODIFIERS;

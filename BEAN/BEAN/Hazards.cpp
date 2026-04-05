@@ -60,7 +60,7 @@ namespace
         float timer;
     };
 
-    // --- State tracking arrays for all active hazards ---
+    // State tracking arrays for all active hazards
     static std::vector<FlameParticle> particleList;
     static std::vector<Meteor> meteorList;
     static std::vector<Telegraph> telegraphList;
@@ -68,7 +68,7 @@ namespace
     static std::vector<SideProjectile> sideProjectileList;
     static std::vector<HazardColumnLock> columnLocks;
 
-    // --- Meshes and Textures ---
+    // Meshes and Textures
     static AEGfxVertexList* pMeshHazard = nullptr;
     static AEGfxTexture* pTexMeteor = nullptr;
     static AEGfxTexture* pTexToiletPaper = nullptr;
@@ -77,17 +77,17 @@ namespace
     static AEGfxTexture* pTexMissileLeft = nullptr;
     static AEGfxTexture* pTexMissileRight = nullptr;
 
-    // --- Global Difficulty Timers ---
+    // Global Difficulty Timers
     static float survivalTime = 0.0f;
     static float meteorSpawnTimer = 0.0f;
     static float sideSpawnTimer = 0.0f;
 
-    // --- Darkness Modifier State ---
+    // Darkness Modifier State
     static bool isDarknessActive = false;
     static float darknessTimer = 0.0f;
     static float timeUntilDarkness = 0.0f;
 
-    // --- Game Balance Constants ---
+    // Game Balance Constants
     static const float TELEGRAPH_DURATION = 0.55f; // How long the warning shows before dropping
     static const float SIDE_WARNING_DURATION = 0.65f;
 

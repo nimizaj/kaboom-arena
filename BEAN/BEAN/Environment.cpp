@@ -5,22 +5,18 @@
 #include <math.h>
 #include <stdio.h>
 
-// ========================================================
-//                 INTERNAL VARIABLES
-// ========================================================
+// Internal Variables 
 
 // A simple 1x1 square mesh used as a canvas to draw all our background textures onto
 static AEGfxVertexList* pMeshBG = 0;
 
-// --- Parallax Textures ---
+// Parallax Textures
 static AEGfxTexture* pTexBG1 = 0; // Farthest layer (Sky) - Moves the slowest
 static AEGfxTexture* pTexBG2 = 0; // Far layer (Clouds/Distant Mountains)
 static AEGfxTexture* pTexBG3 = 0; // Mid layer (Hills)
 static AEGfxTexture* pTexBG4 = 0; // Near layer (Foreground) - Moves the fastest
 
-// ========================================================
-//                 CORE PARALLAX LOGIC
-// ========================================================
+// Core Parallax Logic
 
 // This function does the heavy lifting. It takes a single texture and repeats it 
 // endlessly across the screen, moving it at a specific speed to create fake 3D depth.
@@ -30,7 +26,7 @@ static void DrawLayer(AEGfxTexture* pTex, float cameraX, float parallaxFactor, f
         return;
     }
 
-    const float texWidth = 1600.0f; // Width of your background assets
+    const float texWidth = 1600.0f; // Width of the background assets
     const float winWidth = (float)AEGfxGetWindowWidth();
 
     // We scale the height by 1.5x so the background goes high enough into the sky
@@ -38,7 +34,7 @@ static void DrawLayer(AEGfxTexture* pTex, float cameraX, float parallaxFactor, f
     const float winHeight = (float)AEGfxGetWindowHeight() * 1.5f;
 
     // Calculate how much this specific layer should be shifted based on the camera's X position.
-    // A factor of 0.0 means it stays glued to the camera (like the sky). 
+    // A factor of 0.0 means it stays glued to the camera (like the sky).
     // A factor of 1.0 means it moves exactly with the foreground platforms.
     float scroll = cameraX * parallaxFactor;
 
@@ -69,7 +65,7 @@ static void DrawLayer(AEGfxTexture* pTex, float cameraX, float parallaxFactor, f
 
         // Convert the screen-space coordinate back into world-space.
         // We have to do this because the engine's Camera system is going to shift 
-        // EVERYTHING by the cameraX later in the render pipeline!
+        // everything by the cameraX later in the render pipeline.
         const float worldX = cameraX + screenX;
 
         // Apply translation and scale, then draw
@@ -81,9 +77,7 @@ static void DrawLayer(AEGfxTexture* pTex, float cameraX, float parallaxFactor, f
     }
 }
 
-// ========================================================
-//                 LIFECYCLE FUNCTIONS
-// ========================================================
+// Lifecycle Functions
 
 void Environment_Load()
 {
@@ -150,12 +144,12 @@ void Environment_Draw()
 
     (void)drawY; // Explicitly cast to void to prevent compiler warnings about an unused variable
 
-    // Draw the layers from back to front!
+    // Draw the layers from back to front
     // The third parameter is the Parallax Factor.
     // 0.0 = Locked to camera (Sky)
     // 0.6 = Moves relatively fast (Foreground)
     DrawLayer(pTexBG1, drawX, 0.0f, 0.0f);
-    DrawLayer(pTexBG2, drawX, 0.2f, cloudBobOffset); // Apply the sine wave offset to the clouds!
+    DrawLayer(pTexBG2, drawX, 0.2f, cloudBobOffset); // Apply the sine wave offset to the clouds
     DrawLayer(pTexBG3, drawX, 0.4f, 0.0f);
     DrawLayer(pTexBG4, drawX, 0.6f, 0.0f);
 }

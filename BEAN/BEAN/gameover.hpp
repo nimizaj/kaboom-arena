@@ -1,54 +1,35 @@
 #pragma once
+
 #include "AEEngine.h"
 
-// ---------------------------------------------------------------------------
-// Function: Gameover_Load
-// Purpose:  Allocates memory for the Game Over screen assets.
-//           - Creates the button mesh (square).
-//           - Loads the fonts for the title and button text.
-//           Should be called once at the start of the application.
-// ---------------------------------------------------------------------------
+// Game Over Screen Lifecycle
+
+// Handles the heavy lifting of loading assets into memory.
+// It creates the rounded button meshes and initializes the fonts for the title, 
+// buttons, and the high-score leaderboard.
 void Gameover_Load();
 
-// ---------------------------------------------------------------------------
-// Function: Gameover_Init
-// Purpose:  Resets the Game Over screen state.
-//           - Sets the initial positions of the Restart and Menu buttons.
-//           - Sets the background color (Dark Red).
-//           Should be called whenever the state switches to GS_GAMEOVER.
-// ---------------------------------------------------------------------------
+// Resets the screen state when the player loses.
+// Sets button coordinates, clears the player name input buffer, and 
+// triggers the "Death" sound effect.
 void Gameover_Init();
 
-// ---------------------------------------------------------------------------
-// Function: Gameover_Update
-// Purpose:  Handles the logic for the Game Over screen.
-//           - Calculates mouse cursor position in world coordinates.
-//           - Checks if the mouse is hovering over buttons.
-//           - Detects clicks to switch states (GS_RESTART or GS_MENU).
-// ---------------------------------------------------------------------------
+// Processes input for the Game Over screen.
+// Manages the player name text entry logic and monitors the mouse for 
+// clicks on the "Restart" or "Menu" buttons.
 void Gameover_Update();
 
-// ---------------------------------------------------------------------------
-// Function: Gameover_Draw
-// Purpose:  Renders the Game Over screen.
-//           - Draws the "GAME OVER" title.
-//           - Draws the buttons (changing color if hovered).
-//           - Draws the text labels on top of the buttons.
-// ---------------------------------------------------------------------------
+// Handles all visual rendering.
+// Draws the moody tinted background, the pulsating "GAME OVER" title, 
+// the interactive buttons with their bobbing animations, and the local leaderboard.
 void Gameover_Draw();
 
-// ---------------------------------------------------------------------------
-// Function: Gameover_Free
-// Purpose:  Resets per-instance logic variables (if any).
-//           Currently unused but kept for standard GSM structure.
-// ---------------------------------------------------------------------------
+// Handles per-frame cleanup if needed.
+// Standard part of the Game State Manager (GSM) structure, though currently 
+// lightweight for this specific state.
 void Gameover_Free();
 
-// ---------------------------------------------------------------------------
-// Function: Gameover_Unload
-// Purpose:  Frees all assets loaded in Gameover_Load.
-//           - Destroys the fonts.
-//           - Frees the button mesh.
-//           Should be called once when the application exits.
-// ---------------------------------------------------------------------------
+// Performs a clean shutdown of the Game Over state.
+// Frees the allocated vertex meshes and destroys font pointers to prevent 
+// memory leaks before the application closes.
 void Gameover_Unload();

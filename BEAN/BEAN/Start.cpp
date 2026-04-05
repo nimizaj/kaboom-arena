@@ -4,112 +4,140 @@
 #include "AEGraphics.h"
 #include "SFX.hpp"
 
-//fade-in fade-out
-static AEGfxVertexList* fadeMesh = 0;
-static float fadeAlpha = 1.f;
-static float fadeSpeed = 0.8f;
-static bool fadeIn = true;
-static bool fadeOut = false;
-static float logoWidth = 0.0f;
-static float logoHeight = 0.0f;
+// Internal State
+namespace
+{
+    // Fade-in / Fade-out mechanics
+    // We achieve the fade effect by drawing a pure black rectangle over the entire screen 
+    // and slowly changing its transparency (alpha) over time.
+    static AEGfxVertexList* fadeMesh = nullptr;
+    static float fadeAlpha = 1.0f;
+    static float fadeSpeed = 0.8f;
+    static bool fadeIn = true;
+    static bool fadeOut = false;
 
-//pause
-static float pause = 1.f; //logo will be visible for 2 secs
-static float timer = 0.f;
+    // Timing
+    static float pause = 1.0f; // How long the logo stays fully visible
+    static float timer = 0.0f;
 
-//to display digipen logo
-static AEMtx33 transform;
-static AEGfxVertexList* start = 0;
-static AEVec2 position = { 0, 0 };
-AEGfxTexture* pTex;
+    // Logo Rendering Data
+    static AEGfxVertexList* start = nullptr;
+    static AEGfxTexture* pTex = nullptr;
+    static s8 gFont = -1;
 
-static s8 gFont = -1;
-
-static void printText(s8 font, const char* text, AEVec2 pos) {
-	AEGfxPrint(font, text, pos.x, pos.y, 1.f, 0.f, 0.f, 0.f, 1.f);
+    // Helper Functions
+    static void printText(s8 font, const char* text, AEVec2 pos) {
+        AEGfxPrint(font, text, pos.x, pos.y, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f);
+    }
 }
 
+// System Functions
+
 void start_init() {
-	start = sqrMesh(0xFFFFFFFF);
-	fadeMesh = sqrMesh(0xFF000000);
-	gFont = AEGfxCreateFont("Assets/liberation-mono.ttf", 15);
+    // Load a white square for the logo texture to sit on
+    start = sqrMesh(0xFFFFFFFF);
 
-	fadeAlpha = 1.f;
-	fadeIn = true;
-	fadeOut = false;
-	timer = 0.f;
+    // Load a pure black square to act as our screen-dimming overlay
+    fadeMesh = sqrMesh(0xFF000000);
 
-	pTex = AEGfxTextureLoad("Assets/DigiPen_Singapore_WEB_BLACK.png");
+    gFont = AEGfxCreateFont("Assets/liberation-mono.ttf", 15);
+    pTex = AEGfxTextureLoad("Assets/DigiPen_Singapore_WEB_BLACK.png");
+
+    // Reset the fade state machine in case the player somehow returns here
+    fadeAlpha = 1.0f;
+    fadeIn = true;
+    fadeOut = false;
+    timer = 0.0f;
 }
 
 void start_update() {
 
-	if (AEInputCheckTriggered(AEVK_SPACE)) {
-		SFX_PlayBGM(BGM_GAMEPLAY);
-		nextState = GS_MENU;
-	}
+    // Early Skip: Let the user bypass the splash screen immediately
+    if (AEInputCheckTriggered(AEVK_SPACE)) {
+        SFX_PlayBGM(BGM_GAMEPLAY);
+        nextState = GS_MENU;
+    }
 
-	if(fadeIn) {
-		fadeAlpha -= fadeSpeed * g_dt;
+    // Phase 1: Fade In (Decrease black overlay alpha to 0)
+    if (fadeIn) {
+        fadeAlpha -= fadeSpeed * g_dt;
 
-		if (fadeAlpha <= 0.f) {
-			fadeAlpha = 0.f;
-			fadeIn = false;
-		}
+        if (fadeAlpha <= 0.0f) {
+            fadeAlpha = 0.0f;
+            fadeIn = false;
+        }
+    }
+    // Phase 2: Hold (Wait for a few seconds so the user can read the logo)
+    else if (!fadeOut) {
+        timer += g_dt;
 
-	}
+        if (timer >= pause) {
+            fadeOut = true;
+        }
+    }
+    // Phase 3: Fade Out (Increase black overlay alpha back to 1)
+    else if (fadeOut) {
+        fadeAlpha += fadeSpeed * g_dt;
 
-	else if (!fadeOut) {
-		timer += g_dt;
+        if (fadeAlpha >= 1.0f) {
+            fadeAlpha = 1.0f;
 
-		if (timer >= pause) {
-			fadeOut = true;
-		}
-	}
-
-	else if (fadeOut) {
-		fadeAlpha += fadeSpeed * g_dt;
-
-		if (fadeAlpha >= 1.f) {
-			fadeAlpha = 1.f;
-
-			SFX_PlayBGM(BGM_GAMEPLAY);
-			nextState = GS_MENU;	
-		}
-	}
+            // Transition finished! Start the menu music and switch states.
+            SFX_PlayBGM(BGM_GAMEPLAY);
+            nextState = GS_MENU;
+        }
+    }
 }
 
 void start_draw() {
-	AEGfxSetCamPosition(0, 0);
-	AEGfxSetBackgroundColor(1.f, 1.f, 1.f);
+    // Reset camera so the logo is perfectly centered
+    AEGfxSetCamPosition(0.0f, 0.0f);
 
-	// Draw DigiPen logo
-	if (pTex)
-	{
-		AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-		AEGfxSetColorToMultiply(1.f, 1.f, 1.f, 1.f); // no tint
-		AEGfxSetColorToAdd(0.f, 0.f, 0.f, 0.f);      // no additive
-		AEGfxTextureSet(pTex, 0, 0);
-		AEGfxSetBlendMode(AE_GFX_BM_NONE);
+    // White background for the DigiPen logo
+    AEGfxSetBackgroundColor(1.0f, 1.0f, 1.0f);
 
-		// Draw at center of screen, size is actual image size
-		DrawMesh(start, { 0, 0 }, 1524.f, 445.f);
+    // Draw DigiPen logo
+    if (pTex)
+    {
+        AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
+        AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); // No tint
+        AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);      // No additive glow
+        AEGfxTextureSet(pTex, 0, 0);
+        AEGfxSetBlendMode(AE_GFX_BM_NONE);
 
-		printText(gFont, "Hit \"Space\" to enter mainmenu", { -0.15f, -0.85f });
-	}
+        // Draw at center of screen. Size is hardcoded to match the actual image resolution.
+        DrawMesh(start, { 0.0f, 0.0f }, 1524.0f, 445.0f);
 
-	// Draw fade overlay
-	AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-	AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+        printText(gFont, "Hit \"Space\" to skip", { -0.15f, -0.85f });
+    }
 
-	AEGfxSetTransparency(fadeAlpha);
-	DrawMesh(fadeMesh, { 0,0 }, 1600.f, 900.f);
+    // Draw Fade Overlay
+    // This must be drawn last so it covers the logo and text completely.
+    AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+    AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+    AEGfxSetTransparency(fadeAlpha);
 
-	AEGfxSetTransparency(1.f);
+    DrawMesh(fadeMesh, { 0.0f, 0.0f }, 1600.0f, 900.0f);
+
+    // Reset transparency for the next frame/state
+    AEGfxSetTransparency(1.0f);
 }
 
 void start_free() {
-	if (start) AEGfxMeshFree(start);
-	if (fadeMesh) AEGfxMeshFree(fadeMesh);
-	if (pTex) AEGfxTextureUnload(pTex);
+    if (start) {
+        AEGfxMeshFree(start);
+        start = nullptr;
+    }
+    if (fadeMesh) {
+        AEGfxMeshFree(fadeMesh);
+        fadeMesh = nullptr;
+    }
+    if (pTex) {
+        AEGfxTextureUnload(pTex);
+        pTex = nullptr;
+    }
+    if (gFont >= 0) {
+        AEGfxDestroyFont(gFont);
+        gFont = -1;
+    }
 }

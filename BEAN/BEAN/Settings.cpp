@@ -7,30 +7,42 @@
 #include "Main.hpp"
 #include "SFX.hpp"
 #include "Settings.hpp"
+#include <math.h>
 
-// ========================================================
-//                  GLOBAL UI CONSTANTS
-// ========================================================
+// Global UI Constants
 
-// --- Screen & Math ---
+// Screen & Math
 const float SCREEN_HALF_W = 800.0f;
 const float SCREEN_HALF_H = 450.0f;
 const float FULL_SCREEN_W = 1600.0f;
 const float FULL_SCREEN_H = 900.0f;
 
-// --- Colors (Dark Blue Background) ---
+// Colors
 const float BG_R = 0.1f, BG_G = 0.1f, BG_B = 0.2f;
 const unsigned int COLOR_CONFIRM_BOX = 0xFF333344;
 const unsigned int COLOR_OVERLAY = 0xAA000000;
 
-// --- Fonts ---
+// Matching Menu Style Constants
+const unsigned int MENU_BTN_NORMAL = 0xFFB250A4;
+const unsigned int MENU_BTN_HOVER = 0xFFD16ABF;
+const unsigned int MENU_BTN_BORDER = 0xFF000000;
+
+const float BTN_WIDTH = 340.0f;
+const float BTN_HEIGHT = 70.0f;
+const float BTN_RADIUS = 30.0f;
+const float BORDER_SIZE = 5.0f;
+
+const float BOB_SPEED = 8.0f;
+const float BOB_AMPLITUDE = 5.0f;
+
+// Fonts
 const int FONT_SIZE_BODY = 23;
 const int FONT_SIZE_TITLE = 70;
 const int FONT_SIZE_SUB = 19;
-const float TEXT_Y_ADJUST = -0.025f;
-const float LABEL_OFFSET_Y = 0.15f;  // Space between slider and its label
+const float TEXT_Y_ADJUST = -0.035f;
+const float LABEL_OFFSET_Y = 0.15f;
 
-// --- Layout Offsets ---
+// Layout Offsets
 const float TITLE_X = -0.34f;
 const float TITLE_Y = 0.60f;
 
@@ -40,7 +52,7 @@ const float BACK_TEXT_X = -0.05f;
 const float HTP_TEXT_X = -0.13f;
 const float MENU_TEXT_X = -0.05f;
 
-// --- Sliders & Buttons ---
+// Sliders 
 const float SLIDER_WIDTH = 400.0f;
 const float SLIDER_HEIGHT = 20.0f;
 const float KNOB_WIDTH = 20.0f;
@@ -53,7 +65,7 @@ const float BACK_BTN_Y = -220.0f;
 const float HTP_BTN_Y = -320.0f;
 const float MENU_BTN_Y = -320.0f;
 
-// --- Confirmation Window ---
+// Confirmation Window
 const float CONFIRM_BOX_W = 600.0f;
 const float CONFIRM_BOX_H = 300.0f;
 const float YES_BTN_X = -150.0f;
@@ -65,52 +77,119 @@ const float CONFIRM_TITLE_Y = 0.15f;
 const float CONFIRM_SUB_X = -0.35f;
 const float CONFIRM_SUB_Y = 0.05f;
 const float YES_LABEL_OFFSET_X = -0.04f;
-const float YES_LABEL_OFFSET_Y = -0.03f;
 const float NO_LABEL_OFFSET_X = -0.03f;
-const float NO_LABEL_OFFSET_Y = -0.03f;
 
-// --- Dynamic Text Positioning ---
+// Dynamic Text Positioning
 const float BGM_LABEL_Y = (BGM_SLIDER_Y / SCREEN_HALF_H) + LABEL_OFFSET_Y;
 const float EFFECTS_LABEL_Y = (EFFECTS_SLIDER_Y / SCREEN_HALF_H) + LABEL_OFFSET_Y;
 
-// ========================================================
-//                  INTERNAL VARIABLES
-// ========================================================
+// Internal Variables
 
 extern GameState nextState, currentState, prevState;
 static s8 fontBody = -1, fontTitle = -1, fontSub = -1;
-static AEGfxVertexList* normalButton = nullptr;
-static AEGfxVertexList* hoverButton = nullptr;
+
+// Specific meshes for the sliders so they don't stretch the rounded button corners
+static AEGfxVertexList* pMeshSliderTrack = nullptr;
+static AEGfxVertexList* pMeshSliderKnob = nullptr;
+
+// Rounded meshes for interactive buttons
+static AEGfxVertexList* pMeshBtnNormal = nullptr;
+static AEGfxVertexList* pMeshBtnHover = nullptr;
+static AEGfxVertexList* pMeshBtnBorder = nullptr;
 
 static AEVec2 sliderPosBGM = { 0.0f, BGM_SLIDER_Y };
 static AEVec2 sliderPosEffects = { 0.0f, EFFECTS_SLIDER_Y };
 static AEVec2 backButtonPos = { 0.0f, BACK_BTN_Y };
 static AEVec2 menuButtonPos = { 0.0f, MENU_BTN_Y };
+
 static bool prevHoverBack = false;
 static bool prevHoverMenu = false;
 
-static bool showConfirm = false; // Controls if the window is visible
+static bool showConfirm = false;
 static AEVec2 yesBtnPos = { YES_BTN_X, CONFIRM_BTNS_Y };
 static AEVec2 noBtnPos = { NO_BTN_X, CONFIRM_BTNS_Y };
 
-// For the dimming effect
+// For the dimming effect and pop-up
 static AEGfxVertexList* confirmBoxMesh = nullptr;
 static AEGfxVertexList* overlayMesh = nullptr;
 
-// ---------------------------------------------------------------------------
+static float animationTime = 0.0f;
+
+// Helper Functions
+
+AEGfxVertexList* CreateSettingsRoundedMesh(float width, float height, float radius, unsigned int color)
+{
+    AEGfxMeshStart();
+    float halfW = width / 2.0f;
+    float halfH = height / 2.0f;
+    const int segments = 12;
+    AEVec2 centers[4] = {
+        {  halfW - radius,  halfH - radius },
+        { -halfW + radius,  halfH - radius },
+        { -halfW + radius, -halfH + radius },
+        {  halfW - radius, -halfH + radius }
+    };
+    AEGfxTriAdd(centers[1].x, halfH, color, 0, 0, centers[0].x, halfH, color, 0, 0, centers[1].x, -halfH, color, 0, 0);
+    AEGfxTriAdd(centers[0].x, halfH, color, 0, 0, centers[0].x, -halfH, color, 0, 0, centers[1].x, -halfH, color, 0, 0);
+    AEGfxTriAdd(-halfW, centers[0].y, color, 0, 0, centers[1].x, centers[0].y, color, 0, 0, -halfW, centers[3].y, color, 0, 0);
+    AEGfxTriAdd(centers[1].x, centers[0].y, color, 0, 0, centers[1].x, centers[3].y, color, 0, 0, -halfW, centers[3].y, color, 0, 0);
+    AEGfxTriAdd(centers[0].x, centers[0].y, color, 0, 0, halfW, centers[0].y, color, 0, 0, centers[0].x, centers[3].y, color, 0, 0);
+    AEGfxTriAdd(halfW, centers[0].y, color, 0, 0, halfW, centers[3].y, color, 0, 0, centers[0].x, centers[3].y, color, 0, 0);
+    for (int i = 0; i < 4; ++i) {
+        float startAngle = (float)i * (3.14159f / 2.0f);
+        for (int j = 0; j < segments; ++j) {
+            float t1 = startAngle + ((float)j * (3.14159f / 2.0f) / (float)segments);
+            float t2 = startAngle + (((float)j + 1.0f) * (3.14159f / 2.0f) / (float)segments);
+            AEGfxTriAdd(centers[i].x, centers[i].y, color, 0, 0,
+                centers[i].x + cosf(t1) * radius, centers[i].y + sinf(t1) * radius, color, 0, 0,
+                centers[i].x + cosf(t2) * radius, centers[i].y + sinf(t2) * radius, color, 0, 0);
+        }
+    }
+    return AEGfxMeshEnd();
+}
+
+static void DrawSettingsStyledButton(AEVec2 pos, bool isHovered) {
+    float bobOffset = isHovered ? sinf(animationTime * BOB_SPEED) * BOB_AMPLITUDE : 0.0f;
+    AEMtx33 scale, trans, res;
+    AEMtx33Scale(&scale, 1.0f, 1.0f);
+    AEMtx33Trans(&trans, pos.x, pos.y + bobOffset);
+    AEMtx33Concat(&res, &trans, &scale);
+    AEGfxSetTransform(res.m);
+
+    AEGfxMeshDraw(pMeshBtnBorder, AE_GFX_MDM_TRIANGLES);
+    if (isHovered) AEGfxMeshDraw(pMeshBtnHover, AE_GFX_MDM_TRIANGLES);
+    else AEGfxMeshDraw(pMeshBtnNormal, AE_GFX_MDM_TRIANGLES);
+}
+
+// System Functions
 
 void Settings_Load() {
-    normalButton = sqrMesh(normalCol);
-    hoverButton = sqrMesh(hoverCol);
+    // Sliders
+    pMeshSliderTrack = sqrMesh(0xFF444455);
+    pMeshSliderKnob = sqrMesh(0xFFEEEEEE);
+
+    // Rounded Buttons
+    pMeshBtnNormal = CreateSettingsRoundedMesh(BTN_WIDTH, BTN_HEIGHT, BTN_RADIUS, MENU_BTN_NORMAL);
+    pMeshBtnHover = CreateSettingsRoundedMesh(BTN_WIDTH, BTN_HEIGHT, BTN_RADIUS, MENU_BTN_HOVER);
+    pMeshBtnBorder = CreateSettingsRoundedMesh(BTN_WIDTH + BORDER_SIZE, BTN_HEIGHT + BORDER_SIZE, BTN_RADIUS, MENU_BTN_BORDER);
+
+    // Confirmation pop-up
+    confirmBoxMesh = sqrMesh(COLOR_CONFIRM_BOX);
+    overlayMesh = sqrMesh(COLOR_OVERLAY);
+
     fontBody = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_BODY);
     fontTitle = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_TITLE);
     fontSub = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_SUB);
-    confirmBoxMesh = sqrMesh(COLOR_CONFIRM_BOX);
-    overlayMesh = sqrMesh(COLOR_OVERLAY);
+
+    animationTime = 0.0f;
 }
 
 void Settings_Update() {
-    outOfSettings();
+    outOfSettings(); // Global hotkey check
+
+    extern float g_dt;
+    animationTime += g_dt;
+
     AEVec2 cursor = GetCursorPosition();
     bool click = AEInputCheckCurr(AEVK_LBUTTON);
 
@@ -121,7 +200,7 @@ void Settings_Update() {
         UpdateSlider(cursor, click, sliderPosEffects, SLIDER_WIDTH, SLIDER_HEIGHT, gEffectsVolume);
 
         if (AEInputCheckReleased(AEVK_LBUTTON) && IsHover(cursor, sliderPosEffects, SLIDER_WIDTH, SLIDER_HEIGHT)) {
-            SFX_Play(SFX_HOVER);
+            SFX_Play(SFX_HOVER); // Play a test sound when letting go of the effects slider
         }
 
         bool hoverBack = IsHover(cursor, backButtonPos);
@@ -138,10 +217,11 @@ void Settings_Update() {
         }
         else if (hoverMenu && AEInputCheckTriggered(AEVK_LBUTTON)) {
             SFX_Play(SFX_HOVER);
-            showConfirm = true;
+            showConfirm = true; // Open the warning window
         }
     }
     else {
+        // Confirmation Window Interactions
         if (IsHover(cursor, yesBtnPos) && click) {
             SFX_Play(SFX_HOVER);
             showConfirm = false;
@@ -153,7 +233,6 @@ void Settings_Update() {
             showConfirm = false; // Stay in settings
         }
 
-        // Close prompt if ESC is pressed
         if (AEInputCheckTriggered(AEVK_ESCAPE)) {
             showConfirm = false;
         }
@@ -166,88 +245,112 @@ void Settings_Draw() {
     // Ensure transparency works even on first launch
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-    // Draw Title
+    // Title
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     if (fontTitle >= 0) PrintText(fontTitle, "SETTINGS", TITLE_X, TITLE_Y);
 
     AEVec2 cursor = GetCursorPosition();
 
+    // Standard Layout (Accessed from Main Menu or Game Over)
     if (prevState != GS_MENU) {
-        // Draw Sliders and Buttons (Shapes)
+
+        // Draw Sliders 
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-        DrawMesh(normalButton, sliderPosBGM, SLIDER_WIDTH, SLIDER_HEIGHT);
-        DrawMesh(normalButton, sliderPosEffects, SLIDER_WIDTH, SLIDER_HEIGHT);
+        AEGfxTextureSet(nullptr, 0, 0);
+        DrawMesh(pMeshSliderTrack, sliderPosBGM, SLIDER_WIDTH, SLIDER_HEIGHT);
+        DrawMesh(pMeshSliderTrack, sliderPosEffects, SLIDER_WIDTH, SLIDER_HEIGHT);
 
         // BGM Knob
         AEVec2 knobBGM = { sliderPosBGM.x - SLIDER_WIDTH / HALF_DIVISOR + gBGMVolume * SLIDER_WIDTH, sliderPosBGM.y };
-        DrawMesh(hoverButton, knobBGM, KNOB_WIDTH, KNOB_HEIGHT);
+        DrawMesh(pMeshSliderKnob, knobBGM, KNOB_WIDTH, KNOB_HEIGHT);
 
         // Effects Knob
         AEVec2 knobEffects = { sliderPosEffects.x - SLIDER_WIDTH / HALF_DIVISOR + gEffectsVolume * SLIDER_WIDTH, sliderPosEffects.y };
-        DrawMesh(hoverButton, knobEffects, KNOB_WIDTH, KNOB_HEIGHT);
+        DrawMesh(pMeshSliderKnob, knobEffects, KNOB_WIDTH, KNOB_HEIGHT);
 
-        DrawButton(normalButton, hoverButton, backButtonPos, IsHover(cursor, backButtonPos));
-        DrawButton(normalButton, hoverButton, menuButtonPos, IsHover(cursor, menuButtonPos));
+        // Draw Interactive Styled Buttons
+        AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); // Reset tint for vertex colors
+        bool hoverBack = IsHover(cursor, backButtonPos);
+        bool hoverMenu = IsHover(cursor, menuButtonPos);
 
-        // Draw Text Overlay
+        DrawSettingsStyledButton(backButtonPos, hoverBack);
+        DrawSettingsStyledButton(menuButtonPos, hoverMenu);
+
+        // Text Overlays
         AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
         PrintText(fontBody, "Background Music:", BGM_TEXT_X, BGM_LABEL_Y);
         PrintText(fontBody, "Sound Effects:", EFFECTS_TEXT_X, EFFECTS_LABEL_Y);
 
-        float backTextY = (backButtonPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
-        PrintText(fontBody, "Back", BACK_TEXT_X, backTextY);
+        // Sync text bobbing with the button visual bobbing
+        float backBob = hoverBack ? (sinf(animationTime * BOB_SPEED) * BOB_AMPLITUDE / SCREEN_HALF_H) : 0.0f;
+        float menuBob = hoverMenu ? (sinf(animationTime * BOB_SPEED) * BOB_AMPLITUDE / SCREEN_HALF_H) : 0.0f;
 
-        float menuTextY = (menuButtonPos.y / SCREEN_HALF_H + TEXT_Y_ADJUST);
-        PrintText(fontBody, "Menu", MENU_TEXT_X, menuTextY);
+        float backTextY = (backButtonPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST + backBob;
+        PrintText(fontBody, "Back", BACK_TEXT_X, backTextY, 1.0f, 1.0f, 1.0f);
 
+        float menuTextY = (menuButtonPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST + menuBob;
+        PrintText(fontBody, "Menu", MENU_TEXT_X, menuTextY, 1.0f, 1.0f, 1.0f);
+
+        // Pop-Up Overlay (Only draws if triggered)
         if (showConfirm) {
-            // --- DRAW OVERLAY (Dim the background) ---
             AEGfxSetRenderMode(AE_GFX_RM_COLOR);
             AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+
+            // Dim background
             DrawMesh(overlayMesh, { 0, 0 }, FULL_SCREEN_W, FULL_SCREEN_H);
 
-            // --- DRAW CONFIRMATION BOX ---
+            // Window Box
             DrawMesh(confirmBoxMesh, { 0, 0 }, CONFIRM_BOX_W, CONFIRM_BOX_H);
 
-            // --- DRAW BUTTONS ---
-            AEVec2 cursor = GetCursorPosition();
-            DrawButton(normalButton, hoverButton, yesBtnPos, IsHover(cursor, yesBtnPos));
-            DrawButton(normalButton, hoverButton, noBtnPos, IsHover(cursor, noBtnPos));
+            // Pop-Up Buttons
+            bool hoverYes = IsHover(cursor, yesBtnPos);
+            bool hoverNo = IsHover(cursor, noBtnPos);
 
-            // --- DRAW TEXT ---
+            AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+            DrawSettingsStyledButton(yesBtnPos, hoverYes);
+            DrawSettingsStyledButton(noBtnPos, hoverNo);
+
+            // Pop-up Text
             AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
 
-            // Warning Text
             PrintText(fontBody, "EXIT TO MENU?", CONFIRM_TITLE_X, CONFIRM_TITLE_Y, 1, 1, 1);
-            PrintText(fontSub, "Current progress will be lost!", CONFIRM_SUB_X, CONFIRM_SUB_Y, 1, 0, 0); // Red warning
+            PrintText(fontSub, "Current progress will be lost!", CONFIRM_SUB_X, CONFIRM_SUB_Y, 1, 0, 0);
 
-            // Button Labels (Using black text for readability on buttons)
-            PrintText(fontBody, "YES", (yesBtnPos.x / SCREEN_HALF_W) + YES_LABEL_OFFSET_X, (yesBtnPos.y / SCREEN_HALF_H) + YES_LABEL_OFFSET_Y, 0, 0, 0);
-            PrintText(fontBody, "NO", (noBtnPos.x / SCREEN_HALF_W) + NO_LABEL_OFFSET_X, (noBtnPos.y / SCREEN_HALF_H) + NO_LABEL_OFFSET_Y, 0, 0, 0);
+            float yesBob = hoverYes ? (sinf(animationTime * BOB_SPEED) * BOB_AMPLITUDE / SCREEN_HALF_H) : 0.0f;
+            float noBob = hoverNo ? (sinf(animationTime * BOB_SPEED) * BOB_AMPLITUDE / SCREEN_HALF_H) : 0.0f;
+
+            PrintText(fontBody, "YES", (yesBtnPos.x / SCREEN_HALF_W) + YES_LABEL_OFFSET_X, (yesBtnPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST + yesBob, 1, 1, 1);
+            PrintText(fontBody, "NO", (noBtnPos.x / SCREEN_HALF_W) + NO_LABEL_OFFSET_X, (noBtnPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST + noBob, 1, 1, 1);
         }
     }
+    // Main Menu Layout (Accessed directly from Menu, no "Return to Menu" button needed)
     else {
-        // Draw Sliders and Buttons (Shapes)
+
+        // Draw Sliders 
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-        DrawMesh(normalButton, sliderPosBGM, SLIDER_WIDTH, SLIDER_HEIGHT);
-        DrawMesh(normalButton, sliderPosEffects, SLIDER_WIDTH, SLIDER_HEIGHT);
+        AEGfxTextureSet(nullptr, 0, 0);
+        DrawMesh(pMeshSliderTrack, sliderPosBGM, SLIDER_WIDTH, SLIDER_HEIGHT);
+        DrawMesh(pMeshSliderTrack, sliderPosEffects, SLIDER_WIDTH, SLIDER_HEIGHT);
 
-        // BGM Knob
         AEVec2 knobBGM = { sliderPosBGM.x - SLIDER_WIDTH / HALF_DIVISOR + gBGMVolume * SLIDER_WIDTH, sliderPosBGM.y };
-        DrawMesh(hoverButton, knobBGM, KNOB_WIDTH, KNOB_HEIGHT);
+        DrawMesh(pMeshSliderKnob, knobBGM, KNOB_WIDTH, KNOB_HEIGHT);
 
-        // Effects Knob
         AEVec2 knobEffects = { sliderPosEffects.x - SLIDER_WIDTH / HALF_DIVISOR + gEffectsVolume * SLIDER_WIDTH, sliderPosEffects.y };
-        DrawMesh(hoverButton, knobEffects, KNOB_WIDTH, KNOB_HEIGHT);
+        DrawMesh(pMeshSliderKnob, knobEffects, KNOB_WIDTH, KNOB_HEIGHT);
 
-        DrawButton(normalButton, hoverButton, backButtonPos, IsHover(cursor, backButtonPos));
+        // Draw Interactive Back Button
+        AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+        bool hoverBack = IsHover(cursor, backButtonPos);
+        DrawSettingsStyledButton(backButtonPos, hoverBack);
 
-        // Draw Text Overlay
+        // Text Overlays
         AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
         PrintText(fontBody, "Background Music:", BGM_TEXT_X, BGM_LABEL_Y);
         PrintText(fontBody, "Sound Effects:", EFFECTS_TEXT_X, EFFECTS_LABEL_Y);
 
-        float backTextY = (backButtonPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
+        float backBob = hoverBack ? (sinf(animationTime * BOB_SPEED) * BOB_AMPLITUDE / SCREEN_HALF_H) : 0.0f;
+        float backTextY = (backButtonPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST + backBob;
+
         PrintText(fontBody, "Back", BACK_TEXT_X, backTextY, 1.0f, 1.0f, 1.0f);
     }
 
@@ -255,8 +358,17 @@ void Settings_Draw() {
 }
 
 void Settings_Unload() {
-    if (normalButton) AEGfxMeshFree(normalButton);
-    if (hoverButton) AEGfxMeshFree(hoverButton);
+    if (pMeshSliderTrack) AEGfxMeshFree(pMeshSliderTrack);
+    if (pMeshSliderKnob) AEGfxMeshFree(pMeshSliderKnob);
+
+    if (pMeshBtnNormal) AEGfxMeshFree(pMeshBtnNormal);
+    if (pMeshBtnHover) AEGfxMeshFree(pMeshBtnHover);
+    if (pMeshBtnBorder) AEGfxMeshFree(pMeshBtnBorder);
+
+    if (confirmBoxMesh) AEGfxMeshFree(confirmBoxMesh);
+    if (overlayMesh) AEGfxMeshFree(overlayMesh);
+
     if (fontBody >= 0) AEGfxDestroyFont(fontBody);
     if (fontTitle >= 0) AEGfxDestroyFont(fontTitle);
+    if (fontSub >= 0) AEGfxDestroyFont(fontSub);
 }

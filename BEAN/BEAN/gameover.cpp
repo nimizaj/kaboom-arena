@@ -15,9 +15,7 @@
 extern Player hamster;
 static char scoreBuffer[50];
 
-// ========================================================
-//                 ADJUSTED UI CONSTANTS
-// ========================================================
+// UI Constants
 const float SCREEN_HALF_W = 800.0f;
 const float SCREEN_HALF_H = 450.0f;
 
@@ -37,20 +35,16 @@ const float BOB_AMPLITUDE = 5.0f;
 const int FONT_SIZE_BODY = 23;
 const int FONT_SIZE_TITLE = 70;
 
-const float TEXT_Y_ADJUST = -0.035f; // Tweak this if text isn't centered in box
+const float TEXT_Y_ADJUST = -0.035f;
 
-// --- Spacing ---
+// Spacing
 const float TITLE_Y = 0.60f;
 const float CONSOLIDATED_START_Y = 0.35f;
 const float TEXT_GAP = 0.12f;
-
-// Moved UPWARDS as requested
 const float RESTART_BTN_Y = -120.0f;
 const float MENU_BTN_Y = -220.0f;
 
-// ========================================================
-//                 INTERNAL VARIABLES
-// ========================================================
+// Internal Variables
 static AEGfxVertexList* pMeshNormal = nullptr;
 static AEGfxVertexList* pMeshHover = nullptr;
 static AEGfxVertexList* pMeshBorder = nullptr;
@@ -71,8 +65,6 @@ static std::vector<LeaderboardEntry> cachedScores;
 
 static float blinkTimer = 0.0f;
 static float animationTime = 0.0f;
-
-// ---------------------------------------------------------------------------
 
 AEGfxVertexList* CreateGameOverRoundedMesh(float width, float height, float radius, unsigned int color) {
     AEGfxMeshStart();
@@ -187,12 +179,12 @@ void DrawStyledGameOverButton(AEVec2 pos, bool isHovered) {
 }
 
 void Gameover_Draw() {
-    // 1. Background (Moody Tint)
+    // Background
     AEGfxSetColorToMultiply(0.15f, 0.1f, 0.25f, 1.0f);
     Environment_Draw();
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
-    // 2. Draw Rounded Buttons
+    // Draw Rounded Buttons
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     AEVec2 cursor = GetCursorPosition();
     bool hRestart = IsHover(cursor, restartBtnPos);
@@ -201,7 +193,7 @@ void Gameover_Draw() {
     DrawStyledGameOverButton(restartBtnPos, hRestart);
     DrawStyledGameOverButton(menuBtnPos, hMenu);
 
-    // 3. Draw Text
+    // Draw Text
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
 
     // Breathing Title
@@ -235,7 +227,7 @@ void Gameover_Draw() {
         }
     }
 
-    // Button Labels (White text on Purple boxes)
+    // Button Labels
     float rBob = hRestart ? (sinf(animationTime * BOB_SPEED) * BOB_AMPLITUDE / SCREEN_HALF_H) : 0.0f;
     float mBob = hMenu ? (sinf(animationTime * BOB_SPEED) * BOB_AMPLITUDE / SCREEN_HALF_H) : 0.0f;
 

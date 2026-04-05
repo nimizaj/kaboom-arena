@@ -1,6 +1,3 @@
-// ============================================================
-// path: BEAN/BEAN/ChunkMap.cpp
-// ============================================================
 #include "ChunkMap.hpp"
 #include "Player.hpp"
 #include <cstdio>
@@ -15,8 +12,12 @@
 
 extern Player hamster;
 
+// Internal State
 namespace
 {
+    // Data Structures
+
+    // A blueprint loaded from a text file
     struct ChunkDefinition
     {
         char name[64];
@@ -29,6 +30,7 @@ namespace
         std::vector<std::string> phaseBRows;
     };
 
+    // A physical manifestation of a chunk currently loaded in the world
     struct ChunkInstance
     {
         int chunkIndex;
@@ -42,6 +44,7 @@ namespace
         PHASE_STATE_TRANSITION
     };
 
+    // Used to smoothly slide a platform from Phase A's layout to Phase B's layout
     struct AnimatedPlatform
     {
         Platform startPlatform;
@@ -50,17 +53,24 @@ namespace
         bool hasEnd;
     };
 
+    // Global Rendering & State Variables
+
     static AEGfxVertexList* pMeshPlatform = nullptr;
     static AEGfxTexture* pTexPlatform = nullptr;
 
     static std::vector<ChunkDefinition> gChunkLibrary;
+
+    // We keep a sliding window of exactly 3 chunks (Previous, Current, Next)
+    // to create the illusion of an endless corridor.
     static std::vector<ChunkInstance> gChunkWindow;
 
+    // Current active physical world
     static std::vector<Platform> gActivePlatforms;
     static std::vector<AABB> gCollisionRects;
     static std::vector<AEVec2> gPickupAnchors;
     static std::vector<float> gHazardColumns;
 
+    // The world layout we are transitioning *into*
     static std::vector<Platform> gTargetPlatforms;
     static std::vector<AABB> gTargetCollisionRects;
     static std::vector<AEVec2> gTargetPickupAnchors;
@@ -76,6 +86,8 @@ namespace
     static float gWarningTimer = 0.0f;
     static float gTransitionTimer = 0.0f;
 
+    // Constants & Tuning Variables
+
     static const int CHUNK_WIDTH = 24;
     static const int CHUNK_HEIGHT = 12;
     static const float TILE_WIDTH = 64.0f;
@@ -83,21 +95,28 @@ namespace
     static const float CHUNK_WORLD_WIDTH = CHUNK_WIDTH * TILE_WIDTH;
     static const float CHUNK_LEFT_X = -768.0f;
     static const float CHUNK_TOP_Y = 240.0f;
+
     static const float PLAYER_SPAWN_OFFSET_Y = 65.0f;
     static const float PICKUP_SPAWN_OFFSET_Y = 45.0f;
+
+    // Phase swapping timers
     static const float PHASE_CYCLE_DURATION = 15.0f;
     static const float WARNING_DURATION = 2.0f;
     static const float TRANSITION_DURATION = 0.75f;
+
+    // Prevents the generator from putting the entry to the next chunk too far down
     static const int MAX_FORWARD_DROP_ROWS = 6;
     static const float WARNING_FLASH_SPEED = 10.0f;
 
-    // Floor-is-lava tuning
+    // "Floor-is-Lava" mechanic tuning
     static const float PLATFORM_STAND_LIMIT = 0.95f;
     static const int PLATFORM_BLINK_COUNT = 3;
     static const float PLATFORM_BLINK_INTERVAL = 0.12f;
     static const float PLATFORM_WARNING_WINDOW = PLATFORM_BLINK_COUNT * PLATFORM_BLINK_INTERVAL;
     static const float PLATFORM_RESPAWN_TIME = 2.2f;
     static const float PLATFORM_STAND_EPSILON_Y = 10.0f;
+
+    // Helper Math & Logic
 
     static int ClampRow(int row)
     {
@@ -128,10 +147,7 @@ namespace
     static std::string Trim(const std::string& input)
     {
         const size_t start = input.find_first_not_of(" \t\r\n");
-        if (start == std::string::npos) {
-            return std::string();
-        }
-
+        if (start == std::string::npos) return std::string();
         const size_t end = input.find_last_not_of(" \t\r\n");
         return input.substr(start, (end - start) + 1);
     }
@@ -157,12 +173,11 @@ namespace
     static void RebuildCollisionRectsFromActivePlatforms()
     {
         gCollisionRects.clear();
-
         for (size_t i = 0; i < gActivePlatforms.size(); ++i) {
             const Platform& platform = gActivePlatforms[i];
-            if (platform.Current_State == 0 || platform.isCollapsed) {
-                continue;
-            }
+
+            // Don't build hitboxes for collapsed platforms
+            if (platform.Current_State == 0 || platform.isCollapsed) continue;
 
             AABB bounds;
             bounds.min.x = platform.position.x - (platform.scale.x * 0.5f);
@@ -172,6 +187,8 @@ namespace
             gCollisionRects.push_back(bounds);
         }
     }
+
+    // File Parsing Logic
 
     static bool ParseChunkFile(
         const char* filePath,
@@ -195,15 +212,10 @@ namespace
 
         while (std::getline(file, line)) {
             line = Trim(line);
-            if (line.empty()) {
-                continue;
-            }
+            if (line.empty()) continue;
 
             if (readingRows) {
-                if (line == "END") {
-                    break;
-                }
-
+                if (line == "END") break;
                 outRows.push_back(line);
                 continue;
             }
@@ -217,35 +229,22 @@ namespace
                 stream >> value;
                 strncpy_s(outName, 64, value.c_str(), _TRUNCATE);
             }
-            else if (key == "WIDTH") {
-                stream >> *outWidth;
-            }
-            else if (key == "HEIGHT") {
-                stream >> *outHeight;
-            }
-            else if (key == "ENTRY_ROW") {
-                stream >> *outEntryRow;
-            }
-            else if (key == "EXIT_ROW") {
-                stream >> *outExitRow;
-            }
-            else if (key == "SPAWN_ROW") {
-                stream >> *outSpawnRow;
-            }
-            else if (key == "ROWS") {
-                readingRows = true;
-            }
+            else if (key == "WIDTH")      stream >> *outWidth;
+            else if (key == "HEIGHT")     stream >> *outHeight;
+            else if (key == "ENTRY_ROW")  stream >> *outEntryRow;
+            else if (key == "EXIT_ROW")   stream >> *outExitRow;
+            else if (key == "SPAWN_ROW")  stream >> *outSpawnRow;
+            else if (key == "ROWS")       readingRows = true;
         }
 
+        // Data Validation
         if (*outWidth != CHUNK_WIDTH || *outHeight != CHUNK_HEIGHT) {
-            std::printf("WARNING: Chunk file %s has invalid size metadata. Expected %dx%d.\n",
-                filePath, CHUNK_WIDTH, CHUNK_HEIGHT);
+            std::printf("WARNING: Chunk file %s has invalid size metadata. Expected %dx%d.\n", filePath, CHUNK_WIDTH, CHUNK_HEIGHT);
             return false;
         }
 
         if ((int)outRows.size() != CHUNK_HEIGHT) {
-            std::printf("WARNING: Chunk file %s has %d rows. Expected %d.\n",
-                filePath, (int)outRows.size(), CHUNK_HEIGHT);
+            std::printf("WARNING: Chunk file %s has %d rows. Expected %d.\n", filePath, (int)outRows.size(), CHUNK_HEIGHT);
             return false;
         }
 
@@ -254,7 +253,6 @@ namespace
                 std::printf("WARNING: Chunk file %s row %d has invalid width.\n", filePath, row);
                 return false;
             }
-
             for (int col = 0; col < CHUNK_WIDTH; ++col) {
                 if (outRows[row][col] != '0' && outRows[row][col] != '1') {
                     std::printf("WARNING: Chunk file %s row %d contains invalid character.\n", filePath, row);
@@ -262,17 +260,11 @@ namespace
                 }
             }
         }
-
         return true;
     }
 
-    static void AddFallbackChunk(
-        const char* name,
-        int entryRow,
-        int exitRow,
-        int spawnRow,
-        const char* const* phaseARows,
-        const char* const* phaseBRows)
+    // Harcoded chunks in case the text files fail to load or are missing
+    static void AddFallbackChunk(const char* name, int entryRow, int exitRow, int spawnRow, const char* const* phaseARows, const char* const* phaseBRows)
     {
         ChunkDefinition chunk{};
         std::memset(chunk.name, 0, sizeof(chunk.name));
@@ -287,7 +279,6 @@ namespace
             chunk.phaseARows.push_back(phaseARows[i]);
             chunk.phaseBRows.push_back(phaseBRows[i]);
         }
-
         gChunkLibrary.push_back(chunk);
     }
 
@@ -307,7 +298,6 @@ namespace
             "000000000000000000000000",
             "000000000000000000000000"
         };
-
         static const char* chunk01B[CHUNK_HEIGHT] = {
             "000000000000000000000000",
             "000000000000000000000000",
@@ -322,7 +312,6 @@ namespace
             "000000000000000000000000",
             "000000000000000000000000"
         };
-
         static const char* chunk02A[CHUNK_HEIGHT] = {
             "000000000000000000000000",
             "000000000000000000000000",
@@ -337,7 +326,6 @@ namespace
             "000000000000000000000000",
             "000000000000000000000000"
         };
-
         static const char* chunk02B[CHUNK_HEIGHT] = {
             "000000000000000000000000",
             "000000000000000000000000",
@@ -359,8 +347,7 @@ namespace
 
     static void LoadChunkLibraryFromFiles()
     {
-        struct ChunkFilePair
-        {
+        struct ChunkFilePair {
             const char* baseName;
             const char* phaseAPath;
             const char* phaseBPath;
@@ -379,29 +366,10 @@ namespace
             std::vector<std::string> rowsA;
             std::vector<std::string> rowsB;
 
-            const bool loadedA = ParseChunkFile(
-                chunkFiles[i].phaseAPath,
-                phaseAName,
-                &widthA,
-                &heightA,
-                &entryA,
-                &exitA,
-                &spawnA,
-                rowsA);
+            const bool loadedA = ParseChunkFile(chunkFiles[i].phaseAPath, phaseAName, &widthA, &heightA, &entryA, &exitA, &spawnA, rowsA);
+            const bool loadedB = ParseChunkFile(chunkFiles[i].phaseBPath, phaseBName, &widthB, &heightB, &entryB, &exitB, &spawnB, rowsB);
 
-            const bool loadedB = ParseChunkFile(
-                chunkFiles[i].phaseBPath,
-                phaseBName,
-                &widthB,
-                &heightB,
-                &entryB,
-                &exitB,
-                &spawnB,
-                rowsB);
-
-            if (!loadedA || !loadedB) {
-                continue;
-            }
+            if (!loadedA || !loadedB) continue;
 
             ChunkDefinition chunk{};
             std::memset(chunk.name, 0, sizeof(chunk.name));
@@ -422,11 +390,11 @@ namespace
         }
     }
 
+    // World Generation & Setup
+
     static const ChunkDefinition* GetChunkDefinition(int chunkIndex)
     {
-        if (chunkIndex < 0 || chunkIndex >= (int)gChunkLibrary.size()) {
-            return nullptr;
-        }
+        if (chunkIndex < 0 || chunkIndex >= (int)gChunkLibrary.size()) return nullptr;
         return &gChunkLibrary[chunkIndex];
     }
 
@@ -434,19 +402,17 @@ namespace
     {
         static const std::vector<std::string> emptyRows;
         const ChunkDefinition* chunk = GetChunkDefinition(chunkIndex);
-        if (!chunk) {
-            return emptyRows;
-        }
+        if (!chunk) return emptyRows;
         return usePhaseA ? chunk->phaseARows : chunk->phaseBRows;
     }
 
+    // Check if the exit row of the previous chunk aligns reasonably well 
+    // with the entry row of the next chunk (so the jump is possible).
     static bool IsForwardCompatible(int fromChunkIndex, int toChunkIndex)
     {
         const ChunkDefinition* fromChunk = GetChunkDefinition(fromChunkIndex);
         const ChunkDefinition* toChunk = GetChunkDefinition(toChunkIndex);
-        if (!fromChunk || !toChunk) {
-            return false;
-        }
+        if (!fromChunk || !toChunk) return false;
 
         const int exitRow = ClampRow(fromChunk->exitRow);
         const int entryRow = ClampRow(toChunk->entryRow);
@@ -462,11 +428,7 @@ namespace
                 compatible.push_back(i);
             }
         }
-
-        if (compatible.empty()) {
-            return (gChunkLibrary.empty() ? 0 : rand() % (int)gChunkLibrary.size());
-        }
-
+        if (compatible.empty()) return (gChunkLibrary.empty() ? 0 : rand() % (int)gChunkLibrary.size());
         return compatible[rand() % (int)compatible.size()];
     }
 
@@ -478,22 +440,14 @@ namespace
                 compatible.push_back(i);
             }
         }
-
-        if (compatible.empty()) {
-            return (gChunkLibrary.empty() ? 0 : rand() % (int)gChunkLibrary.size());
-        }
-
+        if (compatible.empty()) return (gChunkLibrary.empty() ? 0 : rand() % (int)gChunkLibrary.size());
         return compatible[rand() % (int)compatible.size()];
     }
 
     static void AddPlatformRect(
         std::vector<Platform>& outPlatforms,
         std::vector<AABB>& outCollisionRects,
-        float centerX,
-        float centerY,
-        float width,
-        float height,
-        bool isTimedPlatform)
+        float centerX, float centerY, float width, float height, bool isTimedPlatform)
     {
         Platform platform{};
         platform.Current_State = 1;
@@ -520,6 +474,7 @@ namespace
         }
     }
 
+    // Parses a specific Phase (A or B) of the current chunk window and generates physical platforms
     static void BuildWorldForPhase(
         bool usePhaseA,
         std::vector<Platform>& outPlatforms,
@@ -535,51 +490,48 @@ namespace
         for (int chunkSlot = 0; chunkSlot < (int)gChunkWindow.size(); ++chunkSlot) {
             const ChunkInstance& instance = gChunkWindow[chunkSlot];
             const ChunkDefinition* activeChunk = GetChunkDefinition(instance.chunkIndex);
-            if (!activeChunk) {
-                continue;
-            }
+            if (!activeChunk) continue;
 
             const std::vector<std::string>& rows = GetRowsForChunk(instance.chunkIndex, usePhaseA);
-            if (rows.empty()) {
-                continue;
-            }
+            if (rows.empty()) continue;
 
+            // Generate hazard drop columns based on the full width
             for (int col = 0; col < activeChunk->width; ++col) {
                 outHazardColumns.push_back(TileCenterX(instance.centerX, col));
             }
 
+            // Generate platforms by merging horizontal runs of '1's into single large rectangles
             for (int row = 0; row < activeChunk->height; ++row) {
                 int runStart = -1;
-
                 for (int col = 0; col <= activeChunk->width; ++col) {
                     const bool isSolid = (col < activeChunk->width) && (rows[row][col] == '1');
 
+                    // Found start of platform
                     if (isSolid && runStart < 0) {
                         runStart = col;
                     }
 
+                    // Reached end of platform run, generate the physics rect
                     if ((!isSolid || col == activeChunk->width) && runStart >= 0) {
                         const int runEnd = col - 1;
                         const int tileCount = (runEnd - runStart) + 1;
                         const float width = tileCount * TILE_WIDTH;
                         const float centerX = instance.centerX + CHUNK_LEFT_X + ((float)runStart * TILE_WIDTH) + (width * 0.5f);
                         const float centerY = TileCenterY(row);
+
                         AddPlatformRect(outPlatforms, outCollisionRects, centerX, centerY, width, TILE_HEIGHT, true);
                         runStart = -1;
                     }
                 }
             }
 
+            // Find safe anchor points for spawning pickups (must have empty space above them)
             for (int row = 0; row < activeChunk->height; ++row) {
                 for (int col = 0; col < activeChunk->width; ++col) {
-                    if (rows[row][col] != '1') {
-                        continue;
-                    }
+                    if (rows[row][col] != '1') continue;
 
                     const bool emptyAbove = (row == 0) || (rows[row - 1][col] == '0');
-                    if (!emptyAbove) {
-                        continue;
-                    }
+                    if (!emptyAbove) continue;
 
                     AEVec2 anchor;
                     anchor.x = TileCenterX(instance.centerX, col);
@@ -618,12 +570,17 @@ namespace
         BuildWorldForPhase(targetPhaseIsA, gTargetPlatforms, gTargetCollisionRects, gTargetPickupAnchors, gTargetHazardColumns);
     }
 
+    // Phase Transition Animation Logic
+
+    // Calculate how "similar" two platforms are to decide if we should lerp between them.
     static float PlatformMatchCost(const Platform& a, const Platform& b)
     {
         const float dx = std::fabs(a.position.x - b.position.x);
         const float dy = std::fabs(a.position.y - b.position.y);
         const float dw = std::fabs(a.scale.x - b.scale.x);
         const float dh = std::fabs(a.scale.y - b.scale.y);
+
+        // Weight Y changes heavily so platforms mostly slide horizontally instead of teleporting vertically
         return dx + (dy * 4.0f) + dw + dh;
     }
 
@@ -635,13 +592,12 @@ namespace
             NearlyEqual(a.scale.y, b.scale.y, 1.0f);
     }
 
+    // Ensures that if a platform was collapsed or stood on in Phase A, it keeps that state in Phase B
     static void PreserveRuntimeStateForMatchedPlatforms(std::vector<Platform>& finalPlatforms)
     {
         for (int i = 0; i < (int)gAnimatedPlatforms.size(); ++i) {
             const AnimatedPlatform& animated = gAnimatedPlatforms[i];
-            if (!animated.hasStart || !animated.hasEnd) {
-                continue;
-            }
+            if (!animated.hasStart || !animated.hasEnd) continue;
 
             for (int j = 0; j < (int)finalPlatforms.size(); ++j) {
                 if (PlatformsEquivalent(finalPlatforms[j], animated.endPlatform)) {
@@ -656,6 +612,8 @@ namespace
         }
     }
 
+    // Pairs up platforms from current phase to target phase.
+    // Generates "Ghost" platforms for targets that have no match, and shrinking animations for sources that disappear.
     static void BuildTransitionPlan()
     {
         gAnimatedPlatforms.clear();
@@ -671,12 +629,8 @@ namespace
             float bestCost = 1000000.0f;
 
             for (int targetIndex = 0; targetIndex < (int)gTargetPlatforms.size(); ++targetIndex) {
-                if (targetUsed[targetIndex]) {
-                    continue;
-                }
-                if (gTargetPlatforms[targetIndex].Current_State == 0) {
-                    continue;
-                }
+                if (targetUsed[targetIndex]) continue;
+                if (gTargetPlatforms[targetIndex].Current_State == 0) continue;
 
                 const float matchCost = PlatformMatchCost(sourcePlatform, gTargetPlatforms[targetIndex]);
                 if (matchCost < bestCost) {
@@ -702,6 +656,7 @@ namespace
                 }
             }
             else {
+                // Platform will disappear, shrink it out
                 AnimatedPlatform animated;
                 animated.startPlatform = sourcePlatform;
                 animated.endPlatform = sourcePlatform;
@@ -712,10 +667,9 @@ namespace
             }
         }
 
+        // Target platforms that had no match will pop in
         for (int targetIndex = 0; targetIndex < (int)gTargetPlatforms.size(); ++targetIndex) {
-            if (targetUsed[targetIndex] || gTargetPlatforms[targetIndex].Current_State == 0) {
-                continue;
-            }
+            if (targetUsed[targetIndex] || gTargetPlatforms[targetIndex].Current_State == 0) continue;
 
             AnimatedPlatform animated;
             animated.startPlatform = gTargetPlatforms[targetIndex];
@@ -729,10 +683,7 @@ namespace
 
     static void BeginPhaseWarning()
     {
-        if (gPhaseState != PHASE_STATE_STABLE || gChunkLibrary.empty()) {
-            return;
-        }
-
+        if (gPhaseState != PHASE_STATE_STABLE || gChunkLibrary.empty()) return;
         BuildTargetPhaseWorld(!gIsPhaseA);
         BuildTransitionPlan();
         gPhaseState = PHASE_STATE_WARNING;
@@ -757,10 +708,7 @@ namespace
 
     static void StartPhaseTransition()
     {
-        if (gPhaseState != PHASE_STATE_WARNING) {
-            return;
-        }
-
+        if (gPhaseState != PHASE_STATE_WARNING) return;
         gPhaseState = PHASE_STATE_TRANSITION;
         gTransitionTimer = 0.0f;
     }
@@ -782,7 +730,7 @@ namespace
                 current = LerpPlatform(animated.startPlatform, animated.endPlatform, t);
                 gActivePlatforms.push_back(current);
             }
-            else if (animated.hasStart && !animated.hasEnd) {
+            else if (animated.hasStart && !animated.hasEnd) { // Disappearing
                 current = animated.startPlatform;
                 current.scale.x = animated.startPlatform.scale.x * (1.0f - t);
                 current.scale.y = animated.startPlatform.scale.y * (1.0f - (t * 0.5f));
@@ -790,7 +738,7 @@ namespace
                     gActivePlatforms.push_back(current);
                 }
             }
-            else if (!animated.hasStart && animated.hasEnd) {
+            else if (!animated.hasStart && animated.hasEnd) { // Appearing
                 current = animated.endPlatform;
                 current.scale.x = animated.endPlatform.scale.x * t;
                 current.scale.y = animated.endPlatform.scale.y * (0.5f + (0.5f * t));
@@ -803,14 +751,12 @@ namespace
                 }
             }
         }
-
         RebuildCollisionRectsFromActivePlatforms();
     }
 
     static void FinishPhaseTransition()
     {
         gIsPhaseA = !gIsPhaseA;
-
         std::vector<Platform> finalPlatforms = gTargetPlatforms;
         PreserveRuntimeStateForMatchedPlatforms(finalPlatforms);
 
@@ -822,12 +768,13 @@ namespace
         ClearPhaseTransitionData();
     }
 
+    // Endless Streaming Window Logic
+
+    // Sets up the initial 3 chunks (Behind Player, Current, Ahead of Player)
     static void BuildInitialWindow()
     {
         gChunkWindow.clear();
-        if (gChunkLibrary.empty()) {
-            return;
-        }
+        if (gChunkLibrary.empty()) return;
 
         const int currentIndex = rand() % (int)gChunkLibrary.size();
         const int previousIndex = ChooseBackwardCompatibleChunk(currentIndex);
@@ -842,11 +789,10 @@ namespace
         gChunkWindow.push_back(nextChunk);
     }
 
+    // Pops the leftmost chunk and appends a new compatible chunk on the right.
     static void ShiftWindowForward()
     {
-        if (gChunkWindow.size() < 3) {
-            return;
-        }
+        if (gChunkWindow.size() < 3) return;
 
         gChunkWindow.erase(gChunkWindow.begin());
 
@@ -860,15 +806,11 @@ namespace
         }
     }
 
+    // Called every frame to check if player moved far enough to trigger a shift.
     static void MaintainStreamingWindow(float playerX)
     {
-        if (gChunkWindow.size() < 3) {
-            return;
-        }
-
-        if (gPhaseState != PHASE_STATE_STABLE) {
-            return;
-        }
+        if (gChunkWindow.size() < 3) return;
+        if (gPhaseState != PHASE_STATE_STABLE) return; // Lock streaming during transitions
 
         const ChunkInstance& currentChunk = gChunkWindow[1];
         const float currentRightEdge = currentChunk.centerX + (CHUNK_WORLD_WIDTH * 0.5f);
@@ -878,37 +820,33 @@ namespace
         }
     }
 
+    // Game Logic
+
     static bool IsPlayerStandingOnPlatform(const Platform& platform, const AABB& playerAABB)
     {
-        if (platform.Current_State == 0 || platform.isCollapsed || platform.isTimedPlatform == 0) {
-            return false;
-        }
-
-        if (!hamster.isGrounded) {
-            return false;
-        }
+        if (platform.Current_State == 0 || platform.isCollapsed || platform.isTimedPlatform == 0) return false;
+        if (!hamster.isGrounded) return false;
 
         const float platformTop = platform.position.y + (platform.scale.y * 0.5f);
         const bool feetNearTop = std::fabs(playerAABB.min.y - platformTop) <= PLATFORM_STAND_EPSILON_Y;
+
+        // Ensure hamster is actually horizontally within the platform bounds
         const bool overlapX = (playerAABB.max.x > (platform.position.x - (platform.scale.x * 0.5f) + 4.0f)) &&
             (playerAABB.min.x < (platform.position.x + (platform.scale.x * 0.5f) - 4.0f));
 
         return feetNearTop && overlapX;
     }
 
+    // Handles the "Floor-is-lava" collapse mechanic
     static void UpdateTimedPlatforms(float dt)
     {
-        if (gPhaseState != PHASE_STATE_STABLE) {
-            return;
-        }
-
-        if (gActivePlatforms.empty()) {
-            return;
-        }
+        if (gPhaseState != PHASE_STATE_STABLE) return;
+        if (gActivePlatforms.empty()) return;
 
         const AABB playerAABB = Player_GetAABB(&hamster);
         int standingIndex = -1;
 
+        // Detect which platform the player is currently on
         for (int i = 0; i < (int)gActivePlatforms.size(); ++i) {
             if (IsPlayerStandingOnPlatform(gActivePlatforms[i], playerAABB)) {
                 standingIndex = i;
@@ -916,15 +854,14 @@ namespace
             }
         }
 
+        // Increment timers and collapse if limit exceeded
         for (int i = 0; i < (int)gActivePlatforms.size(); ++i) {
             Platform& platform = gActivePlatforms[i];
-            if (platform.isTimedPlatform == 0) {
-                continue;
-            }
+            if (platform.isTimedPlatform == 0) continue;
 
             if (platform.isCollapsed) {
                 platform.respawnTimer -= dt;
-                if (platform.respawnTimer <= 0.0f) {
+                if (platform.respawnTimer <= 0.0f) { // Time to respawn
                     platform.isCollapsed = 0;
                     platform.Current_State = 1;
                     platform.respawnTimer = 0.0f;
@@ -935,7 +872,7 @@ namespace
 
             if (i == standingIndex) {
                 platform.standTimer += dt;
-                if (platform.standTimer >= PLATFORM_STAND_LIMIT) {
+				if (platform.standTimer >= PLATFORM_STAND_LIMIT) { // Too slow, collapse the platform
                     platform.isCollapsed = 1;
                     platform.Current_State = 0;
                     platform.respawnTimer = PLATFORM_RESPAWN_TIME;
@@ -949,18 +886,13 @@ namespace
 
     static void DrawSinglePlatform(const Platform& platform, float alpha, float multiplyR, float multiplyG, float multiplyB)
     {
-        if (!pMeshPlatform || platform.Current_State == 0 || platform.isCollapsed) {
-            return;
-        }
+        if (!pMeshPlatform || platform.Current_State == 0 || platform.isCollapsed) return;
 
         AEGfxTextureSet(platform.pTex, 0, 0);
         AEGfxSetColorToMultiply(multiplyR, multiplyG, multiplyB, 1.0f);
         AEGfxSetTransparency(alpha);
 
-        AEMtx33 scale;
-        AEMtx33 rot;
-        AEMtx33 trans;
-        AEMtx33 result;
+        AEMtx33 scale, rot, trans, result;
         AEMtx33Scale(&scale, platform.scale.x, platform.scale.y);
         AEMtx33Rot(&rot, platform.rotation);
         AEMtx33Trans(&trans, platform.position.x, platform.position.y);
@@ -974,13 +906,13 @@ namespace
     static bool ShouldFlashWarningPlatform(int sourceIndex)
     {
         for (int i = 0; i < (int)gWarningFlashSourceIndices.size(); ++i) {
-            if (gWarningFlashSourceIndices[i] == sourceIndex) {
-                return true;
-            }
+            if (gWarningFlashSourceIndices[i] == sourceIndex) return true;
         }
         return false;
     }
 }
+
+// System Functions
 
 void ChunkMap_Load()
 {
@@ -1009,6 +941,8 @@ void ChunkMap_Init()
     gPhaseState = PHASE_STATE_STABLE;
     gPhaseTimer = 0.0f;
     ClearPhaseTransitionData();
+
+    // Setup initial 3-chunk window and spawn collision
     BuildInitialWindow();
     BuildCurrentPhaseWorld();
     RebuildCollisionRectsFromActivePlatforms();
@@ -1016,14 +950,14 @@ void ChunkMap_Init()
 
 void ChunkMap_Update(float dt, float playerX)
 {
-    if (dt < 0.0f) {
-        dt = 0.0f;
-    }
+    if (dt < 0.0f) dt = 0.0f;
 
     if (!gChunkLibrary.empty()) {
         if (gPhaseState == PHASE_STATE_STABLE) {
             gPhaseTimer += dt;
             UpdateTimedPlatforms(dt);
+
+            // Time's up, trigger the Phase warning
             if (gPhaseTimer >= GetStableDuration()) {
                 BeginPhaseWarning();
             }
@@ -1043,26 +977,24 @@ void ChunkMap_Update(float dt, float playerX)
         }
     }
 
+    // Keep generating new chunks ahead of the player as they run right
     MaintainStreamingWindow(playerX);
 }
 
 void ChunkMap_Draw()
 {
-    if (!pMeshPlatform) {
-        return;
-    }
+    if (!pMeshPlatform) return;
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
+    // Render Phase Warning (Blinking Red)
     if (gPhaseState == PHASE_STATE_WARNING) {
         const float pulse = 0.65f + (0.35f * (0.5f + 0.5f * sinf(gWarningTimer * WARNING_FLASH_SPEED)));
 
         for (int i = 0; i < (int)gActivePlatforms.size(); ++i) {
-            if (gActivePlatforms[i].Current_State == 0 || gActivePlatforms[i].isCollapsed) {
-                continue;
-            }
+            if (gActivePlatforms[i].Current_State == 0 || gActivePlatforms[i].isCollapsed) continue;
 
             if (ShouldFlashWarningPlatform(i)) {
                 DrawSinglePlatform(gActivePlatforms[i], 1.0f, 1.0f, pulse, pulse);
@@ -1072,10 +1004,12 @@ void ChunkMap_Draw()
             }
         }
 
+        // Draw translucent "Ghost" blocks showing where platforms are about to appear
         for (int i = 0; i < (int)gWarningGhostPlatforms.size(); ++i) {
             DrawSinglePlatform(gWarningGhostPlatforms[i], 0.25f + (0.15f * pulse), 0.7f, 1.0f, 0.7f);
         }
     }
+    // Render Phase Transition (Lerping)
     else if (gPhaseState == PHASE_STATE_TRANSITION) {
         const float t = (TRANSITION_DURATION > 0.0f) ? (gTransitionTimer / TRANSITION_DURATION) : 1.0f;
 
@@ -1086,7 +1020,7 @@ void ChunkMap_Draw()
                 Platform current = LerpPlatform(animated.startPlatform, animated.endPlatform, t);
                 DrawSinglePlatform(current, 1.0f, 1.0f, 1.0f, 1.0f);
             }
-            else if (animated.hasStart && !animated.hasEnd) {
+            else if (animated.hasStart && !animated.hasEnd) { // Shrinking away
                 Platform current = animated.startPlatform;
                 current.scale.x = animated.startPlatform.scale.x * (1.0f - t);
                 current.scale.y = animated.startPlatform.scale.y * (1.0f - (t * 0.5f));
@@ -1096,7 +1030,7 @@ void ChunkMap_Draw()
                     DrawSinglePlatform(current, 1.0f - t, 1.0f, 0.8f, 0.8f);
                 }
             }
-            else if (!animated.hasStart && animated.hasEnd) {
+            else if (!animated.hasStart && animated.hasEnd) { // Growing in
                 Platform current = animated.endPlatform;
                 current.scale.x = animated.endPlatform.scale.x * t;
                 current.scale.y = animated.endPlatform.scale.y * (0.5f + (0.5f * t));
@@ -1108,12 +1042,12 @@ void ChunkMap_Draw()
             }
         }
     }
+    // Normal Gameplay Rendering
     else {
         for (int i = 0; i < (int)gActivePlatforms.size(); ++i) {
-            if (gActivePlatforms[i].Current_State == 0 || gActivePlatforms[i].isCollapsed) {
-                continue;
-            }
+            if (gActivePlatforms[i].Current_State == 0 || gActivePlatforms[i].isCollapsed) continue;
 
+            // Flash red rapidly if the platform is about to break under the player
             if (gActivePlatforms[i].isTimedPlatform) {
                 const float warningStart = PLATFORM_STAND_LIMIT - PLATFORM_WARNING_WINDOW;
 
@@ -1130,7 +1064,6 @@ void ChunkMap_Draw()
                     continue;
                 }
             }
-
             DrawSinglePlatform(gActivePlatforms[i], 1.0f, 1.0f, 1.0f, 1.0f);
         }
     }
@@ -1160,11 +1093,11 @@ void ChunkMap_Unload()
     }
 }
 
+// Public Interface
+
 const Platform* ChunkMap_GetPlatforms()
 {
-    if (gActivePlatforms.empty()) {
-        return nullptr;
-    }
+    if (gActivePlatforms.empty()) return nullptr;
     return &gActivePlatforms[0];
 }
 
@@ -1192,21 +1125,15 @@ void ChunkMap_GetCollisionRectsNear(const AABB& area, std::vector<AABB>& outRect
 
 bool ChunkMap_GetRandomSpawnPlatformPosition(float* outX, float* outY)
 {
-    if (!outX || !outY) {
-        return false;
-    }
+    if (!outX || !outY) return false;
 
     std::vector<int> candidates;
     for (int i = 0; i < (int)gActivePlatforms.size(); ++i) {
-        if (gActivePlatforms[i].Current_State == 0 || gActivePlatforms[i].isCollapsed) {
-            continue;
-        }
+        if (gActivePlatforms[i].Current_State == 0 || gActivePlatforms[i].isCollapsed) continue;
         candidates.push_back(i);
     }
 
-    if (candidates.empty()) {
-        return false;
-    }
+    if (candidates.empty()) return false;
 
     const int index = candidates[rand() % (int)candidates.size()];
     const Platform& platform = gActivePlatforms[index];
@@ -1217,9 +1144,7 @@ bool ChunkMap_GetRandomSpawnPlatformPosition(float* outX, float* outY)
 
 bool ChunkMap_GetRandomHazardSpawnX(float* outX)
 {
-    if (!outX || gHazardColumns.empty()) {
-        return false;
-    }
+    if (!outX || gHazardColumns.empty()) return false;
 
     const int index = rand() % (int)gHazardColumns.size();
     *outX = gHazardColumns[index];
@@ -1228,43 +1153,33 @@ bool ChunkMap_GetRandomHazardSpawnX(float* outX)
 
 bool ChunkMap_GetPlayerSpawnPosition(float* outX, float* outY)
 {
-    if (!outX || !outY || gChunkWindow.size() < 2) {
-        return false;
-    }
+    if (!outX || !outY || gChunkWindow.size() < 2) return false;
 
     const ChunkInstance& currentChunkInstance = gChunkWindow[1];
     const ChunkDefinition* activeChunk = GetChunkDefinition(currentChunkInstance.chunkIndex);
-    if (!activeChunk) {
-        return false;
-    }
+    if (!activeChunk) return false;
 
     const std::vector<std::string>& rows = GetRowsForChunk(currentChunkInstance.chunkIndex, gIsPhaseA);
-    if (rows.empty()) {
-        return false;
-    }
+    if (rows.empty()) return false;
 
     int spawnRow = ClampRow(activeChunk->spawnRow);
 
+    // Look for a valid '1' block in the specified spawn row
     for (int col = 0; col < activeChunk->width; ++col) {
-        if (rows[spawnRow][col] != '1') {
-            continue;
-        }
+        if (rows[spawnRow][col] != '1') continue;
 
         *outX = TileCenterX(currentChunkInstance.centerX, col);
         *outY = TileCenterY(spawnRow) + (TILE_HEIGHT * 0.5f) + PLAYER_SPAWN_OFFSET_Y;
         return true;
     }
 
+    // Fallback: Just spawn on top of the highest valid tile we can find
     for (int row = activeChunk->height - 1; row >= 0; --row) {
         for (int col = 0; col < activeChunk->width; ++col) {
-            if (rows[row][col] != '1') {
-                continue;
-            }
+            if (rows[row][col] != '1') continue;
 
             const bool emptyAbove = (row == 0) || (rows[row - 1][col] == '0');
-            if (!emptyAbove) {
-                continue;
-            }
+            if (!emptyAbove) continue;
 
             *outX = TileCenterX(currentChunkInstance.centerX, col);
             *outY = TileCenterY(row) + (TILE_HEIGHT * 0.5f) + PLAYER_SPAWN_OFFSET_Y;
@@ -1277,9 +1192,7 @@ bool ChunkMap_GetPlayerSpawnPosition(float* outX, float* outY)
 
 void ChunkMap_ForcePhase(bool usePhaseA)
 {
-    if (gChunkLibrary.empty()) {
-        return;
-    }
+    if (gChunkLibrary.empty()) return;
 
     gIsPhaseA = usePhaseA;
     gPhaseState = PHASE_STATE_STABLE;
@@ -1312,15 +1225,12 @@ float ChunkMap_GetPhaseTimer()
     if (gPhaseState == PHASE_STATE_TRANSITION) {
         return GetStableDuration() + WARNING_DURATION + gTransitionTimer;
     }
-
     return gPhaseTimer;
 }
 
 float ChunkMap_GetPhaseWarningTimeRemaining()
 {
-    if (gPhaseState != PHASE_STATE_WARNING) {
-        return 0.0f;
-    }
+    if (gPhaseState != PHASE_STATE_WARNING) return 0.0f;
 
     const float remaining = WARNING_DURATION - gWarningTimer;
     return (remaining > 0.0f) ? remaining : 0.0f;
@@ -1328,9 +1238,7 @@ float ChunkMap_GetPhaseWarningTimeRemaining()
 
 float ChunkMap_GetPhaseTransitionProgress()
 {
-    if (gPhaseState != PHASE_STATE_TRANSITION || TRANSITION_DURATION <= 0.0f) {
-        return 0.0f;
-    }
+    if (gPhaseState != PHASE_STATE_TRANSITION || TRANSITION_DURATION <= 0.0f) return 0.0f;
 
     float progress = gTransitionTimer / TRANSITION_DURATION;
     if (progress < 0.0f) progress = 0.0f;
