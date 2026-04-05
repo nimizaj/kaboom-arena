@@ -38,17 +38,14 @@ namespace
     enum TransitionState { TRANS_NONE, TRANS_IN, TRANS_OUT };
     static TransitionState currentTransition = TRANS_NONE;
     static float transitionTimer = 0.0f;
-
-    // ---> TWEAKED: Slowed down from 1.0f to 2.5f seconds
     static const float TRANSITION_DURATION = 2.5f;
     static float irisRadius = 0.0f;
 
-    // Generates a massive black square with a perfect circle cut out of the middle
     static AEGfxVertexList* CreateIrisMesh(unsigned int color) {
         AEGfxMeshStart();
-        int segments = 40; // High poly for a perfectly smooth circle
+        int segments = 40;
         float innerR = 0.5f;
-        float outerR = 2000.0f; // Massive outer bleed to cover the whole screen when scaled
+        float outerR = 2000.0f;
 
         for (int i = 0; i < segments; i++) {
             float theta1 = ((float)i / segments) * 2.0f * PI;
@@ -73,18 +70,14 @@ namespace
     static float WorldToUiX(float worldX)
     {
         const float halfW = (float)AEGfxGetWindowWidth() * 0.5f;
-        if (halfW <= 0.0f) {
-            return 0.0f;
-        }
+        if (halfW <= 0.0f) return 0.0f;
         return (worldX - Camera_GetX()) / halfW;
     }
 
     static float WorldToUiY(float worldY)
     {
         const float halfH = (float)AEGfxGetWindowHeight() * 0.5f;
-        if (halfH <= 0.0f) {
-            return 0.0f;
-        }
+        if (halfH <= 0.0f) return 0.0f;
         return (worldY - Camera_GetY()) / halfH;
     }
 
@@ -127,7 +120,7 @@ void Level1_Load()
     Debug_Load();
 
     // --- Load Transition Meshes ---
-    pMeshIris = CreateIrisMesh(0xFF000000); // Solid black mask
+    pMeshIris = CreateIrisMesh(0xFF000000);
 
     AEGfxMeshStart();
     AEGfxTriAdd(-0.5f, -0.5f, 0xFF000000, 0, 0, 0.5f, -0.5f, 0xFF000000, 0, 0, -0.5f, 0.5f, 0xFF000000, 0, 0);
@@ -192,15 +185,6 @@ void Level1_Update()
         }
     }
 
-    // CHECK FOR DEATH IMMEDIATELY
-    bool isDead = (!hamster.isFlying && hamster.position.y < -600.0f) || (hamster.lives <= 0);
-
-    // If dead, trigger the shrink animation instead of instantly ending the game!
-    if (isDead && currentTransition != TRANS_OUT) {
-        currentTransition = TRANS_OUT;
-        transitionTimer = 0.0f;
-    }
-
     // ==========================================
     // ---> THE FREEZE: ONLY UPDATE GAMEPLAY IF ALIVE <---
     // ==========================================
@@ -236,16 +220,29 @@ void Level1_Update()
         hamster.score = (float)Score_GetCurrent() + (float)gBonusScore;
 
         if (!showDebugHitboxes && Hazard_CheckPlayerCollision(playerAABB)) {
-            if (hamster.invincibilityTimer <= 0.0f) {
-                SFX_Play(SFX_HIT, 1.0f);
-                Player_TakeDamage(&hamster, 1, 0.0f);
-            }
+            SFX_Play(SFX_HIT);
+            Player_TakeDamage(&hamster, 1, 0.0f);
         }
 
         if (hamster.justTookDamage) {
             Camera_AddShake(0.4f);
             hitFlashTimer = FLASH_DURATION;
             hamster.justTookDamage = 0;
+        }
+
+        // ==========================================
+        // --- DEATH CHECK & INSTANT-GAMEOVER INTERCEPT ---
+        // ==========================================
+        // Check for death immediately after collisions are resolved
+        bool isDead = (!hamster.isFlying && hamster.position.y < -600.0f) || (hamster.lives <= 0);
+
+        if (isDead) {
+            currentTransition = TRANS_OUT;
+            transitionTimer = 0.0f;
+
+            // CRITICAL FIX: If Player.cpp tries to automatically force the game over screen 
+            // when lives hit 0, we intercept and cancel it here so our animation can play!
+            nextState = currentState;
         }
     }
 
@@ -266,7 +263,7 @@ void Level1_Update()
         float progress = transitionTimer / TRANSITION_DURATION;
         if (progress > 1.0f) {
             progress = 1.0f;
-            nextState = GS_GAMEOVER; // Transition finished, swap states!
+            nextState = GS_GAMEOVER; // Transition finished, NOW swap states!
         }
         irisRadius = (1.0f - sinf(progress * PI * 0.5f)) * 1500.0f;
     }
@@ -334,11 +331,9 @@ void Level1_Draw()
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
         AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-        // ---> TWEAKED: Force the color to be 100% solid pure black
         AEGfxSetColorToMultiply(0.0f, 0.0f, 0.0f, 1.0f);
         AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
 
-        // If the radius is basically 0, draw a full screen solid black rectangle
         if (irisRadius <= 2.0f) {
             AEMtx33 scale, trans, res;
             AEMtx33Scale(&scale, 4000.0f, 4000.0f);
@@ -348,7 +343,6 @@ void Level1_Draw()
             AEGfxMeshDraw(pMeshSolidBlack, AE_GFX_MDM_TRIANGLES);
         }
         else {
-            // Draw the massive mask with the hole centered directly on the hamster!
             AEMtx33 scale, trans, res;
             AEMtx33Scale(&scale, irisRadius * 2.0f, irisRadius * 2.0f);
             AEMtx33Trans(&trans, hamster.position.x, hamster.position.y);
@@ -357,7 +351,6 @@ void Level1_Draw()
             AEGfxMeshDraw(pMeshIris, AE_GFX_MDM_TRIANGLES);
         }
 
-        // Reset color state
         AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
     }
 }
@@ -372,7 +365,6 @@ void Level1_Unload()
     HamsterBall_Unload();
     Debug_Unload();
 
-    // Clean up memory
     if (pMeshIris) { AEGfxMeshFree(pMeshIris); pMeshIris = nullptr; }
     if (pMeshSolidBlack) { AEGfxMeshFree(pMeshSolidBlack); pMeshSolidBlack = nullptr; }
 }
