@@ -1,3 +1,4 @@
+//Yun Xi
 #include "GameConfig.hpp"
 
 GameModifiers activeMods = {

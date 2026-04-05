@@ -1,3 +1,4 @@
+//Yun Xi, Nichelle
 #include "Collision.hpp"
 #include <math.h>
 

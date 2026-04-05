@@ -1,3 +1,4 @@
+//Afif, Yun Xi, Yuan Ning, Nichelle
 #include "Main.hpp" 
 #include <crtdbg.h> 
 #include <math.h>

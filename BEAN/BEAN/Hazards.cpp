@@ -1,3 +1,4 @@
+//Afif, Yun Xi, Yuan Ning
 #include "Hazards.hpp"
 #include "GameConfig.hpp"
 #include "ChunkMap.hpp"
