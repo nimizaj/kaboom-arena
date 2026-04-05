@@ -9,9 +9,7 @@
 #include "SFX.hpp"
 #include "Credits.hpp"
 
-// ========================================================
-//                 GLOBAL UI CONSTANTS
-// ========================================================
+// Gloval UI Constants
 namespace {
     const float BG_R = 0.1f;
     const float BG_G = 0.1f;
@@ -96,9 +94,7 @@ namespace {
     }
 }
 
-// ========================================================
-//                 GLOBAL VARIABLES
-// ========================================================
+// Global Variables
 static s8 headerFont = -1;
 static s8 bodyFont = -1;
 
@@ -110,9 +106,7 @@ static AEGfxTexture* pTexDigiPen = nullptr;
 static bool prevHoverBack = false;
 static float creditsScrollY = 0.0f;
 
-// ========================================================
-//                 LIFECYCLE FUNCTIONS
-// ========================================================
+// Lifecycle Functions
 void Credits_Load()
 {
     normalButton = sqrMesh(normalCol);
