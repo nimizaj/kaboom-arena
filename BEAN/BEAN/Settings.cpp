@@ -40,6 +40,7 @@ const float BOB_AMPLITUDE = 5.0f;
 const int FONT_SIZE_BODY = 23;
 const int FONT_SIZE_TITLE = 70;
 const int FONT_SIZE_SUB = 19;
+const int FONT_SIZE_CFM = 23;
 const float TEXT_Y_ADJUST = -0.035f;
 const float LABEL_OFFSET_Y = 0.15f;
 
@@ -78,7 +79,9 @@ const float CONFIRM_TITLE_Y = 0.15f;
 const float CONFIRM_SUB_X = -0.35f;
 const float CONFIRM_SUB_Y = 0.05f;
 const float YES_LABEL_OFFSET_X = -0.04f;
+const float YES_LABEL_OFFSET_Y = -0.03f;
 const float NO_LABEL_OFFSET_X = -0.03f;
+const float NO_LABEL_OFFSET_Y = -0.03f; 
 
 // Dynamic Text Positioning
 const float BGM_LABEL_Y = (BGM_SLIDER_Y / SCREEN_HALF_H) + LABEL_OFFSET_Y;
@@ -87,7 +90,7 @@ const float EFFECTS_LABEL_Y = (EFFECTS_SLIDER_Y / SCREEN_HALF_H) + LABEL_OFFSET_
 // Internal Variables
 
 extern GameState nextState, currentState, prevState;
-static s8 fontBody = -1, fontTitle = -1, fontSub = -1;
+static s8 fontBody = -1, fontTitle = -1, fontSub = -1, cfmFont = -1; 
 
 // Specific meshes for the sliders so they don't stretch the rounded button corners
 static AEGfxVertexList* pMeshSliderTrack = nullptr;
@@ -97,6 +100,10 @@ static AEGfxVertexList* pMeshSliderKnob = nullptr;
 static AEGfxVertexList* pMeshBtnNormal = nullptr;
 static AEGfxVertexList* pMeshBtnHover = nullptr;
 static AEGfxVertexList* pMeshBtnBorder = nullptr;
+
+// Standard meshes for confirmation prompt buttons
+static AEGfxVertexList* normalButton = nullptr;
+static AEGfxVertexList* hoverButton = nullptr; 
 
 static AEVec2 sliderPosBGM = { 0.0f, BGM_SLIDER_Y };
 static AEVec2 sliderPosEffects = { 0.0f, EFFECTS_SLIDER_Y };
@@ -166,8 +173,8 @@ static void DrawSettingsStyledButton(AEVec2 pos, bool isHovered) {
 
 void Settings_Load() {
     // Sliders
-    pMeshSliderTrack = sqrMesh(0xFF444455);
-    pMeshSliderKnob = sqrMesh(0xFFEEEEEE);
+    pMeshSliderTrack = sqrMesh(MENU_BTN_HOVER);
+    pMeshSliderKnob = sqrMesh(MENU_BTN_NORMAL);
 
     // Rounded Buttons
     pMeshBtnNormal = CreateSettingsRoundedMesh(BTN_WIDTH, BTN_HEIGHT, BTN_RADIUS, MENU_BTN_NORMAL);
@@ -177,10 +184,13 @@ void Settings_Load() {
     // Confirmation pop-up
     confirmBoxMesh = sqrMesh(COLOR_CONFIRM_BOX);
     overlayMesh = sqrMesh(COLOR_OVERLAY);
+    normalButton = sqrMesh(normalCol);
+    hoverButton = sqrMesh(hoverCol);
 
     fontBody = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_BODY);
     fontTitle = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_TITLE);
     fontSub = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_SUB);
+    cfmFont = AEGfxCreateFont("Assets/buggy-font.ttf", FONT_SIZE_CFM);
 
     animationTime = 0.0f;
 }
@@ -303,28 +313,23 @@ void Settings_Draw() {
             // Window Box
             DrawMesh(confirmBoxMesh, { 0, 0 }, CONFIRM_BOX_W, CONFIRM_BOX_H);
 
-            // Pop-Up Buttons
-            bool hoverYes = IsHover(cursor, yesBtnPos);
-            bool hoverNo = IsHover(cursor, noBtnPos);
+            // Pop-Up Buttons (Matching MainMenu standard)
+            AEVec2 confirmCursor = GetCursorPosition();
+            DrawButton(normalButton, hoverButton, yesBtnPos, IsHover(confirmCursor, yesBtnPos));
+            DrawButton(normalButton, hoverButton, noBtnPos, IsHover(confirmCursor, noBtnPos));
 
-            AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
-            DrawSettingsStyledButton(yesBtnPos, hoverYes);
-            DrawSettingsStyledButton(noBtnPos, hoverNo);
-
-            // Pop-up Text
+            // Pop-up Text (Matching MainMenu logic)
             AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
 
-            PrintText(fontBody, "EXIT TO MENU?", CONFIRM_TITLE_X, CONFIRM_TITLE_Y, 1, 1, 1);
+            PrintText(cfmFont, "EXIT TO MENU?", CONFIRM_TITLE_X, CONFIRM_TITLE_Y, 1, 1, 1);
             PrintText(fontSub, "Current progress will be lost!", CONFIRM_SUB_X, CONFIRM_SUB_Y, 1, 0, 0);
 
-            float yesBob = hoverYes ? (sinf(animationTime * BOB_SPEED) * BOB_AMPLITUDE / SCREEN_HALF_H) : 0.0f;
-            float noBob = hoverNo ? (sinf(animationTime * BOB_SPEED) * BOB_AMPLITUDE / SCREEN_HALF_H) : 0.0f;
-
-            PrintText(fontBody, "YES", (yesBtnPos.x / SCREEN_HALF_W) + YES_LABEL_OFFSET_X, (yesBtnPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST + yesBob, 1, 1, 1);
-            PrintText(fontBody, "NO", (noBtnPos.x / SCREEN_HALF_W) + NO_LABEL_OFFSET_X, (noBtnPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST + noBob, 1, 1, 1);
+            // Print Labels in Black (0,0,0) as per MainMenu logic
+            PrintText(cfmFont, "YES", (yesBtnPos.x / SCREEN_HALF_W) + YES_LABEL_OFFSET_X, (yesBtnPos.y / SCREEN_HALF_H) + YES_LABEL_OFFSET_Y, 0, 0, 0);
+            PrintText(cfmFont, "NO", (noBtnPos.x / SCREEN_HALF_W) + NO_LABEL_OFFSET_X, (noBtnPos.y / SCREEN_HALF_H) + NO_LABEL_OFFSET_Y, 0, 0, 0);
         }
     }
-    // Main Menu Layout (Accessed directly from Menu, no "Return to Menu" button needed)
+
     else {
 
         // Draw Sliders 
@@ -366,10 +371,14 @@ void Settings_Unload() {
     if (pMeshBtnHover) AEGfxMeshFree(pMeshBtnHover);
     if (pMeshBtnBorder) AEGfxMeshFree(pMeshBtnBorder);
 
+    if (normalButton) AEGfxMeshFree(normalButton);
+    if (hoverButton) AEGfxMeshFree(hoverButton);
+
     if (confirmBoxMesh) AEGfxMeshFree(confirmBoxMesh);
     if (overlayMesh) AEGfxMeshFree(overlayMesh);
 
     if (fontBody >= 0) AEGfxDestroyFont(fontBody);
     if (fontTitle >= 0) AEGfxDestroyFont(fontTitle);
     if (fontSub >= 0) AEGfxDestroyFont(fontSub);
+    if (cfmFont >= 0) AEGfxDestroyFont(cfmFont);
 }
