@@ -61,6 +61,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     // Main Game Loop
     while (gGameRunning)
     {
+
+        if (!AESysDoesWindowExist())
+            gGameRunning = 0;
+
         AEFrameRateControllerReset();
         g_dt = (float)AEFrameRateControllerGetFrameTime();
 
