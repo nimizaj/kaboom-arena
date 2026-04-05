@@ -42,7 +42,7 @@ const float TEXT_Y_ADJUST = -0.020f;
 const float TEXT_X_START = -0.12f;
 const float TEXT_X_HTP = -0.13f;
 const float TEXT_X_OPT = -0.09f;
-const float TEXT_X_EXIT = -0.04;
+const float TEXT_X_EXIT = -0.04f;
 
 const float TITLE_TEXT_X = -0.53f;
 const float TITLE_TEXT_Y = 0.45f;
