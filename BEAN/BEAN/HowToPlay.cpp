@@ -319,12 +319,12 @@ void HowToPlay_Draw()
         AEInputCheckCurr(AEVK_LEFT) || AEInputCheckCurr(AEVK_RIGHT))
     {
         float hintNDC_Y = (keysBaseY + SPRINT_HINT_Y_OFFSET) / SCREEN_HALF_H;
-        PrintText(warningFont, SPRINT_HINT, SPRINT_HINT_X, hintNDC_Y, COLOR_GOLD_R, COLOR_GOLD_G, 0.0f);
+        PrintText(warningFont, SPRINT_HINT, SPRINT_HINT_X, hintNDC_Y, COLOR_BLACK, COLOR_BLACK, COLOR_BLACK);
     }
     else if (AEInputCheckCurr(AEVK_S) || AEInputCheckCurr(AEVK_DOWN))
     {
         float hintNDC_Y = (keysBaseY + SPRINT_HINT_Y_OFFSET) / SCREEN_HALF_H;
-        PrintText(warningFont, SLAM_HINT, SPRINT_HINT_X, hintNDC_Y, COLOR_GOLD_R, COLOR_GOLD_G, 0.0f);
+        PrintText(warningFont, SLAM_HINT, SPRINT_HINT_X, hintNDC_Y, COLOR_BLACK, COLOR_BLACK, COLOR_BLACK);
     }
 
     // ESC Instruction
