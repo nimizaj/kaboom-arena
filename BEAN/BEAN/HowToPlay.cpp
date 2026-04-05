@@ -345,7 +345,7 @@ void HowToPlay_Draw()
     DrawHoverSpriteSheet({ GRID_COL_1_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexSneaker, nullptr, 1, 2);
     DrawHoverSpriteSheet({ GRID_COL_1_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexShieldIcon, nullptr, 1, 1);
     DrawHoverSpriteSheet({ GRID_COL_2_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHourglass, nullptr, 1, 1);
-    DrawCyclingHazard({ GRID_COL_2_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHazardCycle, 4);
+    DrawCyclingHazard({ GRID_COL_2_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHazardCycle, 2);
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     PrintText(gFont, "Triple Jump", GRID_COL_1_TEXT, (row1Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
