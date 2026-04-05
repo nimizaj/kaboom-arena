@@ -39,18 +39,20 @@ const int FONT_SIZE_SUB = 19;
 const int FONT_SIZE_CFM = 23;
 
 const float TEXT_Y_ADJUST = -0.020f;
-const float TEXT_X_START = -0.12f;
-const float TEXT_X_HTP = -0.13f;
-const float TEXT_X_OPT = -0.09f;
-const float TEXT_X_EXIT = -0.04f;
+const float TEXT_X_PLAY = -0.04f;
+const float TEXT_X_CONTROLS = -0.10f;
+const float TEXT_X_CREDITS = -0.08f;
+const float TEXT_X_SETTINGS = -0.09f;
+const float TEXT_X_QUIT = -0.035f;
 
 const float TITLE_TEXT_X = -0.53f;
 const float TITLE_TEXT_Y = 0.45f;
 
-const float START_BTN_Y = 100.0f;
-const float HTP_BTN_Y = 0.0f;
-const float SETTINGS_BTN_Y = -100.0f;
-const float EXIT_BTN_Y = -200.0f;
+const float PLAY_BTN_Y = 140.0f;
+const float CONTROLS_BTN_Y = 50.0f;
+const float CREDITS_BTN_Y = -40.0f;
+const float SETTINGS_BTN_Y = -130.0f;
+const float QUIT_BTN_Y = -220.0f;
 
 const int   ROUNDED_RECT_SEGMENTS = 12;
 const float BOB_SPEED = 8.0f;
@@ -94,10 +96,11 @@ static s8 titleFont = -1;
 static s8 subFont = -1;
 static s8 cfmFont = -1;
 
-static bool prevStartHover = false;
-static bool prevHowToPlayHover = false;
+static bool prevPlayHover = false;
+static bool prevControlsHover = false;
+static bool prevCreditsHover = false;
 static bool prevSettingsHover = false;
-static bool prevExitHover = false;
+static bool prevQuitHover = false;
 
 static AEGfxVertexList* pMeshNormal = nullptr;
 static AEGfxVertexList* pMeshHover = nullptr;
@@ -106,10 +109,11 @@ static AEGfxVertexList* normalButton = nullptr;
 static AEGfxVertexList* hoverButton = nullptr;
 
 static float bgAnimTime = 0.0f;
-static AEVec2 startButtonPos;
-static AEVec2 howToPlayButtonPos;
+static AEVec2 playButtonPos;
+static AEVec2 controlsButtonPos;
+static AEVec2 creditsButtonPos;
 static AEVec2 settingsButtonPos;
-static AEVec2 exitButtonPos;
+static AEVec2 quitButtonPos;
 
 static bool showConfirm = false;
 static AEVec2 yesBtnPos = { YES_BTN_X, CONFIRM_BTNS_Y };
@@ -187,10 +191,11 @@ void MainMenu_Load() {
     normalButton = sqrMesh(normalCol);
     hoverButton = sqrMesh(hoverCol);
 
-    startButtonPos = { 0, START_BTN_Y };
-    howToPlayButtonPos = { 0, HTP_BTN_Y };
+    playButtonPos = { 0, PLAY_BTN_Y };
+    controlsButtonPos = { 0, CONTROLS_BTN_Y };
+    creditsButtonPos = { 0, CREDITS_BTN_Y };
     settingsButtonPos = { 0, SETTINGS_BTN_Y };
-    exitButtonPos = { 0, EXIT_BTN_Y };
+    quitButtonPos = { 0, QUIT_BTN_Y };
 
     // Load Falling Items
     pTexBall = AEGfxTextureLoad("Assets/ball.png");
@@ -235,30 +240,34 @@ void MainMenu_Update() {
     }
 
     // --- Hover Logic ---
-    bool startHover = IsHover(cursor, startButtonPos);
-    bool howToPlayHover = IsHover(cursor, howToPlayButtonPos);
+    bool playHover = IsHover(cursor, playButtonPos);
+    bool controlsHover = IsHover(cursor, controlsButtonPos);
+    bool creditsHover = IsHover(cursor, creditsButtonPos);
     bool settingsHover = IsHover(cursor, settingsButtonPos);
-    bool exitHover = IsHover(cursor, exitButtonPos);
+    bool quitHover = IsHover(cursor, quitButtonPos);
 
-    if ((startHover && !prevStartHover) ||
-        (howToPlayHover && !prevHowToPlayHover) ||
+    if ((playHover && !prevPlayHover) ||
+        (controlsHover && !prevControlsHover) ||
+        (creditsHover && !prevCreditsHover) ||
         (settingsHover && !prevSettingsHover) ||
-        (exitHover && !prevExitHover)) {
+        (quitHover && !prevQuitHover)) {
         SFX_Play(SFX_HOVER);
     }
 
-    prevStartHover = startHover;
-    prevHowToPlayHover = howToPlayHover;
+    prevPlayHover = playHover;
+    prevControlsHover = controlsHover;
+    prevCreditsHover = creditsHover;
     prevSettingsHover = settingsHover;
-    prevExitHover = exitHover;
+    prevQuitHover = quitHover;
 
     // --- Click Logic ---
     if (!showConfirm) {
         if (mouseTriggered) {
-            if (startHover) nextState = GS_MODIFIERS; // Instantly go to modifiers!
-            else if (howToPlayHover) nextState = GS_HOWTOPLAY;
+            if (playHover) nextState = GS_MODIFIERS;
+            else if (controlsHover) nextState = GS_HOWTOPLAY;
+            else if (creditsHover) nextState = GS_CREDITS;
             else if (settingsHover) nextState = GS_SETTINGS;
-            else if (exitHover) {
+            else if (quitHover) {
                 SFX_Play(SFX_HOVER);
                 showConfirm = true;
             }
@@ -338,30 +347,34 @@ void MainMenu_Draw() {
     }
 
     AEVec2 cursor = GetCursorPosition();
-    bool startH = IsHover(cursor, startButtonPos);
-    bool loadH = IsHover(cursor, howToPlayButtonPos);
-    bool optH = IsHover(cursor, settingsButtonPos);
-    bool exitH = IsHover(cursor, exitButtonPos);
+    bool playH = IsHover(cursor, playButtonPos);
+    bool controlsH = IsHover(cursor, controlsButtonPos);
+    bool creditsH = IsHover(cursor, creditsButtonPos);
+    bool settingsH = IsHover(cursor, settingsButtonPos);
+    bool quitH = IsHover(cursor, quitButtonPos);
 
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
-    DrawMenuButton(startButtonPos, startH);
-    DrawMenuButton(howToPlayButtonPos, loadH);
-    DrawMenuButton(settingsButtonPos, optH);
-    DrawMenuButton(exitButtonPos, exitH);
+    DrawMenuButton(playButtonPos, playH);
+    DrawMenuButton(controlsButtonPos, controlsH);
+    DrawMenuButton(creditsButtonPos, creditsH);
+    DrawMenuButton(settingsButtonPos, settingsH);
+    DrawMenuButton(quitButtonPos, quitH);
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
     float normalizedBob = BOB_AMPLITUDE / HALF_SCREEN_H;
-    float startBob = startH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
-    float loadBob = loadH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
-    float optBob = optH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
-    float exitBob = exitH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
+    float playBob = playH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
+    float controlsBob = controlsH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
+    float creditsBob = creditsH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
+    float settingsBob = settingsH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
+    float quitBob = quitH ? sinf(bgAnimTime * BOB_SPEED) * normalizedBob : 0.0f;
 
-    PrintText(gFont, "START GAME", TEXT_X_START, (startButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + startBob);
-    PrintText(gFont, "HOW TO PLAY", TEXT_X_HTP, (howToPlayButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + loadBob);
-    PrintText(gFont, "SETTINGS", TEXT_X_OPT, (settingsButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + optBob);
-    PrintText(gFont, "EXIT", TEXT_X_EXIT, (exitButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + exitBob);
+    PrintText(gFont, "PLAY", TEXT_X_PLAY, (playButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + playBob);
+    PrintText(gFont, "CONTROLS", TEXT_X_CONTROLS, (controlsButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + controlsBob);
+    PrintText(gFont, "CREDITS", TEXT_X_CREDITS, (creditsButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + creditsBob);
+    PrintText(gFont, "SETTINGS", TEXT_X_SETTINGS, (settingsButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + settingsBob);
+    PrintText(gFont, "QUIT", TEXT_X_QUIT, (quitButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + quitBob);
 
     if (showConfirm) {
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);

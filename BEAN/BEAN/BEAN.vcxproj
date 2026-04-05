@@ -99,6 +99,7 @@ xcopy "$(SolutionDir)Extern\AlphaEngine\lib\fmod.dll" "$(OutDir)" /s /r /y /q</C
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="ChunkMap.cpp" />
     <ClCompile Include="Collision.cpp" />
+    <ClCompile Include="Credits.cpp" />
     <ClCompile Include="Environment.cpp" />
     <ClCompile Include="GameConfig.cpp" />
     <ClCompile Include="gameover.cpp" />
@@ -125,6 +126,7 @@ xcopy "$(SolutionDir)Extern\AlphaEngine\lib\fmod.dll" "$(OutDir)" /s /r /y /q</C
     <ClInclude Include="Camera.hpp" />
     <ClInclude Include="ChunkMap.hpp" />
     <ClInclude Include="Collision.hpp" />
+    <ClInclude Include="Credits.hpp" />
     <ClInclude Include="Environment.hpp" />
     <ClInclude Include="GameConfig.hpp" />
     <ClInclude Include="gameover.hpp" />

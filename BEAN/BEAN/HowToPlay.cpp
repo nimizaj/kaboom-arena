@@ -139,7 +139,7 @@ static void DrawInteractiveKey(const char* label, AEVec2 worldPos, float width, 
     float ndcY = (worldPos.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
-    PrintText(gFont, label, ndcX, ndcY, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE); 
+    PrintText(gFont, label, ndcX, ndcY, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE);
 }
 
 static void DrawHoverSpriteSheet(AEVec2 worldPos, float width, float height, AEGfxTexture* staticIcon, AEGfxTexture* spriteSheet, int columns, int totalFrames)
@@ -148,13 +148,13 @@ static void DrawHoverSpriteSheet(AEVec2 worldPos, float width, float height, AEG
 
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     AEGfxTextureSet(nullptr, 0, 0);
-    AEGfxSetColorToMultiply(COLOR_BLACK, COLOR_BLACK, COLOR_BLACK, COLOR_BLACK); 
-    DrawMesh(whiteMesh, worldPos, COLOR_BLACK, COLOR_BLACK); 
+    AEGfxSetColorToMultiply(COLOR_BLACK, COLOR_BLACK, COLOR_BLACK, COLOR_BLACK);
+    DrawMesh(whiteMesh, worldPos, COLOR_BLACK, COLOR_BLACK);
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
     AEGfxSetColorToMultiply(COLOR_WHITE, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE);
-    AEGfxSetColorToAdd(COLOR_BLACK, COLOR_BLACK, COLOR_BLACK, COLOR_BLACK); 
+    AEGfxSetColorToAdd(COLOR_BLACK, COLOR_BLACK, COLOR_BLACK, COLOR_BLACK);
 
     if (spriteSheet != nullptr && pMeshAnim != nullptr)
     {
@@ -180,7 +180,7 @@ static void DrawCyclingHazard(AEVec2 worldPos, float width, float height, AEGfxT
 {
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
-    AEGfxSetColorToMultiply(COLOR_WHITE, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE); 
+    AEGfxSetColorToMultiply(COLOR_WHITE, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE);
 
     if (hazardSpriteSheet != nullptr && pMeshAnim != nullptr)
     {
@@ -280,7 +280,7 @@ void HowToPlay_Draw()
 
     if (titleFont >= 0)
     {
-        PrintText(titleFont, "HOW TO PLAY", TITLE_X, TITLE_Y + scrollAmount);
+        PrintText(titleFont, "CONTROLS", TITLE_X, TITLE_Y + scrollAmount);
     }
 
     float scrollWorld = scrollAmount * SCREEN_HALF_H;

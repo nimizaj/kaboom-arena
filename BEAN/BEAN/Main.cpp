@@ -9,6 +9,7 @@
 #include "Utils.hpp"
 #include "Start.hpp"
 #include "HowToPlay.hpp"
+#include "Credits.hpp"
 #include "Modifiers.hpp"
 #include "UI.hpp"
 #include "Environment.hpp"
@@ -44,6 +45,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     Gameover_Load();
     SFX_Load();
     HowToPlay_Load();
+    Credits_Load();
 
     Level1_Init();
     Camera_Init(hamster.position.x, hamster.position.y);
@@ -87,6 +89,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             else if (currentState == GS_MENU)
             {
                 MainMenu_Init();
+            }
+            else if (currentState == GS_CREDITS)
+            {
+                Credits_Init();
             }
             else if (currentState == GS_QUIT)
             {
@@ -146,6 +152,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             Settings_Draw();
             break;
 
+        case GS_CREDITS:
+            AEGfxSetCamPosition(0.0f, 0.0f);
+            Environment_Draw();
+            Credits_Update();
+            Credits_Draw();
+            break;
+
         case GS_RESTART:
         case GS_QUIT:
         default:
@@ -162,6 +175,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     Gameover_Unload();
     SFX_Unload();
     HowToPlay_Unload();
+    Credits_Unload();
 
     AESysExit();
     return 1;

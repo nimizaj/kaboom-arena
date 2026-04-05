@@ -33,6 +33,7 @@ struct Player
     int isGrounded;
     int jumpsRemaining;     // Remaining air jumps right now
     int maxAirJumps;        // Base = 1 (double jump total), sneaker = 2 (triple jump total)
+    int isSlamming;         // 1 while doing a ground slam until the next landing resolves
     float score;
 
     // --- Advanced Mobility Timers ---
@@ -43,6 +44,7 @@ struct Player
     float dashCooldown;
     float squashTimer;
     float hitstunTimer;
+    float slamJumpGraceTimer;
 
     // Double-Tap Timers
     float doubleTapLeft;

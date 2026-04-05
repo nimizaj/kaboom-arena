@@ -430,14 +430,6 @@ namespace
         return &gChunkLibrary[chunkIndex];
     }
 
-    static const ChunkDefinition* GetCurrentPlayableChunk()
-    {
-        if (gChunkWindow.size() < 2) {
-            return nullptr;
-        }
-        return GetChunkDefinition(gChunkWindow[1].chunkIndex);
-    }
-
     static const std::vector<std::string>& GetRowsForChunk(int chunkIndex, bool usePhaseA)
     {
         static const std::vector<std::string> emptyRows;

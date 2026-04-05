@@ -113,6 +113,7 @@ void Player_Init(Player* pPlayer, float startX, float startY)
     // Base design: one air jump => double jump total.
     pPlayer->maxAirJumps = 1;
     pPlayer->jumpsRemaining = pPlayer->maxAirJumps;
+    pPlayer->isSlamming = 0;
 
     pPlayer->score = 0.0f;
 
@@ -130,6 +131,7 @@ void Player_Init(Player* pPlayer, float startX, float startY)
     pPlayer->dashCooldown = 0.0f;
     pPlayer->squashTimer = 0.0f;
     pPlayer->hitstunTimer = 0.0f;
+    pPlayer->slamJumpGraceTimer = 0.0f;
     pPlayer->footstepTimer = 0.0f;
     pPlayer->doubleTapLeft = 0.0f;
     pPlayer->doubleTapRight = 0.0f;
@@ -158,6 +160,7 @@ void Player_OnGrounded(Player* pPlayer)
 {
     pPlayer->isGrounded = 1;
     pPlayer->jumpsRemaining = pPlayer->maxAirJumps;
+    pPlayer->slamJumpGraceTimer = 0.0f;
 }
 
 AABB Player_GetAABB(const Player* pPlayer)
@@ -203,6 +206,7 @@ void Player_Update(Player* pPlayer)
     if (pPlayer->doubleTapLeft > 0.0f)      pPlayer->doubleTapLeft -= dt;
     if (pPlayer->doubleTapRight > 0.0f)     pPlayer->doubleTapRight -= dt;
     if (pPlayer->footstepTimer > 0.0f)      pPlayer->footstepTimer -= dt;
+    if (pPlayer->slamJumpGraceTimer > 0.0f) pPlayer->slamJumpGraceTimer -= dt;
 
     // --- Input Processing ---
     const bool moveLeft = AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_LEFT);
@@ -310,6 +314,7 @@ void Player_Update(Player* pPlayer)
     {
         pPlayer->velocity.y = -2200.0f;
         pPlayer->dashTimer = 0.0f;
+        pPlayer->isSlamming = 1;
     }
 
     // --- Jump & Coyote Time ---
@@ -329,10 +334,12 @@ void Player_Update(Player* pPlayer)
 
             pPlayer->velocity.y = currentJump;
 
-            if (pPlayer->coyoteTimer <= 0.0f) {
+            const int usedSlamJumpGrace = (pPlayer->slamJumpGraceTimer > 0.0f);
+            if (pPlayer->coyoteTimer <= 0.0f && !usedSlamJumpGrace) {
                 pPlayer->jumpsRemaining--;
             }
 
+            pPlayer->slamJumpGraceTimer = 0.0f;
             pPlayer->jumpBufferTimer = 0.0f;
             pPlayer->coyoteTimer = 0.0f;
             pPlayer->isGrounded = 0;
@@ -408,16 +415,28 @@ void Player_Update(Player* pPlayer)
     // --- Landing Juice ---
     if (wasGroundedBeforeCollision == 0 && pPlayer->isGrounded == 1)
     {
+        const int landedFromSlam = pPlayer->isSlamming;
+
         if (preCollisionVY < -100.0f)
         {
             if (preCollisionVY < -2000.0f) {
                 pPlayer->velocity.y = 800.0f;
                 pPlayer->isGrounded = 0;
                 pPlayer->squashTimer = 0.25f;
+
+                if (landedFromSlam) {
+                    pPlayer->coyoteTimer = 0.18f;
+                    pPlayer->slamJumpGraceTimer = 0.18f;
+                }
             }
             else {
                 pPlayer->squashTimer = 0.15f;
             }
+        }
+
+        if (landedFromSlam) {
+            pPlayer->jumpsRemaining = pPlayer->maxAirJumps;
+            pPlayer->isSlamming = 0;
         }
     }
 
@@ -487,12 +506,14 @@ void Player_Die(Player* pPlayer)
 
         pPlayer->maxAirJumps = 1;
         pPlayer->jumpsRemaining = pPlayer->maxAirJumps;
+        pPlayer->isSlamming = 0;
 
         pPlayer->isGrounded = 0;
         pPlayer->coyoteTimer = 0.0f;
         pPlayer->jumpBufferTimer = 0.0f;
         pPlayer->dashTimer = 0.0f;
         pPlayer->dashCooldown = 0.0f;
+        pPlayer->slamJumpGraceTimer = 0.0f;
         pPlayer->footstepTimer = 0.0f;
 
         pPlayer->invincibilityTimer = 2.0f;

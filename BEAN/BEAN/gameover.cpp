@@ -79,7 +79,7 @@ static float blinkTimer = 0.0f;
 // ---------------------------------------------------------------------------
 void HandleNameInput() {
     for (int i = AEVK_A; i <= AEVK_Z; ++i) {
-        if (AEInputCheckTriggered(i) && playerName.length() < MAX_NAME_LENGTH) {
+        if (AEInputCheckTriggered(static_cast<u8>(i)) && playerName.length() < MAX_NAME_LENGTH) {
             playerName += (char)('A' + (i - AEVK_A));
         }
     }
@@ -169,7 +169,7 @@ void Gameover_Draw() {
 
     if (fontButton >= 0) {
         sprintf_s(scoreBuffer, "Final Score: %d", (int)hamster.score);
-        PrintText(fontButton, scoreBuffer, SCORE_X, SCORE_Y, 0.7, 0.f, 0.f);
+        PrintText(fontButton, scoreBuffer, SCORE_X, SCORE_Y, 0.7f, 0.0f, 0.0f);
     }
 
     if (!scoreSaved) {
