@@ -216,8 +216,10 @@ void Level1_Update()
         hamster.score = (float)Score_GetCurrent() + (float)gBonusScore;
 
         if (!showDebugHitboxes && Hazard_CheckPlayerCollision(playerAABB)) {
-            SFX_Play(SFX_HIT);
-            Player_TakeDamage(&hamster, 1, 0.0f);
+            if (hamster.invincibilityTimer <= 0.0f) {
+                SFX_Play(SFX_HIT, 1.0f);
+                Player_TakeDamage(&hamster, 1, 0.0f);
+            }
         }
 
         if (hamster.justTookDamage) {

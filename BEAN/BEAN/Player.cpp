@@ -465,11 +465,9 @@ void Player_TakeDamage(Player* pPlayer, int damageAmount, float knockbackX)
     if (pPlayer->invincibilityTimer > 0.0f)
         return;
 
-    if (pPlayer->helmetLives > 0)
-    {
+    if (pPlayer->helmetLives > 0) {
         pPlayer->helmetLives--;
         pPlayer->invincibilityTimer = 1.0f;
-        pPlayer->justTookDamage = 1;
         return;
     }
 

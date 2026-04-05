@@ -8,7 +8,7 @@
 #include "HowToPlay.hpp"
 
 // ========================================================
-//                 GLOBAL UI CONSTANTS
+//                  GLOBAL UI CONSTANTS
 // ========================================================
 
 // --- Screen & Math ---
@@ -22,6 +22,8 @@ const float THUMB_COLOR[4] = { 0.95f, 0.45f, 0.87f, 1.0f };
 const float COLOR_WHITE = 1.0f;
 const float COLOR_BLACK = 0.0f;
 const float COLOR_RED_DARK = 0.7f;
+const float COLOR_GOLD_R = 1.0f;
+const float COLOR_GOLD_G = 0.85f;
 
 // --- Fonts ---
 const int FONT_SIZE_BODY = 23;
@@ -38,10 +40,10 @@ const float TITLE_Y = 0.70f;
 const float GOAL_START_Y = 0.5f;
 const float CONTROLS_START_Y = 0.07f;
 const float CONTROLS_BASE_Y = -110.0f;
-const float ESC_Y = -250.0f;
+const float ESC_Y = -300.0f;
 const float ITEMS_TITLE_OFFSET = 230.0f;
-const float WARNING_TITLE_Y = -630.0f;
-const float BACK_BTN_BASE_Y = -780.0f;
+const float WARNING_TITLE_Y = -680.0f;
+const float BACK_BTN_BASE_Y = -830.0f;
 
 // --- Layout Offsets (X-Axis) ---
 const float TITLE_X = -0.45f;
@@ -51,9 +53,12 @@ const float ESC_X = -0.77f;
 const float ITEMS_X = -0.21f;
 const float WARNING_TITLE_X = -0.8f;
 const float BACK_TEXT_X = -0.05f;
+const float SPRINT_HINT_X = -0.55f;
 
 // --- Instructional Text ---
 const char* ESC_INSTRUCTION = "Press 'Esc' to access Settings in-game or return to the previous page.";
+const char* SPRINT_HINT = "Double press in-game to sprint in this direction!";
+const char* SLAM_HINT = "Double press in-game to slam into the ground!";
 
 // --- Interactive Keys Visuals ---
 const float KEY_SIZE = 60.0f;
@@ -62,6 +67,7 @@ const float SPACEBAR_W = 450.0f;
 const float SPACEBAR_H = 50.0f;
 const float WASD_CLUSTER_X = -120.0f;
 const float ARROW_CLUSTER_X = 120.0f;
+const float SPRINT_HINT_Y_OFFSET = -135.0f;
 
 const float CHAR_OFFSET_X = -0.015f;
 const float SPACE_OFFSET_X = -0.075f;
@@ -91,7 +97,7 @@ const float ANIM_MESH_ROWS = 1.0f;
 const int HAZARD_FRAME_SPEED = 10;
 
 // ========================================================
-//                 VARIABLES & ARRAYS
+//                  VARIABLES & ARRAYS
 // ========================================================
 
 static const int textCountGoal = 5;
@@ -125,13 +131,13 @@ static float globalAnimTimer = 0.0f;
 static int globalAnimFrame = 0;
 
 // ========================================================
-//                 HELPER FUNCTIONS
+//                  HELPER FUNCTIONS
 // ========================================================
 
 static void DrawInteractiveKey(const char* label, AEVec2 worldPos, float width, float height, bool isPressed, float textOffsetX) {
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     AEGfxTextureSet(nullptr, 0, 0);
-    AEGfxSetColorToMultiply(COLOR_WHITE, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE); // --- EDITED: Using constant ---
+    AEGfxSetColorToMultiply(COLOR_WHITE, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE);
 
     DrawButton(normalButton, hoverButton, worldPos, isPressed, width, height);
 
@@ -195,7 +201,7 @@ static void DrawCyclingHazard(AEVec2 worldPos, float width, float height, AEGfxT
 }
 
 // ========================================================
-//                 CORE SYSTEM LOGIC
+//                  CORE SYSTEM LOGIC
 // ========================================================
 
 void HowToPlay_Load()
@@ -285,11 +291,9 @@ void HowToPlay_Draw()
 
     float scrollWorld = scrollAmount * SCREEN_HALF_H;
 
-    // --- Goals Section ---
     float currentGoalY = GOAL_START_Y + scrollAmount;
     PrintTextGroup(gFont, goalTexts, textCountGoal, GOAL_X, currentGoalY, UILineSpacing);
 
-    // --- Controls Section ---
     float controlsTitleY = CONTROLS_START_Y + scrollAmount;
     PrintText(gFont, "Controls", CONTROLS_X, controlsTitleY);
 
@@ -310,11 +314,23 @@ void HowToPlay_Draw()
     // Spacebar visual keys
     DrawInteractiveKey("SPACE", { 0.f, keysBaseY - KEY_GAP }, SPACEBAR_W, SPACEBAR_H, AEInputCheckCurr(AEVK_SPACE), SPACE_OFFSET_X);
 
+    // Pop up hint logic
+    if (AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_D) ||
+        AEInputCheckCurr(AEVK_LEFT) || AEInputCheckCurr(AEVK_RIGHT))
+    {
+        float hintNDC_Y = (keysBaseY + SPRINT_HINT_Y_OFFSET) / SCREEN_HALF_H;
+        PrintText(warningFont, SPRINT_HINT, SPRINT_HINT_X, hintNDC_Y, COLOR_GOLD_R, COLOR_GOLD_G, 0.0f);
+    }
+    else if (AEInputCheckCurr(AEVK_S) || AEInputCheckCurr(AEVK_DOWN))
+    {
+        float hintNDC_Y = (keysBaseY + SPRINT_HINT_Y_OFFSET) / SCREEN_HALF_H;
+        PrintText(warningFont, SLAM_HINT, SPRINT_HINT_X, hintNDC_Y, COLOR_GOLD_R, COLOR_GOLD_G, 0.0f);
+    }
+
     // ESC Instruction
     float escY = (ESC_Y + scrollWorld) / SCREEN_HALF_H;
     PrintText(warningFont, ESC_INSTRUCTION, ESC_X, escY);
 
-    // --- Power-Ups & Hazards 2x2 Grid ---
     float itemsTitleY = keysBaseY - ITEMS_TITLE_OFFSET;
 
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
@@ -323,24 +339,20 @@ void HowToPlay_Draw()
     float row1Y = itemsTitleY - GRID_ROW_1_OFFSET;
     float row2Y = itemsTitleY - GRID_ROW_2_OFFSET;
 
-    // Batch Draw All Images
     DrawHoverSpriteSheet({ GRID_COL_1_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexSneaker, nullptr, 1, 1);
     DrawHoverSpriteSheet({ GRID_COL_1_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexShieldIcon, nullptr, 1, 1);
     DrawHoverSpriteSheet({ GRID_COL_2_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHourglass, nullptr, 1, 1);
     DrawCyclingHazard({ GRID_COL_2_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHazardCycle, 4);
 
-    // Batch Draw All Text Labels
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     PrintText(gFont, "Triple Jump", GRID_COL_1_TEXT, (row1Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
     PrintText(gFont, "Extra Hit", GRID_COL_1_TEXT, (row2Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
     PrintText(gFont, "Reset Difficulty", GRID_COL_2_TEXT, (row1Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
     PrintText(gFont, "Hazards (Avoid!)", GRID_COL_2_TEXT, (row2Y / SCREEN_HALF_H) + TEXT_Y_ADJUST);
 
-    // Warning!
     float warningY = (WARNING_TITLE_Y + scrollWorld) / SCREEN_HALF_H;
     PrintText(warningFont, "Danger: Platforms turn red and vanish if you stand on them for too long!", WARNING_TITLE_X, warningY, COLOR_RED_DARK, COLOR_BLACK, COLOR_BLACK);
 
-    // --- Back Button ---
     AEVec2 scrolledBackBtn = { 0.f, BACK_BTN_BASE_Y + scrollWorld };
     AEVec2 cursor = GetCursorPosition();
     bool hoverBack = IsHover(cursor, scrolledBackBtn);
@@ -354,15 +366,12 @@ void HowToPlay_Draw()
     float backTextY = (scrolledBackBtn.y / SCREEN_HALF_H) + TEXT_Y_ADJUST;
     PrintText(gFont, "Back", BACK_TEXT_X, backTextY, COLOR_WHITE, COLOR_WHITE, COLOR_WHITE);
 
-    // --- Scrollbar UI ---
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
-    // Track
     AEGfxSetColorToMultiply(TRACK_COLOR[0], TRACK_COLOR[1], TRACK_COLOR[2], TRACK_COLOR[3]);
     DrawMesh(whiteMesh, { SCROLLBAR_X, COLOR_BLACK }, SCROLLBAR_WIDTH, TRACK_HEIGHT);
 
-    // Thumb
     float scrollPercent = scrollAmount / MAX_SCROLL;
     float thumbY = THUMB_MAX_Y - (scrollPercent * THUMB_TRAVEL_DIST);
 
