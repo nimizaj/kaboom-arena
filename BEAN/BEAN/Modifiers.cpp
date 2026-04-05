@@ -58,6 +58,15 @@ static AEGfxVertexList* pMeshLoadingHamster = nullptr;
 static AEGfxVertexList* pMeshSquare = nullptr;
 static AEGfxVertexList* pMeshSolidBlack = nullptr;
 
+void Modifiers_Init()
+{
+    // Reset the loading screen flags so they don't carry over from previous session
+    isLoadingScreen = false;
+    loadingTimer = 0.0f;
+
+    //  Reset the scroll position to the top of the list
+    scrollAmount = 0.0f;
+}
 
 void Modifiers_Load()
 {

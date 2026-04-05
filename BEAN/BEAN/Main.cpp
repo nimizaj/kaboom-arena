@@ -14,16 +14,18 @@
 #include "UI.hpp"
 #include "Environment.hpp"
 #include "Camera.hpp"
-
 #include <stdio.h>
 #include <math.h>
 
+// Global Delta Time used across the entire project
 float g_dt = 0.0f;
 
+// State Tracking
 GameState currentState = GS_START;
 GameState nextState = GS_START;
 GameState prevState = GS_START;
 
+// Global Game Flag
 int gGameRunning = 1;
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
@@ -34,9 +36,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     (void)hPrevInstance;
     (void)lpCmdLine;
 
+    // Initialize the Alpha Engine System (1600x900 resolution)
     if (AESysInit(hInstance, nCmdShow, 1600, 900, 1, 60, true, NULL) == 0)
         return 0;
 
+    // Load all heavy assets (Textures/Meshes/Fonts) into GPU memory once
     start_init();
     Level1_Load();
     MainMenu_Load();
@@ -47,20 +51,25 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     HowToPlay_Load();
     Credits_Load();
 
+    // Set the starting state for the first run
     Level1_Init();
     Camera_Init(hamster.position.x, hamster.position.y);
 
     AEGfxSetBackgroundColor(0.2f, 0.8f, 1.0f);
 
+    // Main Game Loop
     while (gGameRunning)
     {
         AEFrameRateControllerReset();
         g_dt = (float)AEFrameRateControllerGetFrameTime();
 
+        // Update global UI elements like floating combat text
         UI_UpdateFloatingTexts(g_dt);
 
+        // State Manager: Trigger initialisation on state change on State
         if (nextState != currentState || nextState == GS_RESTART)
         {
+            // Reset common GFX states before switching
             AEGfxTextureSet(nullptr, 0, 0);
             AEGfxSetRenderMode(AE_GFX_RM_COLOR);
             AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
@@ -70,6 +79,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             prevState = currentState;
             currentState = nextState;
 
+            // Trigger specific INIT functions based on which screen we are entering
             if ((currentState == GS_PLAYING || currentState == GS_RESTART) &&
                 prevState != GS_SETTINGS)
             {
@@ -90,6 +100,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             {
                 MainMenu_Init();
             }
+            else if (currentState == GS_MODIFIERS)
+            {
+                Modifiers_Init();
+            }
             else if (currentState == GS_CREDITS)
             {
                 Credits_Init();
@@ -102,6 +116,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
         AESysFrameStart();
 
+        // State Execution: Update and Draw
         switch (currentState)
         {
         case GS_START:
@@ -168,6 +183,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         AESysFrameEnd();
     }
 
+    // Free up all memory before the application closes
     Level1_Unload();
     MainMenu_Free();
     Modifiers_Free();
