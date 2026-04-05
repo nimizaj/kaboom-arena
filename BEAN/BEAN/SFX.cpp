@@ -31,13 +31,14 @@ void SFX_Load()
     gSounds[SFX_DEATH] = AEAudioLoadSound("Assets/Audio/death.mp3");
     gSounds[SFX_HOVER] = AEAudioLoadSound("Assets/Audio/hover.wav");
     gSounds[SFX_WIN] = AEAudioLoadSound("Assets/Audio/win.wav");
+    gSounds[SFX_PICKUP] = AEAudioLoadSound("Assets/Audio/ball.wav");
 
     // Load Long Background Music (Using AEAudioLoadMusic instead of Sound)
     gSounds[BGM_GAMEPLAY] = AEAudioLoadMusic("Assets/Audio/mainmenu.mp3");
 
     // Fallback: if hamster ball pickup sound is missing, reuse the powerup sound.
     if (!AEAudioIsValidAudio(gSounds[SFX_HAMSTER_BALL]) && AEAudioIsValidAudio(gSounds[SFX_POWERUP])) {
-        gSounds[SFX_HAMSTER_BALL] = gSounds[SFX_POWERUP];
+        gSounds[SFX_HAMSTER_BALL] = gSounds[SFX_PICKUP];
     }
 
     // Error Checking (Using the engine's built-in validation)
