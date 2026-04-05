@@ -9,7 +9,7 @@
 #include "SFX.hpp"
 #include "Credits.hpp"
 
-// Gloval UI Constants
+// Global UI Constants
 namespace {
     const float BG_R = 0.1f;
     const float BG_G = 0.1f;
