@@ -21,8 +21,6 @@ const float THUMB_COLOR[4] = { 0.95f, 0.45f, 0.87f, 1.0f };
 const float COLOR_WHITE = 1.0f;
 const float COLOR_BLACK = 0.0f;
 const float COLOR_RED_DARK = 0.7f;
-const float COLOR_GOLD_R = 1.0f;
-const float COLOR_GOLD_G = 0.85f;
 
 // Fonts
 const int FONT_SIZE_BODY = 23;
@@ -48,16 +46,20 @@ const float BACK_BTN_BASE_Y = -830.0f;
 const float TITLE_X = -0.45f;
 const float GOAL_X = -0.4f;
 const float CONTROLS_X = -0.12f;
+const float CONTROLS_SUB_X = -0.6f;
 const float ESC_X = -0.77f;
 const float ITEMS_X = -0.21f;
 const float WARNING_TITLE_X = -0.8f;
 const float BACK_TEXT_X = -0.05f;
 const float SPRINT_HINT_X = -0.55f;
+const float HINT_PROMPT_Y_OFFSET = -0.05f;
 
 // Instructional Text
 const char* ESC_INSTRUCTION = "Press 'Esc' to access Settings in-game or return to the previous page.";
 const char* SPRINT_HINT = "Double press in-game to sprint in this direction!";
-const char* SLAM_HINT = "Double press in-game to slam into the ground!";
+const char* SLAM_HINT = "Double press in-game slam into the ground!";
+const char* JUMP_HINT = "Press once to Jump and twice to Double Jump!";
+const char* HINT_PROMPT = "(Press keys on your keyboard to reveal special moves!)";
 
 // Interactive Keys Visuals
 const float KEY_SIZE = 60.0f;
@@ -91,7 +93,7 @@ const float THUMB_TRAVEL_DIST = 500.0f;
 
 // Animation Settings
 const float ANIM_FRAME_TIME = 0.1f;
-const float ANIM_MESH_COLS = 4.0f;
+const float ANIM_MESH_COLS = 2.0f;
 const float ANIM_MESH_ROWS = 1.0f;
 const int HAZARD_FRAME_SPEED = 10;
 
@@ -218,7 +220,7 @@ void HowToPlay_Load()
     pTexShieldAnim = AEGfxTextureLoad("Assets/helmetrun.png");
     pTexSneaker = AEGfxTextureLoad("Assets/speed.png");
     pTexHourglass = AEGfxTextureLoad("Assets/PNG/Items/hourglass.png");
-    pTexHazardCycle = AEGfxTextureLoad("Assets/Untitled.png");
+    pTexHazardCycle = AEGfxTextureLoad("Assets/hazards.png");
 
     float u = 1.0f / ANIM_MESH_COLS;
     float v = 1.0f / ANIM_MESH_ROWS;
@@ -290,6 +292,8 @@ void HowToPlay_Draw()
     float controlsTitleY = CONTROLS_START_Y + scrollAmount;
     PrintText(gFont, "Controls", CONTROLS_X, controlsTitleY);
 
+    PrintText(warningFont, HINT_PROMPT, CONTROLS_SUB_X, controlsTitleY + HINT_PROMPT_Y_OFFSET);
+
     float keysBaseY = CONTROLS_BASE_Y + scrollWorld;
 
     // WASD visual keys
@@ -308,16 +312,22 @@ void HowToPlay_Draw()
     DrawInteractiveKey("SPACE", { 0.f, keysBaseY - KEY_GAP }, SPACEBAR_W, SPACEBAR_H, AEInputCheckCurr(AEVK_SPACE), SPACE_OFFSET_X);
 
     // Pop up hint logic
-    if (AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_D) ||
+    if (AEInputCheckCurr(AEVK_W) || AEInputCheckCurr(AEVK_UP) || AEInputCheckCurr(AEVK_SPACE))
+    {
+        float hintNDC_Y = (keysBaseY + SPRINT_HINT_Y_OFFSET) / SCREEN_HALF_H;
+        PrintText(warningFont, JUMP_HINT, SPRINT_HINT_X, hintNDC_Y, COLOR_BLACK, COLOR_BLACK, COLOR_BLACK);
+    }
+    else if (AEInputCheckCurr(AEVK_A) || AEInputCheckCurr(AEVK_D) ||
         AEInputCheckCurr(AEVK_LEFT) || AEInputCheckCurr(AEVK_RIGHT))
     {
         float hintNDC_Y = (keysBaseY + SPRINT_HINT_Y_OFFSET) / SCREEN_HALF_H;
-        PrintText(warningFont, SPRINT_HINT, SPRINT_HINT_X, hintNDC_Y, COLOR_GOLD_R, COLOR_GOLD_G, 0.0f);
+
+        PrintText(warningFont, SPRINT_HINT, SPRINT_HINT_X, hintNDC_Y, COLOR_BLACK, COLOR_BLACK, COLOR_BLACK);
     }
     else if (AEInputCheckCurr(AEVK_S) || AEInputCheckCurr(AEVK_DOWN))
     {
         float hintNDC_Y = (keysBaseY + SPRINT_HINT_Y_OFFSET) / SCREEN_HALF_H;
-        PrintText(warningFont, SLAM_HINT, SPRINT_HINT_X, hintNDC_Y, COLOR_GOLD_R, COLOR_GOLD_G, 0.0f);
+        PrintText(warningFont, SLAM_HINT, SPRINT_HINT_X, hintNDC_Y, COLOR_BLACK, COLOR_BLACK, COLOR_BLACK);
     }
 
     // ESC Instruction
@@ -332,7 +342,7 @@ void HowToPlay_Draw()
     float row1Y = itemsTitleY - GRID_ROW_1_OFFSET;
     float row2Y = itemsTitleY - GRID_ROW_2_OFFSET;
 
-    DrawHoverSpriteSheet({ GRID_COL_1_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexSneaker, nullptr, 1, 1);
+    DrawHoverSpriteSheet({ GRID_COL_1_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexSneaker, nullptr, 1, 2);
     DrawHoverSpriteSheet({ GRID_COL_1_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexShieldIcon, nullptr, 1, 1);
     DrawHoverSpriteSheet({ GRID_COL_2_X, row1Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHourglass, nullptr, 1, 1);
     DrawCyclingHazard({ GRID_COL_2_X, row2Y }, ITEM_ICON_SIZE, ITEM_ICON_SIZE, pTexHazardCycle, 4);
