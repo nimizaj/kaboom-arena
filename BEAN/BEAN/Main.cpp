@@ -37,7 +37,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     (void)lpCmdLine;
 
     // Initialize the Alpha Engine System (1600x900 resolution)
-    if (AESysInit(hInstance, nCmdShow, 1600, 900, 1, 60, true, NULL) == 0)
+    if (AESysInit(hInstance, nCmdShow, 1600, 900, 0, 60, true, NULL) == 0)
         return 0;
 
     // Load all heavy assets (Textures/Meshes/Fonts) into GPU memory once
