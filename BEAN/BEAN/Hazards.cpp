@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+// Grab the hamster so we know where the player is to do collision and targeting
 extern Player hamster;
 
 #ifndef PI
@@ -15,6 +16,7 @@ extern Player hamster;
 
 namespace
 {
+    // Basic particle used for flame trails and explosions
     struct FlameParticle
     {
         float x, y;
@@ -29,6 +31,7 @@ namespace
         bool active;
     };
 
+    // The flashing exclamation marks before a side missile fires
     struct SideWarning
     {
         float x;
@@ -38,6 +41,7 @@ namespace
         bool active;
     };
 
+    // The actual missiles shooting across the screen
     struct SideProjectile
     {
         float x;
@@ -49,12 +53,14 @@ namespace
         bool active;
     };
 
+    // Prevents multiple hazards from dropping in the exact same vertical slice back-to-back
     struct HazardColumnLock
     {
         float x;
         float timer;
     };
 
+    // --- State tracking arrays for all active hazards ---
     static std::vector<FlameParticle> particleList;
     static std::vector<Meteor> meteorList;
     static std::vector<Telegraph> telegraphList;
@@ -62,37 +68,41 @@ namespace
     static std::vector<SideProjectile> sideProjectileList;
     static std::vector<HazardColumnLock> columnLocks;
 
+    // --- Meshes and Textures ---
     static AEGfxVertexList* pMeshHazard = nullptr;
     static AEGfxTexture* pTexMeteor = nullptr;
     static AEGfxTexture* pTexToiletPaper = nullptr;
-    static AEGfxTexture* pTexIron = nullptr;
     static AEGfxTexture* pTexTrail = nullptr;
     static AEGfxTexture* pTexWarning = nullptr;
     static AEGfxTexture* pTexMissileLeft = nullptr;
     static AEGfxTexture* pTexMissileRight = nullptr;
 
+    // --- Global Difficulty Timers ---
     static float survivalTime = 0.0f;
     static float meteorSpawnTimer = 0.0f;
     static float sideSpawnTimer = 0.0f;
 
+    // --- Darkness Modifier State ---
     static bool isDarknessActive = false;
     static float darknessTimer = 0.0f;
     static float timeUntilDarkness = 0.0f;
 
-    static const float TELEGRAPH_DURATION = 0.55f;
+    // --- Game Balance Constants ---
+    static const float TELEGRAPH_DURATION = 0.55f; // How long the warning shows before dropping
     static const float SIDE_WARNING_DURATION = 0.65f;
 
     static const float DARKNESS_DURATION = 5.0f;
     static const float BASE_DARKNESS_COOLDOWN = 15.0f;
 
     static const float START_SPAWN_RATE = 1.5f;
-    static const float MIN_SPAWN_RATE = 0.4f;
+    static const float MIN_SPAWN_RATE = 0.4f;      // Cap so it doesn't become literally impossible
     static const float START_SPEED = -200.0f;
-    static const float MAX_SPEED = -800.0f;
+    static const float MAX_SPEED = -800.0f;        // Terminal velocity for hazards
 
     static const float BASE_SPAWN_DECAY = 0.02f;
     static const float BASE_SPEED_DECAY = 10.909091f;
 
+    // Aggressive scaling for the Armageddon modifier
     static const float ARMAGEDDON_SPAWN_DECAY = 0.03f;
     static const float ARMAGEDDON_SPEED_DECAY = 14.0f;
 
@@ -102,15 +112,16 @@ namespace
     static const float SIDE_PROJECTILE_SPEED = 650.0f;
     static const float SIDE_PROJECTILE_SIZE = 92.0f;
 
+    // Fairness metrics (prevents cheap deaths)
     static const float METEOR_COLUMN_SPACING = 180.0f;
-    static const float PLAYER_X_EXCLUSION = 160.0f;
-    static const float SIDE_Y_EXCLUSION = 120.0f;
+    static const float PLAYER_X_EXCLUSION = 160.0f; // Don't spawn directly on the player's head
+    static const float SIDE_Y_EXCLUSION = 120.0f;   // Don't spawn missiles exactly at player height
     static const float SIDE_WARNING_EDGE_OFFSET = 760.0f;
     static const float SIDE_PROJECTILE_EDGE_OFFSET = 900.0f;
     static const float SIDE_WARNING_MIN_Y = -180.0f;
     static const float SIDE_WARNING_MAX_Y = 260.0f;
     static const float COLUMN_LOCK_DURATION = 1.2f;
-    static const int MAX_SPAWN_ATTEMPTS = 12;
+    static const int MAX_SPAWN_ATTEMPTS = 12; // Give up if we can't find a fair spot after 12 tries
     static const float MISSILE_TAIL_OFFSET_X = 42.0f;
 
     static float GetSpawnDecayPerSecond()
@@ -123,6 +134,7 @@ namespace
         return activeMods.armageddon ? ARMAGEDDON_SPEED_DECAY : BASE_SPEED_DECAY;
     }
 
+    // Calculates how fast hazards should spawn right now based on survival time
     static float GetCurrentSpawnRate()
     {
         float currentSpawnRate = START_SPAWN_RATE - (survivalTime * GetSpawnDecayPerSecond());
@@ -141,6 +153,7 @@ namespace
         return currentSideSpawnRate;
     }
 
+    // Calculates current terminal velocity for falling objects
     static float GetCurrentMeteorSpeedInternal()
     {
         float currentSpeed = START_SPEED - (survivalTime * GetSpeedDecayPerSecond());
@@ -150,6 +163,7 @@ namespace
         return currentSpeed;
     }
 
+    // Sweep through all arrays and nuke anything marked inactive to prevent memory leaks
     static void CleanupInactiveHazards()
     {
         meteorList.erase(std::remove_if(meteorList.begin(), meteorList.end(),
@@ -171,6 +185,7 @@ namespace
             [](const HazardColumnLock& c) { return c.timer <= 0.0f; }), columnLocks.end());
     }
 
+    // Lock a vertical slice of the screen so nothing else drops there for a moment
     static void AddColumnLock(float x)
     {
         HazardColumnLock lock;
@@ -189,22 +204,27 @@ namespace
         return false;
     }
 
+    // Run the gauntlet of fairness checks before allowing a spawn
     static bool IsMeteorSpawnFair(float candidateX)
     {
+        // Don't spawn exactly where the player is currently standing
         if (fabsf(candidateX - hamster.position.x) < PLAYER_X_EXCLUSION) {
             return false;
         }
 
+        // Don't spawn in a recently used column
         if (IsColumnLocked(candidateX)) {
             return false;
         }
 
+        // Don't overlap with an existing warning
         for (size_t i = 0; i < telegraphList.size(); ++i) {
             if (telegraphList[i].active && fabsf(telegraphList[i].x - candidateX) < METEOR_COLUMN_SPACING) {
                 return false;
             }
         }
 
+        // Don't overlap with a meteor currently falling
         for (size_t i = 0; i < meteorList.size(); ++i) {
             if (meteorList[i].active && fabsf(meteorList[i].x - candidateX) < METEOR_COLUMN_SPACING) {
                 return false;
@@ -214,6 +234,7 @@ namespace
         return true;
     }
 
+    // Try finding a valid X coordinate up to MAX_SPAWN_ATTEMPTS times
     static bool PickFairMeteorSpawnX(float* outX)
     {
         if (!outX) {
@@ -232,9 +253,10 @@ namespace
             }
         }
 
-        return false;
+        return false; // Better to skip a spawn than give the player a cheap death
     }
 
+    // Ensure missiles don't spawn at the exact Y height of the player or on top of each other
     static bool IsSideYFair(float y)
     {
         if (fabsf(y - hamster.position.y) < SIDE_Y_EXCLUSION) {
@@ -278,14 +300,13 @@ namespace
 
     static void SpawnSideWarningPair()
     {
+        // Give the player a short breather at the start of the game before introducing side attacks
         if (survivalTime < 8.0f) {
             return;
         }
 
-        float leftX = 0.0f;
-        float leftY = 0.0f;
-        float rightX = 0.0f;
-        float rightY = 0.0f;
+        float leftX = 0.0f, leftY = 0.0f;
+        float rightX = 0.0f, rightY = 0.0f;
 
         const bool hasLeft = PickFairSideWarning(true, &leftX, &leftY);
         const bool hasRight = PickFairSideWarning(false, &rightX, &rightY);
@@ -311,6 +332,7 @@ namespace
         }
     }
 
+    // Creates a generic particle. Used for both meteor trails and missile exhausts
     static void SpawnFlameParticle(
         float x, float y,
         float vx, float vy,
@@ -339,11 +361,13 @@ namespace
         particleList.push_back(p);
     }
 
+    // Spit out a burst of flame particles specifically tailored for the side missiles
     static void SpawnMissileTailFlame(float x, float y, bool fromLeft)
     {
         const float dir = fromLeft ? -1.0f : 1.0f;
         const float tailX = x + (dir * -MISSILE_TAIL_OFFSET_X);
 
+        // Core bright center of the flame
         SpawnFlameParticle(
             tailX + ((rand() % 8) - 4.0f),
             y + ((rand() % 8) - 4.0f),
@@ -351,10 +375,11 @@ namespace
             ((rand() % 20) - 10.0f),
             18.0f + (float)(rand() % 8),
             0.10f + ((float)(rand() % 8) * 0.01f),
-            1.0f, 0.95f, 0.75f,
+            1.0f, 0.95f, 0.75f, // Yellow-white
             1.2f, 0.9f,
             fromLeft ? 3.1415926f : 0.0f);
 
+        // Mid-section orange fire
         SpawnFlameParticle(
             tailX + ((rand() % 12) - 6.0f),
             y + ((rand() % 12) - 6.0f),
@@ -362,10 +387,11 @@ namespace
             ((rand() % 40) - 20.0f),
             26.0f + (float)(rand() % 12),
             0.16f + ((float)(rand() % 10) * 0.01f),
-            1.0f, 0.55f, 0.12f,
+            1.0f, 0.55f, 0.12f, // Orange
             1.8f, 1.0f,
             fromLeft ? 3.1415926f : 0.0f);
 
+        // Occasional dark red outer edges
         if ((rand() % 100) < 65) {
             SpawnFlameParticle(
                 tailX + ((rand() % 14) - 7.0f),
@@ -374,16 +400,17 @@ namespace
                 ((rand() % 60) - 30.0f),
                 22.0f + (float)(rand() % 10),
                 0.14f + ((float)(rand() % 12) * 0.01f),
-                1.0f, 0.25f, 0.08f,
+                1.0f, 0.25f, 0.08f, // Red
                 2.1f, 1.1f,
                 fromLeft ? 3.1415926f : 0.0f);
         }
     }
 
+    // Creates the collision box for meteors. Note: even if it's a toilet paper texture,
+    // we use the same box logic so the gameplay feels fair and consistent.
     static AABB MakeMeteorAABB(const Meteor& meteor)
     {
         AABB aabb;
-        // Hitbox remains identical for fairness, regardless of sprite
         aabb.min.x = meteor.x - (meteor.size * 0.5f);
         aabb.max.x = meteor.x + (meteor.size * 0.5f);
         aabb.min.y = meteor.y - (meteor.size * 0.5f);
@@ -391,6 +418,7 @@ namespace
         return aabb;
     }
 
+    // Hitbox for the side missiles (slightly squashed vertically)
     static AABB MakeSideProjectileAABB(const SideProjectile& projectile)
     {
         AABB aabb;
@@ -404,6 +432,7 @@ namespace
 
 void Hazard_Load()
 {
+    // Build a simple 1x1 unit square mesh. We scale this matrix up when drawing actual objects.
     AEGfxMeshStart();
     AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 1.0f,
         0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f,
@@ -413,22 +442,23 @@ void Hazard_Load()
         -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
     pMeshHazard = AEGfxMeshEnd();
 
+    // Load textures
     pTexMeteor = AEGfxTextureLoad("Assets/meteor.png");
     pTexToiletPaper = AEGfxTextureLoad("Assets/toiletpaper.png");
-    pTexIron = AEGfxTextureLoad("Assets/iron.png");
 
     pTexTrail = AEGfxTextureLoad("Assets/PNG/Particles/flame.png");
     pTexWarning = AEGfxTextureLoad("Assets/warning.png");
     pTexMissileLeft = AEGfxTextureLoad("Assets/missile_left.png");
     pTexMissileRight = AEGfxTextureLoad("Assets/missile_right.png");
 
-    if (!pTexMeteor || !pTexTrail || !pTexWarning || !pTexMissileLeft || !pTexMissileRight || !pTexToiletPaper || !pTexIron) {
+    if (!pTexMeteor || !pTexTrail || !pTexWarning || !pTexMissileLeft || !pTexMissileRight || !pTexToiletPaper) {
         printf("ERROR: Failed to load Hazard textures\n");
     }
 }
 
 void Hazard_Init()
 {
+    // Clear out any old state when restarting a level
     meteorList.clear();
     telegraphList.clear();
     particleList.clear();
@@ -454,23 +484,29 @@ void Hazard_ResetDifficulty()
 
 void Hazard_ApplyHourglassReset()
 {
+    // Hourglass powerup completely wipes the board and resets difficulty
     Hazard_ResetDifficulty();
     Hazard_ClearAll();
 }
 
 void Hazard_Update(float dt)
 {
+    // Increment survival time to ramp up difficulty
     survivalTime += dt;
 
+    // Decay the locks on columns so new meteors can spawn there again
     for (size_t i = 0; i < columnLocks.size(); ++i) {
         columnLocks[i].timer -= dt;
     }
 
+    // --- Darkness Modifier Logic ---
+    // If darkness is active, tick down until we turn the lights back on.
     if (isDarknessActive) {
         darknessTimer -= dt;
         if (darknessTimer <= 0.0f) {
             isDarknessActive = false;
 
+            // Make the cooldown shorter as the game goes on (caps at 5s)
             float nextCooldown = BASE_DARKNESS_COOLDOWN - (survivalTime * 0.1f);
             if (nextCooldown < 5.0f) {
                 nextCooldown = 5.0f;
@@ -478,6 +514,7 @@ void Hazard_Update(float dt)
             timeUntilDarkness = nextCooldown;
         }
     }
+    // Otherwise, tick down until we turn the lights out
     else {
         timeUntilDarkness -= dt;
         if (timeUntilDarkness <= 0.0f) {
@@ -486,27 +523,32 @@ void Hazard_Update(float dt)
         }
     }
 
+    // --- Top-Down Falling Hazards Spawner ---
     meteorSpawnTimer -= dt;
     if (meteorSpawnTimer <= 0.0f) {
         float telegraphX = 0.0f;
         if (PickFairMeteorSpawnX(&telegraphX)) {
+            // Spawn the warning telegraph first, don't drop the meteor immediately
             Telegraph t;
             t.x = telegraphX;
             t.timer = TELEGRAPH_DURATION;
             t.active = true;
             telegraphList.push_back(t);
-            AddColumnLock(telegraphX);
+            AddColumnLock(telegraphX); // Lock this column
         }
 
         meteorSpawnTimer = GetCurrentSpawnRate();
     }
 
+    // --- Side Missiles Spawner ---
     sideSpawnTimer -= dt;
+    // Interestingly, if Item Drought is on, we skip side missiles entirely based on this logic
     if (!activeMods.itemDrought && sideSpawnTimer <= 0.0f) {
         SpawnSideWarningPair();
         sideSpawnTimer = GetCurrentSideSpawnRate();
     }
 
+    // Check if any telegraphs finished their warning phase. If so, drop the hazard!
     for (size_t i = 0; i < telegraphList.size(); ++i) {
         if (!telegraphList[i].active) continue;
 
@@ -514,21 +556,22 @@ void Hazard_Update(float dt)
         if (telegraphList[i].timer <= 0.0f) {
             Meteor m;
             m.x = telegraphList[i].x;
-            m.y = hamster.position.y + 700.0f;
+            m.y = hamster.position.y + 700.0f; // Drop from way above the camera
             m.velocityY = GetCurrentMeteorSpeedInternal();
             m.size = 80.0f;
             m.speed = fabsf(m.velocityY);
             m.flickerTimer = 0.0f;
             m.active = true;
 
-            // Assign Random Hazard Type
-            m.type = rand() % 3;
+            // 50/50 split between standard meteor and toilet paper
+            m.type = rand() % 2;
 
             meteorList.push_back(m);
-            telegraphList[i].active = false;
+            telegraphList[i].active = false; // Kill the telegraph
         }
     }
 
+    // Check if side warnings finished, then fire the missiles
     for (size_t i = 0; i < sideWarningList.size(); ++i) {
         if (!sideWarningList[i].active) continue;
 
@@ -547,6 +590,7 @@ void Hazard_Update(float dt)
         }
     }
 
+    // Update actual falling physics and visuals
     for (size_t i = 0; i < meteorList.size(); ++i) {
         if (!meteorList[i].active) continue;
 
@@ -554,6 +598,7 @@ void Hazard_Update(float dt)
         meteorList[i].speed = fabsf(meteorList[i].velocityY);
         meteorList[i].flickerTimer += dt;
 
+        // Give them a cool flaming trail as they fall
         SpawnFlameParticle(
             meteorList[i].x + ((rand() % 20) - 10.0f),
             meteorList[i].y + 20.0f,
@@ -565,27 +610,32 @@ void Hazard_Update(float dt)
             1.0f, 1.0f,
             (float)(rand() % 360));
 
+        // Despawn if it falls completely off screen
         if (meteorList[i].y < hamster.position.y - 900.0f) {
             meteorList[i].active = false;
         }
     }
 
+    // Update side missile physics
     for (size_t i = 0; i < sideProjectileList.size(); ++i) {
         if (!sideProjectileList[i].active) continue;
 
         sideProjectileList[i].x += sideProjectileList[i].velocityX * dt;
         sideProjectileList[i].trailTimer += dt;
 
+        // Leave a gap between flame particle spawns so it looks like a trail, not a solid block
         if (sideProjectileList[i].trailTimer >= 0.02f) {
             sideProjectileList[i].trailTimer = 0.0f;
             SpawnMissileTailFlame(sideProjectileList[i].x, sideProjectileList[i].y, sideProjectileList[i].fromLeft);
         }
 
+        // Despawn when far offscreen
         if (fabsf(sideProjectileList[i].x - hamster.position.x) > 1200.0f) {
             sideProjectileList[i].active = false;
         }
     }
 
+    // Animate and fade out all particles
     for (size_t i = 0; i < particleList.size(); ++i) {
         if (!particleList[i].active) continue;
 
@@ -594,6 +644,7 @@ void Hazard_Update(float dt)
         particleList[i].y += particleList[i].vy * dt;
         particleList[i].rotation += 2.5f * dt;
 
+        // Apply friction so they slow down over time
         particleList[i].vx *= (1.0f - (1.8f * dt));
         particleList[i].vy *= (1.0f - (1.0f * dt));
 
@@ -602,6 +653,7 @@ void Hazard_Update(float dt)
         }
     }
 
+    // Run the garbage collection sweep
     CleanupInactiveHazards();
 }
 
@@ -612,12 +664,14 @@ void Hazard_Draw()
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
 
+    // --- DRAW LAYER 1: WARNINGS ---
     if (pTexWarning) {
         AEGfxTextureSet(pTexWarning, 0, 0);
 
         for (size_t i = 0; i < telegraphList.size(); ++i) {
             if (!telegraphList[i].active) continue;
 
+            // Make the warning flash rapidly
             float blink = (sinf(telegraphList[i].timer * 40.0f) * 0.5f) + 0.5f;
             AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, blink);
 
@@ -644,12 +698,15 @@ void Hazard_Draw()
         }
     }
 
+    // --- DRAW LAYER 2: PARTICLES (FLAMES) ---
+    // We draw these before the main objects so the trails render *behind* the meteors/missiles
     if (pTexTrail) {
         AEGfxTextureSet(pTexTrail, 0, 0);
         for (size_t i = 0; i < particleList.size(); ++i) {
             if (!particleList[i].active) continue;
 
             float alpha = particleList[i].life / particleList[i].maxLife;
+            // Particles shrink as they die out
             float scaleAlpha = 0.55f + (0.45f * alpha);
 
             AEGfxSetColorToMultiply(
@@ -672,21 +729,17 @@ void Hazard_Draw()
         }
     }
 
-    // --- Draw the Random Hazards! ---
+    // --- DRAW LAYER 3: FALLING HAZARDS ---
     for (size_t i = 0; i < meteorList.size(); ++i) {
         if (!meteorList[i].active) continue;
 
-        // Pick the right texture and color tint based on type
+        // Choose texture depending on if it's a normal rock or our toilet paper gag
         if (meteorList[i].type == 0 && pTexMeteor) {
             AEGfxTextureSet(pTexMeteor, 0, 0);
             AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
         }
         else if (meteorList[i].type == 1 && pTexToiletPaper) {
             AEGfxTextureSet(pTexToiletPaper, 0, 0);
-            AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f); // White tint for Toilet Paper
-        }
-        else if (meteorList[i].type == 2 && pTexIron) {
-            AEGfxTextureSet(pTexIron, 0, 0);
             AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
         }
 
@@ -699,12 +752,14 @@ void Hazard_Draw()
         AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
     }
 
-    // Reset Color Multiplier after drawing hazards
+    // Reset Color Multiplier to safety before drawing the final batch
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
+    // --- DRAW LAYER 4: SIDE MISSILES ---
     for (size_t i = 0; i < sideProjectileList.size(); ++i) {
         if (!sideProjectileList[i].active) continue;
 
+        // Face the missile left or right depending on spawn origin
         AEGfxTextureSet(sideProjectileList[i].fromLeft ? pTexMissileLeft : pTexMissileRight, 0, 0);
         AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -719,61 +774,65 @@ void Hazard_Draw()
 
 void Hazard_DrawOverlay(float playerX, float playerY)
 {
+    // Skip if darkness is off
     if (!isDarknessActive || !pMeshHazard) return;
 
     AEGfxSetRenderMode(AE_GFX_RM_COLOR);
     AEGfxSetBlendMode(AE_GFX_BM_BLEND);
     AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
 
+    // Pulse the size of the hole slightly for a creepy, breathing effect
     const float pulse = 1.0f + (0.04f * sinf(survivalTime * 2.5f));
 
-    // Outer fully dark mask
+    // Outer fully dark mask (blocks most of screen)
     const float outerHoleX = 290.0f * pulse;
     const float outerHoleY = 250.0f * pulse;
 
-    // Mid ring for softer edge
+    // Mid ring (softens the harsh edge)
     const float midHoleX = 235.0f * pulse;
     const float midHoleY = 205.0f * pulse;
 
-    // Inner ring keeps the center readable
+    // Inner ring (ensures player and immediate area is perfectly visible)
     const float innerHoleX = 185.0f * pulse;
     const float innerHoleY = 165.0f * pulse;
 
+    // Size of the massive black bars we use to block out the screen
     const float bigSize = 4000.0f;
 
+    // Helper lambda function to draw 4 massive rectangles around a central "hole"
     auto DrawMaskBand = [&](float holeX, float holeY, float alpha)
         {
             AEMtx33 s, tr, m;
             AEGfxSetColorToMultiply(0.0f, 0.0f, 0.0f, alpha);
 
-            // top
+            // Top bar
             AEMtx33Scale(&s, bigSize * 2.0f, bigSize);
             AEMtx33Trans(&tr, playerX, playerY + holeY + (bigSize * 0.5f));
             AEMtx33Concat(&m, &tr, &s);
             AEGfxSetTransform(m.m);
             AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
 
-            // bottom
+            // Bottom bar
             AEMtx33Trans(&tr, playerX, playerY - holeY - (bigSize * 0.5f));
             AEMtx33Concat(&m, &tr, &s);
             AEGfxSetTransform(m.m);
             AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
 
-            // left
+            // Left bar
             AEMtx33Scale(&s, bigSize, holeY * 2.0f);
             AEMtx33Trans(&tr, playerX - holeX - (bigSize * 0.5f), playerY);
             AEMtx33Concat(&m, &tr, &s);
             AEGfxSetTransform(m.m);
             AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
 
-            // right
+            // Right bar
             AEMtx33Trans(&tr, playerX + holeX + (bigSize * 0.5f), playerY);
             AEMtx33Concat(&m, &tr, &s);
             AEGfxSetTransform(m.m);
             AEGfxMeshDraw(pMeshHazard, AE_GFX_MDM_TRIANGLES);
         };
 
-    // Draw from darkest outer band to lighter inner feather
+    // Stack the bands on top of each other. Darkest on outside, lightest on inside.
     DrawMaskBand(outerHoleX, outerHoleY, 0.92f);
     DrawMaskBand(midHoleX, midHoleY, 0.55f);
     DrawMaskBand(innerHoleX, innerHoleY, 0.28f);
@@ -788,6 +847,7 @@ float Hazard_GetMeteorSpeed()
 
 bool Hazard_CheckPlayerCollision(const AABB& playerAABB)
 {
+    // Check against standard top-down hazards
     for (size_t i = 0; i < meteorList.size(); ++i) {
         if (!meteorList[i].active) continue;
 
@@ -796,6 +856,7 @@ bool Hazard_CheckPlayerCollision(const AABB& playerAABB)
         }
     }
 
+    // Check against side-to-side hazards
     for (size_t i = 0; i < sideProjectileList.size(); ++i) {
         if (!sideProjectileList[i].active) continue;
 
@@ -807,6 +868,7 @@ bool Hazard_CheckPlayerCollision(const AABB& playerAABB)
     return false;
 }
 
+// Gives AABBs to the debug view system so you can see hitboxes if F3/Tab is pressed
 void Hazard_GetDebugAABBs(std::vector<AABB>& outAABBs)
 {
     outAABBs.clear();
@@ -824,6 +886,7 @@ void Hazard_GetDebugAABBs(std::vector<AABB>& outAABBs)
     }
 }
 
+// Emergency nuke everything button (called on game over or hourglass powerup)
 void Hazard_ClearAll()
 {
     meteorList.clear();
@@ -834,6 +897,7 @@ void Hazard_ClearAll()
     columnLocks.clear();
 }
 
+// Absolute shutdown (frees memory from the GPU)
 void Hazard_Unload()
 {
     if (pMeshHazard) {
@@ -847,10 +911,6 @@ void Hazard_Unload()
     if (pTexToiletPaper) {
         AEGfxTextureUnload(pTexToiletPaper);
         pTexToiletPaper = nullptr;
-    }
-    if (pTexIron) {
-        AEGfxTextureUnload(pTexIron);
-        pTexIron = nullptr;
     }
     if (pTexTrail) {
         AEGfxTextureUnload(pTexTrail);
@@ -875,4 +935,4 @@ void Hazard_Unload()
 std::vector<Meteor>& GetMeteors()
 {
     return meteorList;
-}   
+}

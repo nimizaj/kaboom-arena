@@ -14,7 +14,7 @@ struct Meteor
     bool active;
 
     // --- Hazard Type ---
-    int type; // 0 = Meteor, 1 = ToiletPaper, 2 = Iron
+    int type; // 0 = Meteor, 1 = ToiletPaper
 };
 
 struct Telegraph

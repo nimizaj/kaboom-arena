@@ -16,16 +16,60 @@
 #include <math.h>
 #include <vector>
 
+#ifndef PI
+#define PI 3.1415926535f
+#endif
+
 extern Player hamster;
 static float hitFlashTimer = 0.0f;
 const float FLASH_DURATION = 0.5f;
-
 static bool showDebugHitboxes = false;
 static float currentTimeScale = 1.0f;
 static int gBonusScore = 0;
 
 namespace
 {
+    // ==========================================
+    // --- TRANSITION EFFECT VARIABLES ---
+    // ==========================================
+    static AEGfxVertexList* pMeshIris = nullptr;
+    static AEGfxVertexList* pMeshSolidBlack = nullptr;
+
+    enum TransitionState { TRANS_NONE, TRANS_IN, TRANS_OUT };
+    static TransitionState currentTransition = TRANS_NONE;
+    static float transitionTimer = 0.0f;
+
+    // ---> TWEAKED: Slowed down from 1.0f to 2.5f seconds
+    static const float TRANSITION_DURATION = 2.5f;
+    static float irisRadius = 0.0f;
+
+    // Generates a massive black square with a perfect circle cut out of the middle
+    static AEGfxVertexList* CreateIrisMesh(unsigned int color) {
+        AEGfxMeshStart();
+        int segments = 40; // High poly for a perfectly smooth circle
+        float innerR = 0.5f;
+        float outerR = 2000.0f; // Massive outer bleed to cover the whole screen when scaled
+
+        for (int i = 0; i < segments; i++) {
+            float theta1 = ((float)i / segments) * 2.0f * PI;
+            float theta2 = ((float)(i + 1) / segments) * 2.0f * PI;
+
+            float inX1 = cosf(theta1) * innerR;
+            float inY1 = sinf(theta1) * innerR;
+            float inX2 = cosf(theta2) * innerR;
+            float inY2 = sinf(theta2) * innerR;
+
+            float outX1 = cosf(theta1) * outerR;
+            float outY1 = sinf(theta1) * outerR;
+            float outX2 = cosf(theta2) * outerR;
+            float outY2 = sinf(theta2) * outerR;
+
+            AEGfxTriAdd(inX1, inY1, color, 0, 0, outX1, outY1, color, 0, 0, inX2, inY2, color, 0, 0);
+            AEGfxTriAdd(inX2, inY2, color, 0, 0, outX1, outY1, color, 0, 0, outX2, outY2, color, 0, 0);
+        }
+        return AEGfxMeshEnd();
+    }
+
     static float WorldToUiX(float worldX)
     {
         const float halfW = (float)AEGfxGetWindowWidth() * 0.5f;
@@ -80,8 +124,15 @@ void Level1_Load()
     UI_Load();
     PowerUp_Load();
     HamsterBall_Load();
-
     Debug_Load();
+
+    // --- Load Transition Meshes ---
+    pMeshIris = CreateIrisMesh(0xFF000000); // Solid black mask
+
+    AEGfxMeshStart();
+    AEGfxTriAdd(-0.5f, -0.5f, 0xFF000000, 0, 0, 0.5f, -0.5f, 0xFF000000, 0, 0, -0.5f, 0.5f, 0xFF000000, 0, 0);
+    AEGfxTriAdd(0.5f, -0.5f, 0xFF000000, 0, 0, 0.5f, 0.5f, 0xFF000000, 0, 0, -0.5f, 0.5f, 0xFF000000, 0, 0);
+    pMeshSolidBlack = AEGfxMeshEnd();
 }
 
 void Level1_Init()
@@ -106,6 +157,11 @@ void Level1_Init()
     gBonusScore = 0;
     hamster.score = 0.0f;
     hitFlashTimer = 0.0f;
+
+    // --- Trigger Spawn Transition ---
+    currentTransition = TRANS_IN;
+    transitionTimer = 0.0f;
+    irisRadius = 0.0f;
 }
 
 void Level1_Update()
@@ -136,57 +192,84 @@ void Level1_Update()
         }
     }
 
-    Score_Update(g_dt);
+    // CHECK FOR DEATH IMMEDIATELY
+    bool isDead = (!hamster.isFlying && hamster.position.y < -600.0f) || (hamster.lives <= 0);
 
-    Player_Update(&hamster);
-    Environment_Update();
-    ChunkMap_Update(g_dt, hamster.position.x);
-    Hazard_Update(g_dt);
-    PowerUp_Update(g_dt);
-    HamsterBall_Update(g_dt);
+    // If dead, trigger the shrink animation instead of instantly ending the game!
+    if (isDead && currentTransition != TRANS_OUT) {
+        currentTransition = TRANS_OUT;
+        transitionTimer = 0.0f;
+    }
 
-    if (hitFlashTimer > 0.0f) {
-        hitFlashTimer -= g_dt;
-        if (hitFlashTimer < 0.0f) {
-            hitFlashTimer = 0.0f;
+    // ==========================================
+    // ---> THE FREEZE: ONLY UPDATE GAMEPLAY IF ALIVE <---
+    // ==========================================
+    if (currentTransition != TRANS_OUT) {
+        Score_Update(g_dt);
+        Player_Update(&hamster);
+        Environment_Update();
+        ChunkMap_Update(g_dt, hamster.position.x);
+        Hazard_Update(g_dt);
+        PowerUp_Update(g_dt);
+        HamsterBall_Update(g_dt);
+
+        if (hitFlashTimer > 0.0f) {
+            hitFlashTimer -= g_dt;
+            if (hitFlashTimer < 0.0f) hitFlashTimer = 0.0f;
+        }
+
+        AABB playerAABB = Player_GetAABB(&hamster);
+
+        PowerUpCollectEvent collectEvent;
+        if (PowerUp_HandlePlayerCollection(&hamster, &collectEvent)) {
+            SFX_Play(SFX_POWERUP);
+            SpawnPickupCollectText(collectEvent);
+        }
+
+        HamsterBallCollectEvent ballEvent;
+        if (HamsterBall_HandlePlayerCollection(&hamster, &ballEvent)) {
+            gBonusScore += ballEvent.points;
+            SFX_Play(SFX_HAMSTER_BALL);
+            SpawnHamsterBallCollectText(ballEvent);
+        }
+
+        hamster.score = (float)Score_GetCurrent() + (float)gBonusScore;
+
+        if (!showDebugHitboxes && Hazard_CheckPlayerCollision(playerAABB)) {
+            SFX_Play(SFX_HIT);
+            Player_TakeDamage(&hamster, 1, 0.0f);
+        }
+
+        if (hamster.justTookDamage) {
+            Camera_AddShake(0.4f);
+            hitFlashTimer = FLASH_DURATION;
+            hamster.justTookDamage = 0;
         }
     }
 
-    AABB playerAABB = Player_GetAABB(&hamster);
-
-    PowerUpCollectEvent collectEvent;
-    if (PowerUp_HandlePlayerCollection(&hamster, &collectEvent)) {
-        SFX_Play(SFX_POWERUP);
-        SpawnPickupCollectText(collectEvent);
+    // ==========================================
+    // --- UPDATE TRANSITION ANIMATIONS ---
+    // ==========================================
+    if (currentTransition == TRANS_IN) {
+        transitionTimer += original_dt;
+        float progress = transitionTimer / TRANSITION_DURATION;
+        if (progress > 1.0f) {
+            progress = 1.0f;
+            currentTransition = TRANS_NONE;
+        }
+        irisRadius = sinf(progress * PI * 0.5f) * 1500.0f;
     }
-
-    HamsterBallCollectEvent ballEvent;
-    if (HamsterBall_HandlePlayerCollection(&hamster, &ballEvent)) {
-        gBonusScore += ballEvent.points;
-        SFX_Play(SFX_HAMSTER_BALL);
-        SpawnHamsterBallCollectText(ballEvent);
-    }
-
-    hamster.score = (float)Score_GetCurrent() + (float)gBonusScore;
-
-    if (!showDebugHitboxes && Hazard_CheckPlayerCollision(playerAABB)) {
-        SFX_Play(SFX_HIT);
-        Player_TakeDamage(&hamster, 1, 0.0f);
-    }
-
-    if (!hamster.isFlying && hamster.position.y < -600.0f) {
-        printf("Fell off the map! INSTANT GAME OVER!\n");
-        nextState = GS_GAMEOVER;
-    }
-
-    if (hamster.justTookDamage) {
-        Camera_AddShake(0.4f);
-        hitFlashTimer = FLASH_DURATION;
-        hamster.justTookDamage = 0;
+    else if (currentTransition == TRANS_OUT) {
+        transitionTimer += original_dt;
+        float progress = transitionTimer / TRANSITION_DURATION;
+        if (progress > 1.0f) {
+            progress = 1.0f;
+            nextState = GS_GAMEOVER; // Transition finished, swap states!
+        }
+        irisRadius = (1.0f - sinf(progress * PI * 0.5f)) * 1500.0f;
     }
 
     g_dt = original_dt;
-
     goToSettings(currentState);
 }
 
@@ -241,6 +324,40 @@ void Level1_Draw()
 
     float currentMeteorSpeed = Hazard_GetMeteorSpeed();
     UI_Draw(&hamster, showDebugHitboxes, hamster.isFlying, currentTimeScale, currentMeteorSpeed);
+
+    // ==========================================
+    // --- DRAW TRANSITION EFFECT LAST ---
+    // ==========================================
+    if (currentTransition != TRANS_NONE) {
+        AEGfxSetRenderMode(AE_GFX_RM_COLOR);
+        AEGfxSetBlendMode(AE_GFX_BM_BLEND);
+
+        // ---> TWEAKED: Force the color to be 100% solid pure black
+        AEGfxSetColorToMultiply(0.0f, 0.0f, 0.0f, 1.0f);
+        AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
+
+        // If the radius is basically 0, draw a full screen solid black rectangle
+        if (irisRadius <= 2.0f) {
+            AEMtx33 scale, trans, res;
+            AEMtx33Scale(&scale, 4000.0f, 4000.0f);
+            AEMtx33Trans(&trans, Camera_GetX(), Camera_GetY());
+            AEMtx33Concat(&res, &trans, &scale);
+            AEGfxSetTransform(res.m);
+            AEGfxMeshDraw(pMeshSolidBlack, AE_GFX_MDM_TRIANGLES);
+        }
+        else {
+            // Draw the massive mask with the hole centered directly on the hamster!
+            AEMtx33 scale, trans, res;
+            AEMtx33Scale(&scale, irisRadius * 2.0f, irisRadius * 2.0f);
+            AEMtx33Trans(&trans, hamster.position.x, hamster.position.y);
+            AEMtx33Concat(&res, &trans, &scale);
+            AEGfxSetTransform(res.m);
+            AEGfxMeshDraw(pMeshIris, AE_GFX_MDM_TRIANGLES);
+        }
+
+        // Reset color state
+        AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
+    }
 }
 
 void Level1_Unload()
@@ -252,6 +369,10 @@ void Level1_Unload()
     PowerUp_Unload();
     HamsterBall_Unload();
     Debug_Unload();
+
+    // Clean up memory
+    if (pMeshIris) { AEGfxMeshFree(pMeshIris); pMeshIris = nullptr; }
+    if (pMeshSolidBlack) { AEGfxMeshFree(pMeshSolidBlack); pMeshSolidBlack = nullptr; }
 }
 
 bool IsGameOver() { return false; }

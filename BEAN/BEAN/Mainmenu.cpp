@@ -6,9 +6,9 @@
 #include "Main.hpp"
 #include "SFX.hpp"
 #include "Mainmenu.hpp"
-#include "Camera.hpp"
 #include <math.h> 
 #include "Environment.hpp"
+#include <stdlib.h>
 
 // ========================================================
 //                 GLOBAL UI CONSTANTS
@@ -17,33 +17,27 @@
 #define PI 3.1415926535f
 #endif
 
-// --- Screen Size ---
 const float FULL_SCREEN_W = 1600.0f;
 const float FULL_SCREEN_H = 900.0f;
 const float SCREEN_HALF_W = 800.0f;
 const float SCREEN_HALF_H = 450.0f;
 
-// --- Colors ---
 const float BG_R = 0.1f, BG_G = 0.1f, BG_B = 0.2f;
 
-// Astro-Hamster Colors
-const unsigned int MENU_BTN_NORMAL = 0xFF9BD9F6; // Light Sky Blue
-const unsigned int MENU_BTN_HOVER = 0xFF7AC8E9; // Slightly darker Blue
-const unsigned int MENU_BTN_BORDER = 0xFF000000; // Black Border
+const unsigned int MENU_BTN_NORMAL = 0xFF9BD9F6;
+const unsigned int MENU_BTN_HOVER = 0xFF7AC8E9;
+const unsigned int MENU_BTN_BORDER = 0xFF000000;
 
-// --- Button Dimensions ---
 const float BTN_WIDTH = 340.0f;
 const float BTN_HEIGHT = 70.0f;
 const float BTN_RADIUS = 30.0f;
 const float BORDER_SIZE = 5.0f;
 
-// --- Fonts ---
 const int FONT_SIZE_BODY = 20;
 const int FONT_SIZE_TITLE = 70;
 const int FONT_SIZE_SUB = 19;
 const int FONT_SIZE_CFM = 23;
 
-// TEXT ALIGNMENT TWEAKS 
 const float TEXT_Y_ADJUST = -0.020f;
 const float TEXT_X_START = -0.12f;
 const float TEXT_X_HTP = -0.13f;
@@ -53,46 +47,29 @@ const float TEXT_X_EXIT = -0.04;
 const float TITLE_TEXT_X = -0.53f;
 const float TITLE_TEXT_Y = 0.45f;
 
-// --- Positions ---
 const float START_BTN_Y = 100.0f;
 const float HTP_BTN_Y = 0.0f;
 const float SETTINGS_BTN_Y = -100.0f;
 const float EXIT_BTN_Y = -200.0f;
 
-// --- Centralized Animation & Mesh Constants ---
 const int   ROUNDED_RECT_SEGMENTS = 12;
 const float BOB_SPEED = 8.0f;
 const float BOB_AMPLITUDE = 5.0f;
-const float BG_PULSE_SPEED = 0.5f;
-const float BG_PULSE_AMOUNT = 0.02f;
-const float BG_DRIFT_X_SPEED = 0.4f;
-const float BG_DRIFT_Y_SPEED = 0.3f;
-const float BG_DRIFT_X_AMP = 30.0f;
-const float BG_DRIFT_Y_AMP = 15.0f;
-const float BG_WIDTH_BASE = 1760.0f;
-const float BG_HEIGHT_BASE = 990.0f;
 const float HALF_SCREEN_H = 450.0f;
 
-// --- Confirmation Window ---
 const float CONFIRM_BOX_W = 600.0f;
 const float CONFIRM_BOX_H = 300.0f;
 const float YES_BTN_X = -150.0f;
 const float NO_BTN_X = 150.0f;
 const float CONFIRM_BTNS_Y = -50.0f;
-
 const float CONFIRM_TITLE_X = -0.15f;
 const float CONFIRM_TITLE_Y = 0.10f;
-const float CONFIRM_SUB_X = -0.35f;
-const float CONFIRM_SUB_Y = 0.05f;
 const float YES_LABEL_OFFSET_X = -0.04f;
 const float YES_LABEL_OFFSET_Y = -0.03f;
 const float NO_LABEL_OFFSET_X = -0.03f;
 const float NO_LABEL_OFFSET_Y = -0.03f;
 
-// ========================================================
-//                 FALLING ITEMS SYSTEM
-// ========================================================
-const int MAX_FALLING_ITEMS = 15; // Adjust this for more or fewer items!
+const int MAX_FALLING_ITEMS = 15;
 
 struct FallingItem {
     float x, y;
@@ -100,14 +77,9 @@ struct FallingItem {
     float rot;
     float rotSpeed;
     float size;
-    int type; // 0 = Ball, 1 = Chocolate, 2 = Meteor
+    int type;
+    float colorR, colorG, colorB;
 };
-
-static FallingItem fallingItems[MAX_FALLING_ITEMS];
-static AEGfxTexture* pTexBall = nullptr;
-static AEGfxTexture* pTexChocolate = nullptr;
-static AEGfxTexture* pTexMeteor = nullptr;
-static AEGfxVertexList* pMeshFallingItem = nullptr;
 
 // ========================================================
 //                 GLOBAL VARIABLES
@@ -127,7 +99,6 @@ static bool prevHowToPlayHover = false;
 static bool prevSettingsHover = false;
 static bool prevExitHover = false;
 
-// Meshes
 static AEGfxVertexList* pMeshNormal = nullptr;
 static AEGfxVertexList* pMeshHover = nullptr;
 static AEGfxVertexList* pMeshBorder = nullptr;
@@ -140,17 +111,21 @@ static AEVec2 howToPlayButtonPos;
 static AEVec2 settingsButtonPos;
 static AEVec2 exitButtonPos;
 
-// Confirmation Window
-static bool showConfirm = false; // Controls if the window is visible
+static bool showConfirm = false;
 static AEVec2 yesBtnPos = { YES_BTN_X, CONFIRM_BTNS_Y };
 static AEVec2 noBtnPos = { NO_BTN_X, CONFIRM_BTNS_Y };
 
 const unsigned int COLOR_CONFIRM_BOX = 0xFF333344;
 const unsigned int COLOR_OVERLAY = 0xAA000000;
 
-// For the dimming effect
 static AEGfxVertexList* confirmBoxMesh = nullptr;
 static AEGfxVertexList* overlayMesh = nullptr;
+
+static FallingItem fallingItems[MAX_FALLING_ITEMS];
+static AEGfxTexture* pTexBall = nullptr;
+static AEGfxTexture* pTexToiletPaper = nullptr;
+static AEGfxTexture* pTexIron = nullptr;
+static AEGfxVertexList* pMeshFallingItem = nullptr;
 
 // ========================================================
 //                 MESH HELPER FUNCTIONS
@@ -161,10 +136,10 @@ AEGfxVertexList* CreateRoundedRectMesh(float width, float height, float radius, 
     float halfH = height / 2.0f;
 
     AEVec2 centers[4] = {
-        {  halfW - radius,  halfH - radius }, // Top Right
-        { -halfW + radius,  halfH - radius }, // Top Left
-        { -halfW + radius, -halfH + radius }, // Bottom Left
-        {  halfW - radius, -halfH + radius }  // Bottom Right
+        {  halfW - radius,  halfH - radius },
+        { -halfW + radius,  halfH - radius },
+        { -halfW + radius, -halfH + radius },
+        {  halfW - radius, -halfH + radius }
     };
 
     AEGfxTriAdd(centers[1].x, halfH, color, 0, 0, centers[0].x, halfH, color, 0, 0, centers[1].x, -halfH, color, 0, 0);
@@ -185,6 +160,13 @@ AEGfxVertexList* CreateRoundedRectMesh(float width, float height, float radius, 
         }
     }
     return AEGfxMeshEnd();
+}
+
+void AssignFallingItemType(int itemIndex, int type) {
+    fallingItems[itemIndex].type = type;
+    if (type == 0) { fallingItems[itemIndex].colorR = 0.9f; fallingItems[itemIndex].colorG = 0.9f; fallingItems[itemIndex].colorB = 1.0f; } // Ball
+    else if (type == 1) { fallingItems[itemIndex].colorR = 1.0f; fallingItems[itemIndex].colorG = 1.0f; fallingItems[itemIndex].colorB = 1.0f; } // Toilet Paper
+    else if (type == 2) { fallingItems[itemIndex].colorR = 1.0f; fallingItems[itemIndex].colorG = 1.0f; fallingItems[itemIndex].colorB = 1.0f; } // Iron
 }
 
 // ========================================================
@@ -210,10 +192,10 @@ void MainMenu_Load() {
     settingsButtonPos = { 0, SETTINGS_BTN_Y };
     exitButtonPos = { 0, EXIT_BTN_Y };
 
-    // --- Load Falling Item Assets ---
+    // Load Falling Items
     pTexBall = AEGfxTextureLoad("Assets/ball.png");
-    pTexChocolate = AEGfxTextureLoad("Assets/chocolate.png");
-    pTexMeteor = AEGfxTextureLoad("Assets/meteor.png");
+    pTexToiletPaper = AEGfxTextureLoad("Assets/toiletpaper.png");
+    pTexIron = AEGfxTextureLoad("Assets/iron.png");
 
     AEGfxMeshStart();
     AEGfxTriAdd(-0.5f, -0.5f, 0xFFFFFFFF, 0.0f, 1.0f, 0.5f, -0.5f, 0xFFFFFFFF, 1.0f, 1.0f, -0.5f, 0.5f, 0xFFFFFFFF, 0.0f, 0.0f);
@@ -227,28 +209,11 @@ void MainMenu_Load() {
         fallingItems[i].rot = (float)(rand() % 360) * (PI / 180.0f);
         fallingItems[i].rotSpeed = ((rand() % 100) / 100.0f) * 4.0f - 2.0f;
         fallingItems[i].size = 100.0f + (float)(rand() % 60);
-        fallingItems[i].type = rand() % 3;
+        AssignFallingItemType(i, rand() % 3);
     }
 }
 
 void MainMenu_Init() {
-    Camera_SetPosition(0.0f, 0.0f);
-
-    bgAnimTime = 0.0f;
-    showConfirm = false;
-
-    prevStartHover = false;
-    prevHowToPlayHover = false;
-    prevSettingsHover = false;
-    prevExitHover = false;
-
-    startButtonPos = { 0, START_BTN_Y };
-    howToPlayButtonPos = { 0, HTP_BTN_Y };
-    settingsButtonPos = { 0, SETTINGS_BTN_Y };
-    exitButtonPos = { 0, EXIT_BTN_Y };
-
-    yesBtnPos = { YES_BTN_X, CONFIRM_BTNS_Y };
-    noBtnPos = { NO_BTN_X, CONFIRM_BTNS_Y };
 }
 
 void MainMenu_Update() {
@@ -265,7 +230,7 @@ void MainMenu_Update() {
         if (fallingItems[i].y < -600.0f) {
             fallingItems[i].y = 500.0f + (float)(rand() % 300);
             fallingItems[i].x = (float)((rand() % 1600) - 800);
-            fallingItems[i].type = rand() % 3;
+            AssignFallingItemType(i, rand() % 3);
         }
     }
 
@@ -290,7 +255,7 @@ void MainMenu_Update() {
     // --- Click Logic ---
     if (!showConfirm) {
         if (mouseTriggered) {
-            if (startHover) nextState = GS_MODIFIERS;
+            if (startHover) nextState = GS_MODIFIERS; // Instantly go to modifiers!
             else if (howToPlayHover) nextState = GS_HOWTOPLAY;
             else if (settingsHover) nextState = GS_SETTINGS;
             else if (exitHover) {
@@ -300,17 +265,16 @@ void MainMenu_Update() {
         }
     }
     else {
-        if (IsHover(cursor, yesBtnPos) && mouseTriggered) {
+        AEVec2 confirmCursor = GetCursorPosition();
+        if (IsHover(confirmCursor, yesBtnPos) && mouseTriggered) {
             SFX_Play(SFX_HOVER);
             showConfirm = false;
             nextState = GS_QUIT;
         }
-
-        if (IsHover(cursor, noBtnPos) && mouseTriggered) {
+        if (IsHover(confirmCursor, noBtnPos) && mouseTriggered) {
             SFX_Play(SFX_HOVER);
             showConfirm = false;
         }
-
         if (AEInputCheckTriggered(AEVK_ESCAPE)) {
             showConfirm = false;
         }
@@ -338,20 +302,19 @@ void DrawMenuButton(AEVec2 pos, bool isHovered) {
 void MainMenu_Draw() {
     AEGfxSetBackgroundColor(BG_R, BG_G, BG_B);
 
-    // 1. Draw Environment
     Environment_Draw();
 
-    // 2. Draw Falling Items (Behind UI)
     if (pMeshFallingItem) {
         AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
         AEGfxSetBlendMode(AE_GFX_BM_BLEND);
-        AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
         AEGfxSetColorToAdd(0.0f, 0.0f, 0.0f, 0.0f);
 
         for (int i = 0; i < MAX_FALLING_ITEMS; i++) {
+            AEGfxSetColorToMultiply(fallingItems[i].colorR, fallingItems[i].colorG, fallingItems[i].colorB, 1.0f);
+
             if (fallingItems[i].type == 0 && pTexBall) AEGfxTextureSet(pTexBall, 0, 0);
-            else if (fallingItems[i].type == 1 && pTexChocolate) AEGfxTextureSet(pTexChocolate, 0, 0);
-            else if (fallingItems[i].type == 2 && pTexMeteor) AEGfxTextureSet(pTexMeteor, 0, 0);
+            else if (fallingItems[i].type == 1 && pTexToiletPaper) AEGfxTextureSet(pTexToiletPaper, 0, 0);
+            else if (fallingItems[i].type == 2 && pTexIron) AEGfxTextureSet(pTexIron, 0, 0);
             else AEGfxTextureSet(nullptr, 0, 0);
 
             AEMtx33 scale, rot, trans, result;
@@ -365,9 +328,9 @@ void MainMenu_Draw() {
             AEGfxSetTransform(result.m);
             AEGfxMeshDraw(pMeshFallingItem, AE_GFX_MDM_TRIANGLES);
         }
+        AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
-    // 3. Draw Title & Buttons
     if (titleFont >= 0) {
         AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
         AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
@@ -386,7 +349,6 @@ void MainMenu_Draw() {
     DrawMenuButton(settingsButtonPos, optH);
     DrawMenuButton(exitButtonPos, exitH);
 
-    // 4. Draw Button Text
     AEGfxSetRenderMode(AE_GFX_RM_TEXTURE);
     AEGfxSetColorToMultiply(1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -401,7 +363,6 @@ void MainMenu_Draw() {
     PrintText(gFont, "SETTINGS", TEXT_X_OPT, (settingsButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + optBob);
     PrintText(gFont, "EXIT", TEXT_X_EXIT, (exitButtonPos.y / HALF_SCREEN_H) + TEXT_Y_ADJUST + exitBob);
 
-    // 5. Draw Confirmation Window
     if (showConfirm) {
         AEGfxSetRenderMode(AE_GFX_RM_COLOR);
         AEGfxSetBlendMode(AE_GFX_BM_BLEND);
@@ -428,9 +389,11 @@ void MainMenu_Free() {
     AEGfxDestroyFont(subFont);
     AEGfxDestroyFont(cfmFont);
 
-    // Free Falling Items memory
     if (pTexBall) AEGfxTextureUnload(pTexBall);
-    if (pTexChocolate) AEGfxTextureUnload(pTexChocolate);
-    if (pTexMeteor) AEGfxTextureUnload(pTexMeteor);
+    if (pTexToiletPaper) AEGfxTextureUnload(pTexToiletPaper);
+    if (pTexIron) AEGfxTextureUnload(pTexIron);
     if (pMeshFallingItem) AEGfxMeshFree(pMeshFallingItem);
+}
+
+void MainMenu_Unload() {
 }
